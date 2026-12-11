@@ -132,6 +132,7 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
         mutableFloatStateOf(context.getSharedPreferences("smarttools_settings", android.content.Context.MODE_PRIVATE).getFloat("font_scale", 1f).coerceIn(0.85f, 1.3f))
     }
     val density = LocalDensity.current
+    LaunchedEffect(appLanguage) { Locale.setDefault(Locale.forLanguageTag(appLanguage)) }
     val tabs = listOf("Calendar", "Calculator", "Smart Clock", "Tools")
     CompositionLocalProvider(LocalDensity provides androidx.compose.ui.unit.Density(density.density, density.fontScale * appFontScale)) {
     MaterialTheme(colorScheme = darkColorScheme(
@@ -170,7 +171,7 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
                 when (tab) {
                     0 -> CalendarScreen(appLanguage)
                     1 -> CalculatorScreen()
-                    2 -> ClockScreen(onSpeak)
+                    2 -> ClockScreen(onSpeak, appLanguage)
                     else -> ToolsScreen()
                 }
             }
@@ -614,9 +615,9 @@ private fun CalculatorScreen() {
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun ClockScreen(onSpeak: (String) -> Unit) {
+private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String) {
     val context = LocalContext.current
-    val formatter = remember { java.time.format.DateTimeFormatter.ofPattern("hh:mm:ss a", Locale.getDefault()) }
+    val formatter = remember(appLanguage) { java.time.format.DateTimeFormatter.ofPattern("hh:mm:ss a", Locale.forLanguageTag(appLanguage)) }
     var now by remember { mutableStateOf(java.time.LocalDateTime.now()) }
     var hourlyChime by remember {
         mutableStateOf(context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE)
