@@ -62,6 +62,10 @@ class MainActivity : ComponentActivity() {
         speaker = TextToSpeech(this) { }
         setContent { SmartToolsApp(onSpeak = { speaker?.speak(it, TextToSpeech.QUEUE_FLUSH, null, "smarttools-clock") }) }
     }
+    override fun onResume() {
+        super.onResume()
+        ensureHourlyChimeScheduled(this)
+    }
     override fun onDestroy() {
         speaker?.stop()
         speaker?.shutdown()
