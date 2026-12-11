@@ -84,7 +84,7 @@ internal fun BirthdayEventsCard() {
             }, modifier = Modifier.fillMaxWidth()) { Text("Save birthday") }
             error?.let { Text(it, color = Color(0xFFFF8A80), fontSize = 12.sp) }
             if (birthdays.isEmpty()) {
-                Text("No birthdays saved yet.", color = Muted, fontSize = 13.sp)
+                Text("No birthdays saved yet.", color = BirthdayMuted, fontSize = 13.sp)
             } else {
                 val ordered = birthdays.sortedBy { ChronoUnit.DAYS.between(today, nextDate(it)) }
                 ordered.forEach { birthday ->
@@ -93,17 +93,17 @@ internal fun BirthdayEventsCard() {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Column(Modifier.weight(1f)) {
                             Text(birthday.name, color = Color.White, fontWeight = FontWeight.SemiBold)
-                            Text("Born: ${birthday.date.format(DateTimeFormatter.ofPattern("dd MMM yyyy", Locale.getDefault()))} · Next: ${next.format(DateTimeFormatter.ofPattern("dd MMM yyyy", Locale.getDefault()))}", color = Muted, fontSize = 11.sp)
-                            Text(if (days == 0L) "Birthday today!" else "In $days days", color = Accent, fontSize = 12.sp)
+                            Text("Born: ${birthday.date.format(DateTimeFormatter.ofPattern("dd MMM yyyy", Locale.getDefault()))} · Next: ${next.format(DateTimeFormatter.ofPattern("dd MMM yyyy", Locale.getDefault()))}", color = BirthdayMuted, fontSize = 11.sp)
+                            Text(if (days == 0L) "Birthday today!" else "In $days days", color = BirthdayAccent, fontSize = 12.sp)
                         }
                         IconButton(onClick = { birthdays.remove(birthday); persist() }) {
                             Icon(Icons.Default.Delete, contentDescription = "Delete birthday", tint = BirthdayMuted)
                         }
                     }
-                    HorizontalDivider(color = Muted.copy(alpha = 0.18f))
+                    HorizontalDivider(color = BirthdayMuted.copy(alpha = 0.18f))
                 }
             }
-            Text("Birthday data stays on this device. This version shows upcoming dates inside the app; it does not yet send system notifications.", color = Muted, fontSize = 11.sp)
+            Text("Birthday data stays on this device. This version shows upcoming dates inside the app; it does not yet send system notifications.", color = BirthdayMuted, fontSize = 11.sp)
         }
     }
 }
