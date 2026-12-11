@@ -113,8 +113,12 @@ private fun scheduleCalendarReminder(context: Context, reminder: CalendarReminde
 fun rescheduleCalendarReminders(context: Context) {
     val store = CalendarReminderStore(context)
     val now = System.currentTimeMillis()
-    store.getAll().filter { it.triggerAtMillis > now }.forEach {
-        scheduleCalendarReminder(context.applicationContext, it)
+    store.getAll().forEach {
+        if (it.triggerAtMillis > now) {
+            scheduleCalendarReminder(context.applicationContext, it)
+        } else {
+            store.delete(it)
+        }
     }
 }
 
@@ -149,7 +153,7 @@ class CalendarReminderReceiver : BroadcastReceiver() {
             .setAutoCancel(true)
             .setCategory(Notification.CATEGORY_REMINDER)
         if (contentIntent != null) builder.setContentIntent(contentIntent)
-        manager.notify(id.hashCode(), builder.build())
+        runCatching { manager.notify(id.hashCode(), builder.build()) }
 
         val store = CalendarReminderStore(context)
         store.getAll().firstOrNull { it.id == id }?.let { store.delete(it) }
