@@ -1,0 +1,166 @@
+package com.smarttools.calendar
+
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+
+private val ReminderPanel = Color(0xFF1B2740)
+private val ReminderAccent = Color(0xFFFFB84D)
+private val ReminderMuted = Color(0xFF9EABC2)
+
+@Composable
+internal fun CalendarReminderCard(selectedDate: LocalDate) {
+    val context = LocalContext.current
+    val store = remember(context) { CalendarReminderStore(context) }
+    val reminders = remember(store) { mutableStateListOf<CalendarReminder>().apply { addAll(store.getAll()) } }
+    var title by remember { mutableStateOf("") }
+    var time by remember { mutableStateOf("09:00") }
+    var status by remember { mutableStateOf<String?>(null) }
+    var pendingTitle by remember { mutableStateOf<String?>(null) }
+    var pendingDateTime by remember { mutableStateOf<LocalDateTime?>(null) }
+
+    fun savePendingReminder() {
+        val pendingName = pendingTitle ?: return
+        val pendingTime = pendingDateTime ?: return
+        val saved = store.save(pendingName, pendingTime)
+        if (saved != null) {
+            reminders.clear()
+            reminders.addAll(store.getAll())
+            status = if (Build.VERSION.SDK_INT >= 33 &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+            ) {
+                "Reminder सेव हो गया, लेकिन notification permission बंद है। Settings में अनुमति दें।"
+            } else {
+                "Reminder इस फोन में सेव और शेड्यूल हो गया।"
+            }
+            title = ""
+        } else {
+            status = "समय बीत चुका है या reminder सेव नहीं हो पाया।"
+        }
+        pendingTitle = null
+        pendingDateTime = null
+    }
+
+    val notificationPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { savePendingReminder() }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = ReminderPanel),
+        shape = RoundedCornerShape(20.dp)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().then(Modifier),
+            verticalArrangement = Arrangement.spacedBy(9.dp)
+        ) {
+            Column(Modifier.fillMaxWidth().then(Modifier)) {
+                Spacer(Modifier.height(2.dp))
+                Text("CALENDAR REMINDERS", color = ReminderAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text("चुनी हुई तारीख पर फोन में reminder सेट करें। इंटरनेट की जरूरत नहीं।", color = ReminderMuted, fontSize = 12.sp)
+                Text("तारीख: " + selectedDate.format(DateTimeFormatter.ofPattern("dd MMM yyyy")), color = Color.White, fontWeight = FontWeight.SemiBold)
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it; status = null },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text("Reminder का नाम") }
+                )
+                OutlinedTextField(
+                    value = time,
+                    onValueChange = { time = it.take(5); status = null },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text("समय (24-hour HH:mm)") },
+                    placeholder = { Text("09:30") }
+                )
+                Button(
+                    onClick = {
+                        val parsedTime = runCatching { LocalTime.parse(time.trim(), DateTimeFormatter.ofPattern("HH:mm")) }.getOrNull()
+                        when {
+                            title.isBlank() -> status = "Reminder का नाम लिखें।"
+                            parsedTime == null -> status = "समय HH:mm में लिखें, जैसे 09:30।"
+                            else -> {
+                                val dateTime = LocalDateTime.of(selectedDate, parsedTime)
+                                if (!dateTime.isAfter(LocalDateTime.now())) {
+                                    status = "भविष्य की तारीख और समय चुनें।"
+                                } else {
+                                    pendingTitle = title.trim()
+                                    pendingDateTime = dateTime
+                                    if (Build.VERSION.SDK_INT >= 33 &&
+                                        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                                    ) {
+                                        notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                    } else {
+                                        savePendingReminder()
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Reminder सेव करें") }
+                status?.let { Text(it, color = ReminderAccent, fontSize = 12.sp) }
+            }
+            if (reminders.isNotEmpty()) {
+                Text("सेव किए गए reminders", color = ReminderAccent, fontWeight = FontWeight.SemiBold)
+                reminders.forEach { reminder ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(Modifier.weight(1f)) {
+                            Text(reminder.title, color = Color.White, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                java.time.Instant.ofEpochMilli(reminder.triggerAtMillis)
+                                    .atZone(java.time.ZoneId.systemDefault())
+                                    .format(DateTimeFormatter.ofPattern("dd MMM yyyy · HH:mm")),
+                                color = ReminderMuted,
+                                fontSize = 11.sp
+                            )
+                        }
+                        IconButton(onClick = {
+                            store.delete(reminder)
+                            reminders.remove(reminder)
+                            status = "Reminder हटा दिया गया।"
+                        }) {
+                            Icon(Icons.Default.Delete, contentDescription = "Reminder हटाएँ", tint = ReminderMuted)
+                        }
+                    }
+                }
+            }
+            Text("Reminders फोन में लोकल सेव होते हैं। फोन बंद होने पर अलार्म नहीं बजेगा; फोन दोबारा चालू होने पर बाकी reminders फिर शेड्यूल होंगे।", color = ReminderMuted, fontSize = 11.sp)
+        }
+    }
+}
