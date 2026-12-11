@@ -188,13 +188,37 @@ class GoldenClockWallpaperService : WallpaperService() {
                 "SPORT" -> { bg=Color.rgb(10,16,13); face=Color.rgb(27,38,31); accent=Color.rgb(170,255,80); minor=Color.rgb(80,135,65); hourColor=Color.WHITE; minuteColor=Color.rgb(205,240,190); secondColor=Color.rgb(255,90,55) }
                 else -> { bg=Color.rgb(8,13,23); face=Color.rgb(25,29,39); accent=Color.rgb(255,211,120); minor=Color.rgb(157,118,45); hourColor=Color.rgb(255,215,120); minuteColor=Color.rgb(255,230,166); secondColor=Color.rgb(255,101,79) }
             }
-            canvas.drawColor(bg)
+            // Premium depth background: a subtle vertical midnight gradient instead of a flat fill.
+            paint.shader = android.graphics.LinearGradient(
+                0f, 0f, w, h, intArrayOf(Color.rgb(5, 9, 18), bg, Color.rgb(2, 4, 10)),
+                null, android.graphics.Shader.TileMode.CLAMP
+            )
+            canvas.drawRect(0f, 0f, w, h, paint)
+            paint.shader = null
+
+            // Multi-layer machined-metal case with soft drop shadow and radial depth.
             paint.alpha = 255
             paint.style = Paint.Style.FILL
-            paint.setShadowLayer(radius * .06f, 0f, radius * .035f, Color.BLACK)
-            paint.color = face
-            canvas.drawCircle(cx, cy, radius, paint)
+            paint.setShadowLayer(radius * .085f, 0f, radius * .055f, Color.argb(210, 0, 0, 0))
+            paint.shader = android.graphics.RadialGradient(
+                cx - radius * .28f, cy - radius * .38f, radius * 1.65f,
+                intArrayOf(Color.rgb(250, 232, 185), accent, Color.rgb(72, 48, 22)),
+                floatArrayOf(0f, .58f, 1f), android.graphics.Shader.TileMode.CLAMP
+            )
+            canvas.drawCircle(cx, cy, radius * 1.055f, paint)
             paint.clearShadowLayer()
+            paint.shader = null
+            paint.color = Color.rgb(12, 16, 25)
+            canvas.drawCircle(cx, cy, radius * 1.015f, paint)
+            paint.shader = android.graphics.RadialGradient(
+                cx - radius * .32f, cy - radius * .42f, radius * 1.35f,
+                intArrayOf(Color.rgb(92, 102, 119), face, Color.rgb(5, 8, 14)),
+                null, android.graphics.Shader.TileMode.CLAMP
+            )
+            canvas.drawCircle(cx, cy, radius * .985f, paint)
+            paint.shader = null
+            paint.color = face
+            canvas.drawCircle(cx, cy, radius * .925f, paint)
 
             // The selected photo is a clock-face texture only; never paint it over the phone wallpaper.
             photoBitmap?.let { bitmap ->
@@ -223,14 +247,46 @@ class GoldenClockWallpaperService : WallpaperService() {
                     canvas.restoreToCount(saveCount)
                 }
             }
+            // Polished bezel, inner bevel and glass edge.
             paint.alpha = 255
             paint.style = Paint.Style.STROKE
-            paint.strokeWidth = radius * .035f
-            paint.color = accent
-            canvas.drawCircle(cx, cy, radius, paint)
-            paint.strokeWidth = radius * .009f
-            paint.color = minor
-            canvas.drawCircle(cx, cy, radius * .94f, paint)
+            paint.strokeWidth = radius * .042f
+            paint.shader = android.graphics.LinearGradient(
+                cx - radius, cy - radius, cx + radius, cy + radius,
+                intArrayOf(Color.WHITE, accent, Color.rgb(75, 48, 20), accent),
+                null, android.graphics.Shader.TileMode.CLAMP
+            )
+            canvas.drawCircle(cx, cy, radius * .985f, paint)
+            paint.shader = null
+            paint.strokeWidth = radius * .014f
+            paint.color = Color.argb(190, Color.red(accent), Color.green(accent), Color.blue(accent))
+            canvas.drawCircle(cx, cy, radius * .945f, paint)
+            paint.strokeWidth = radius * .006f
+            paint.color = Color.argb(150, 255, 255, 255)
+            canvas.drawCircle(cx, cy, radius * .91f, paint)
+
+            // Curved glass reflection, subtle enough to preserve legibility.
+            paint.style = Paint.Style.FILL
+            paint.shader = android.graphics.LinearGradient(
+                cx - radius * .5f, cy - radius, cx + radius * .45f, cy + radius * .05f,
+                intArrayOf(Color.argb(76, 255, 255, 255), Color.argb(12, 255, 255, 255), Color.TRANSPARENT),
+                null, android.graphics.Shader.TileMode.CLAMP
+            )
+            val glass = Path().apply {
+                moveTo(cx - radius * .82f, cy - radius * .48f)
+                quadTo(cx, cy - radius * 1.03f, cx + radius * .82f, cy - radius * .48f)
+                quadTo(cx + radius * .25f, cy - radius * .18f, cx - radius * .82f, cy - radius * .48f)
+                close()
+            }
+            canvas.drawPath(glass, paint)
+            paint.shader = null
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = radius * .004f
+            paint.color = Color.argb(110, 255, 255, 255)
+            canvas.drawArc(
+                cx - radius * .96f, cy - radius * .96f,
+                cx + radius * .96f, cy + radius * .96f, 205f, 125f, false, paint
+            )
             val clockMode = prefs.getString("clock_mode", "ANALOG") ?: "ANALOG"
             if (clockMode == "DIGITAL") {
                 paint.style = Paint.Style.FILL
@@ -264,20 +320,39 @@ class GoldenClockWallpaperService : WallpaperService() {
             }
             fun hand(value: Float, max: Float, length: Float, stroke: Float, color: Int) {
                 val angle = value / max * (2.0 * Math.PI) - Math.PI / 2.0
-                paint.color = color
-                paint.strokeWidth = stroke
+                val ex = cx + cos(angle).toFloat() * radius * length
+                val ey = cy + sin(angle).toFloat() * radius * length
+                // Raised shadow, metallic hand body and fine highlight edge.
+                paint.style = Paint.Style.STROKE
                 paint.strokeCap = Paint.Cap.ROUND
-                canvas.drawLine(cx, cy, cx + cos(angle).toFloat() * radius * length,
-                    cy + sin(angle).toFloat() * radius * length, paint)
+                paint.strokeWidth = stroke * 1.65f
+                paint.color = Color.argb(180, 0, 0, 0)
+                paint.setShadowLayer(radius * .018f, radius * .008f, radius * .012f, Color.BLACK)
+                canvas.drawLine(cx + radius * .012f, cy + radius * .016f, ex + radius * .012f, ey + radius * .016f, paint)
+                paint.clearShadowLayer()
+                paint.strokeWidth = stroke
+                paint.color = color
+                canvas.drawLine(cx, cy, ex, ey, paint)
+                paint.strokeWidth = maxOf(radius * .003f, stroke * .16f)
+                paint.color = Color.argb(170, 255, 255, 255)
+                canvas.drawLine(cx - radius * .004f, cy - radius * .004f, ex - radius * .004f, ey - radius * .004f, paint)
+                paint.style = Paint.Style.FILL
             }
             hand(now.hour % 12 + now.minute / 60f, 12f, .46f, radius * .055f, hourColor)
             hand(now.minute + now.second / 60f, 60f, .67f, radius * .032f, minuteColor)
             hand(now.second.toFloat(), 60f, .78f, radius * .012f, secondColor)
             paint.style = Paint.Style.FILL
-            paint.color = accent
-            canvas.drawCircle(cx, cy, radius * .055f, paint)
+            paint.setShadowLayer(radius * .025f, 0f, radius * .012f, Color.BLACK)
+            paint.shader = android.graphics.RadialGradient(
+                cx - radius * .012f, cy - radius * .018f, radius * .07f,
+                intArrayOf(Color.WHITE, accent, Color.rgb(74, 48, 22)),
+                null, android.graphics.Shader.TileMode.CLAMP
+            )
+            canvas.drawCircle(cx, cy, radius * .062f, paint)
+            paint.clearShadowLayer()
+            paint.shader = null
             paint.color = face
-            canvas.drawCircle(cx, cy, radius * .022f, paint)
+            canvas.drawCircle(cx, cy, radius * .021f, paint)
             }
             paint.textAlign = Paint.Align.CENTER
             paint.typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
