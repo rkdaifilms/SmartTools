@@ -198,7 +198,7 @@ private fun SmartToolsHeroBanner() {
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    "Calendar • Clock • Calculator • Compass",
+                    "Calendar • Clock • Calculator • Compass • Translator",
                     color = Color(0xFFD5DFEF),
                     fontSize = 10.sp,
                     lineHeight = 14.sp
@@ -221,6 +221,10 @@ private fun SmartToolsHeroBanner() {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     HeroFeatureIcon(Icons.Default.Calculate, Modifier.weight(1f), "Calculator")
                     HeroFeatureIcon(Icons.Default.Explore, Modifier.weight(1f), "Compass")
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    HeroFeatureIcon(Icons.Default.Translate, Modifier.weight(1f), "Translator")
+                    Spacer(Modifier.weight(1f))
                 }
             }
         }
