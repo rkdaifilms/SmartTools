@@ -327,7 +327,7 @@ private fun CalculatorScreen() {
         context.getSharedPreferences("smarttools_calculator", android.content.Context.MODE_PRIVATE)
             .edit().putString("history", encoded).apply()
     }
-    val keys = listOf("sin","cos","tan","÷","7","8","9","×","4","5","6","−","1","2","3","+","C","0",".","=","(",")","√","%","^")
+    val keys = listOf("sin","cos","tan","÷","7","8","9","×","4","5","6","−","1","2","3","+","C","⌫","0",".","=","(",")","√","%","^")
     fun calculate() {
         try {
             val entered = expression
@@ -355,6 +355,7 @@ private fun CalculatorScreen() {
                         Button(onClick = {
                             when (key) {
                                 "C" -> { expression = ""; result = "0" }
+                                "⌫" -> { expression = expression.dropLast(1); result = "0" }
                                 "=" -> calculate()
                                 "√" -> expression += "sqrt("
                                 "sin", "cos", "tan" -> expression += "$key("
