@@ -253,9 +253,7 @@ class GoldenClockWallpaperService : WallpaperService() {
                         cx + cos(angle).toFloat() * outer, cy + sin(angle).toFloat() * outer, paint)
                 }
                 paint.style = Paint.Style.FILL
-    
-            }
-            paint.textAlign = Paint.Align.CENTER
+                paint.textAlign = Paint.Align.CENTER
             paint.typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
             paint.textSize = radius * .13f
             paint.color = accent
@@ -280,6 +278,7 @@ class GoldenClockWallpaperService : WallpaperService() {
             canvas.drawCircle(cx, cy, radius * .055f, paint)
             paint.color = face
             canvas.drawCircle(cx, cy, radius * .022f, paint)
+            }
             paint.textAlign = Paint.Align.CENTER
             paint.typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
             paint.color = accent
