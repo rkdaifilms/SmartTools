@@ -417,7 +417,7 @@ fun DirectionFinderCard() {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(directionName ?: "दिशा की प्रतीक्षा…", color = WorldGold, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 2, softWrap = true)
                         Text(if (distanceKm != null) String.format(Locale.US, "%.2f km", distanceKm) else appText("need_gps", Locale.getDefault().language), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 2, softWrap = true)
-                        Text(if (bearing != null) "मंज़िल का कोण: ${bearing.toInt()}° · फोन घुमाने पर तीर दिशा बदलेगा" else appText("waiting_signal", Locale.getDefault().language), color = WorldMuted, fontSize = 11.sp, softWrap = true)
+                        Text(if (bearing != null) appText("bearing_note", Locale.getDefault().language).replace("{bearing}", bearing.toInt().toString()) else appText("waiting_signal", Locale.getDefault().language), color = WorldMuted, fontSize = 11.sp, softWrap = true)
                         if (bearing != null) Text(
                             when {
                                 alignmentError <= 10f -> "● सही दिशा में — आगे बढ़ें"
