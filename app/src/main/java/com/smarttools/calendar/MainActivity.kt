@@ -30,6 +30,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.shadow
+import androidx.compose.foundation.border
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -55,6 +57,39 @@ private val Ink = Color(0xFF10172A)
 private val Panel = Color(0xFF1B2740)
 private val Accent = Color(0xFFFFB84D)
 private val Muted = Color(0xFF9EABC2)
+
+private val InputFace = Color(0xFF111C30)
+
+private fun Modifier.inputDepth(): Modifier {
+    val shape = RoundedCornerShape(16.dp)
+    return this
+        .shadow(9.dp, shape, clip = false)
+        .background(InputFace, shape)
+        .border(1.dp, Color(0xFF52627D), shape)
+}
+
+@Composable
+private fun smartInputColors() = OutlinedTextFieldDefaults.colors(
+    focusedTextColor = Color.White,
+    unfocusedTextColor = Color.White,
+    disabledTextColor = Muted,
+    cursorColor = Accent,
+    focusedBorderColor = Accent,
+    unfocusedBorderColor = Color(0xFF52627D),
+    focusedLabelColor = Accent,
+    unfocusedLabelColor = Muted,
+    focusedContainerColor = Color.Transparent,
+    unfocusedContainerColor = Color.Transparent,
+    disabledContainerColor = Color.Transparent
+)
+
+private val smartInputTextStyle
+    @Composable get() = MaterialTheme.typography.bodyLarge.copy(
+        color = Color.White,
+        fontWeight = FontWeight.Medium,
+        fontSize = 16.sp,
+        lineHeight = 23.sp
+    )
 
 class MainActivity : ComponentActivity() {
     private var speaker: TextToSpeech? = null
@@ -237,7 +272,7 @@ private fun CalendarScreen() {
                     TextButton(onClick = { countryMenu = true }) { Text(countries.firstOrNull { it.code == countryCode }?.name ?: countryCode, color = Accent, maxLines = 1) }
                     DropdownMenu(expanded = countryMenu, onDismissRequest = { countryMenu = false }) {
                         Column(Modifier.widthIn(min = 220.dp, max = 300.dp).heightIn(max = 420.dp).verticalScroll(rememberScrollState()).padding(8.dp)) {
-                            OutlinedTextField(value = countrySearch, onValueChange = { countrySearch = it }, label = { Text("Search country") }, singleLine = true)
+                            OutlinedTextField(value = countrySearch, onValueChange = { countrySearch = it }, label = { Text("Search country") }, modifier = Modifier.fillMaxWidth().inputDepth(), textStyle = smartInputTextStyle, colors = smartInputColors(), singleLine = true)
                             countries.filter { it.name.contains(countrySearch, ignoreCase = true) || it.code.contains(countrySearch, ignoreCase = true) }
                                 .take(80).forEach { country ->
                                     DropdownMenuItem(text = { Text(country.name) }, onClick = { countryCode = country.code; countryMenu = false; countrySearch = "" })
@@ -869,7 +904,8 @@ private fun TranslatorCard() {
             } else {
                 OutlinedTextField(
                     value = sourceText, onValueChange = { sourceText = it; sourceOutput = "" },
-                    label = { Text("Text to translate") }, modifier = Modifier.fillMaxWidth(), minLines = 3,
+                    label = { Text("Text to translate") }, modifier = Modifier.fillMaxWidth().inputDepth(), minLines = 3, maxLines = 8,
+                    textStyle = smartInputTextStyle, colors = smartInputColors(),
                     trailingIcon = {
                         Row {
                             IconButton(onClick = { startVoiceInput("A") }, enabled = !busy) { Icon(Icons.Default.Mic, contentDescription = "Speak", tint = Accent) }
@@ -903,7 +939,7 @@ private fun LanguagePicker(label: String, code: String, modifier: Modifier = Mod
             }
             DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                 Column(Modifier.widthIn(min = 220.dp, max = 280.dp).heightIn(max = 420.dp).verticalScroll(rememberScrollState()).padding(8.dp)) {
-                    OutlinedTextField(value = search, onValueChange = { search = it }, label = { Text("Search language") }, singleLine = true)
+                    OutlinedTextField(value = search, onValueChange = { search = it }, label = { Text("Search language") }, modifier = Modifier.fillMaxWidth().inputDepth(), textStyle = smartInputTextStyle, colors = smartInputColors(), singleLine = true)
                     supportedTranslationLanguages.filter { it.name.contains(search, ignoreCase = true) || it.code.contains(search, ignoreCase = true) }
                         .forEach { language ->
                             DropdownMenuItem(text = { Text(language.name) }, onClick = { onSelect(language.code); expanded = false; search = "" })
@@ -931,7 +967,8 @@ private fun ConversationSideCard(
             Text(title, color = Accent, fontWeight = FontWeight.Bold, fontSize = 12.sp)
             OutlinedTextField(
                 value = text, onValueChange = onTextChange, label = { Text(placeholder) },
-                modifier = Modifier.fillMaxWidth(), minLines = 2, enabled = enabled,
+                modifier = Modifier.fillMaxWidth().inputDepth(), minLines = 2, maxLines = 7, enabled = enabled,
+                textStyle = smartInputTextStyle, colors = smartInputColors(),
                 trailingIcon = {
                     Row {
                         IconButton(onClick = onMic, enabled = enabled) { Icon(Icons.Default.Mic, contentDescription = "Speak", tint = Accent) }
@@ -975,14 +1012,14 @@ private fun ToolsScreen() {
                 Text("Rates by ExchangeRate-API · https://www.exchangerate-api.com", color = Muted, fontSize = 10.sp)
                 OutlinedTextField(
                     value = amount, onValueChange = { amount = it; result = null },
-                    label = { Text("Amount") }, modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
+                    label = { Text("Amount") }, modifier = Modifier.fillMaxWidth().inputDepth(),
+                    textStyle = smartInputTextStyle, colors = smartInputColors(), singleLine = true
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(value = from, onValueChange = { from = it.uppercase().take(3); result = null },
-                        label = { Text("From (ISO code)") }, modifier = Modifier.weight(1f), singleLine = true)
+                        label = { Text("From (ISO code)") }, modifier = Modifier.weight(1f).inputDepth(), textStyle = smartInputTextStyle, colors = smartInputColors(), singleLine = true)
                     OutlinedTextField(value = to, onValueChange = { to = it.uppercase().take(3); result = null },
-                        label = { Text("To (ISO code)") }, modifier = Modifier.weight(1f), singleLine = true)
+                        label = { Text("To (ISO code)") }, modifier = Modifier.weight(1f).inputDepth(), textStyle = smartInputTextStyle, colors = smartInputColors(), singleLine = true)
                 }
                 Button(
                     onClick = {
