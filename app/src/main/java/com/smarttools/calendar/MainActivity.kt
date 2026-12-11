@@ -588,8 +588,15 @@ private fun TranslatorCard() {
     }
     fun startVoiceInput(side: String) {
         activeSide = side
+        val spokenLanguage = if (side == "A") sourceCode else targetCode
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, spokenLanguage)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, spokenLanguage)
+            putExtra(RecognizerIntent.EXTRA_PROMPT, if (side == "A") "Person A बोलें" else "Person B बोलें")
+        }
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-            runCatching { speechLauncher.launch(speechIntent) }
+            runCatching { speechLauncher.launch(intent) }
                 .onFailure { status = "इस डिवाइस पर Speech Recognition उपलब्ध नहीं है।"; error = true }
         } else permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
     }
