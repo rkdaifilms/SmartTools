@@ -119,7 +119,18 @@ private fun CalendarScreen() {
                     Box(Modifier.padding(3.dp).aspectRatio(1f).background(
                         if (day != null && month.atDay(day) == today) Accent else Color.Transparent, RoundedCornerShape(12.dp)),
                         contentAlignment = Alignment.Center) {
-                        if (day != null) Text("$day", color = if (month.atDay(day) == today) Ink else Color.White, fontWeight = if (month.atDay(day) == today) FontWeight.Bold else FontWeight.Normal)
+                        if (day != null) {
+                            val gregorianDate = month.atDay(day)
+                            val nepaliDay = runCatching {
+                                NepaliDate.ofGregorian(gregorianDate.year, gregorianDate.monthValue, gregorianDate.dayOfMonth).dayOfMonth
+                            }.getOrNull()
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("$day", color = if (gregorianDate == today) Ink else Color.White,
+                                    fontWeight = if (gregorianDate == today) FontWeight.Bold else FontWeight.Normal,
+                                    fontSize = 13.sp)
+                                if (nepaliDay != null) Text("$nepaliDay", color = if (gregorianDate == today) Ink else Muted, fontSize = 8.sp)
+                            }
+                        }
                     }
                 }
             }
