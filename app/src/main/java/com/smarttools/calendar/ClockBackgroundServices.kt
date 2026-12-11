@@ -75,31 +75,58 @@ class GoldenClockWallpaperService : WallpaperService() {
         private fun render(canvas: Canvas) {
             val w = canvas.width.toFloat()
             val h = canvas.height.toFloat()
-            canvas.drawColor(Color.rgb(8, 13, 23))
+            val prefs = this@GoldenClockWallpaperService.getSharedPreferences("smarttools_clock", Context.MODE_PRIVATE)
+            val style = prefs.getString("wallpaper_style", "GOLD") ?: "GOLD"
             val now = LocalDateTime.now()
             val cx = w / 2f
-            val cy = h * 0.40f
-            val radius = min(w * 0.40f, h * 0.29f)
+            val cy = h * 0.39f
+            val radius = min(w * 0.40f, h * 0.285f)
+            val bg: Int
+            val face: Int
+            val accent: Int
+            val minor: Int
+            val hourColor: Int
+            val minuteColor: Int
+            val secondColor: Int
+            when (style) {
+                "SILVER" -> { bg=Color.rgb(8,14,22); face=Color.rgb(36,47,59); accent=Color.rgb(224,235,245); minor=Color.rgb(135,160,180); hourColor=Color.WHITE; minuteColor=Color.rgb(210,225,238); secondColor=Color.rgb(80,190,255) }
+                "NEON" -> { bg=Color.rgb(3,8,18); face=Color.rgb(8,20,35); accent=Color.rgb(0,235,255); minor=Color.rgb(0,115,160); hourColor=Color.rgb(0,255,220); minuteColor=Color.rgb(120,180,255); secondColor=Color.rgb(255,55,190) }
+                "CLASSIC" -> { bg=Color.rgb(25,18,13); face=Color.rgb(224,205,165); accent=Color.rgb(100,55,25); minor=Color.rgb(145,105,65); hourColor=Color.rgb(65,35,20); minuteColor=Color.rgb(85,50,25); secondColor=Color.rgb(170,35,25) }
+                "MIDNIGHT" -> { bg=Color.rgb(4,5,15); face=Color.rgb(19,20,43); accent=Color.rgb(160,130,255); minor=Color.rgb(83,76,145); hourColor=Color.rgb(220,210,255); minuteColor=Color.rgb(170,160,255); secondColor=Color.rgb(255,100,180) }
+                "SPORT" -> { bg=Color.rgb(10,16,13); face=Color.rgb(27,38,31); accent=Color.rgb(170,255,80); minor=Color.rgb(80,135,65); hourColor=Color.WHITE; minuteColor=Color.rgb(205,240,190); secondColor=Color.rgb(255,90,55) }
+                else -> { bg=Color.rgb(8,13,23); face=Color.rgb(25,29,39); accent=Color.rgb(255,211,120); minor=Color.rgb(157,118,45); hourColor=Color.rgb(255,215,120); minuteColor=Color.rgb(255,230,166); secondColor=Color.rgb(255,101,79) }
+            }
+            canvas.drawColor(bg)
             paint.style = Paint.Style.FILL
-            paint.color = Color.rgb(25, 29, 39)
+            paint.setShadowLayer(radius * .06f, 0f, radius * .035f, Color.BLACK)
+            paint.color = face
             canvas.drawCircle(cx, cy, radius, paint)
+            paint.clearShadowLayer()
             paint.style = Paint.Style.STROKE
-            paint.strokeWidth = 5f
-            paint.color = Color.rgb(255, 211, 120)
+            paint.strokeWidth = radius * .035f
+            paint.color = accent
             canvas.drawCircle(cx, cy, radius, paint)
-            paint.strokeWidth = 1.5f
-            paint.color = Color.rgb(157, 118, 45)
+            paint.strokeWidth = radius * .009f
+            paint.color = minor
             canvas.drawCircle(cx, cy, radius * .94f, paint)
             for (i in 0 until 60) {
                 val angle = Math.PI * i / 30.0 - Math.PI / 2.0
                 val outer = radius * .86f
-                val inner = radius * if (i % 5 == 0) .74f else .81f
-                paint.strokeWidth = if (i % 5 == 0) 4f else 1.5f
-                paint.color = if (i % 5 == 0) Color.rgb(255, 215, 120) else Color.rgb(181, 138, 59)
-                canvas.drawLine(
-                    cx + cos(angle).toFloat() * inner, cy + sin(angle).toFloat() * inner,
-                    cx + cos(angle).toFloat() * outer, cy + sin(angle).toFloat() * outer, paint
-                )
+                val inner = radius * if (i % 5 == 0) .77f else .82f
+                paint.strokeWidth = if (i % 5 == 0) radius * .018f else radius * .006f
+                paint.color = if (i % 5 == 0) accent else minor
+                canvas.drawLine(cx + cos(angle).toFloat() * inner, cy + sin(angle).toFloat() * inner,
+                    cx + cos(angle).toFloat() * outer, cy + sin(angle).toFloat() * outer, paint)
+            }
+            paint.style = Paint.Style.FILL
+            paint.textAlign = Paint.Align.CENTER
+            paint.typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
+            paint.textSize = radius * .13f
+            paint.color = accent
+            for (n in 1..12) {
+                val angle = Math.PI * n / 6.0 - Math.PI / 2.0
+                val nr = radius * .66f
+                canvas.drawText(n.toString(), cx + cos(angle).toFloat() * nr, cy + sin(angle).toFloat() * nr + paint.textSize * .34f, paint)
             }
             fun hand(value: Float, max: Float, length: Float, stroke: Float, color: Int) {
                 val angle = value / max * (2.0 * Math.PI) - Math.PI / 2.0
@@ -109,26 +136,25 @@ class GoldenClockWallpaperService : WallpaperService() {
                 canvas.drawLine(cx, cy, cx + cos(angle).toFloat() * radius * length,
                     cy + sin(angle).toFloat() * radius * length, paint)
             }
-            hand(now.hour % 12 + now.minute / 60f, 12f, .48f, 12f, Color.rgb(255, 215, 120))
-            hand(now.minute + now.second / 60f, 60f, .68f, 7f, Color.rgb(255, 230, 166))
-            hand(now.second.toFloat(), 60f, .77f, 3f, Color.rgb(255, 101, 79))
+            hand(now.hour % 12 + now.minute / 60f, 12f, .46f, radius * .055f, hourColor)
+            hand(now.minute + now.second / 60f, 60f, .67f, radius * .032f, minuteColor)
+            hand(now.second.toFloat(), 60f, .78f, radius * .012f, secondColor)
             paint.style = Paint.Style.FILL
-            paint.color = Color.rgb(255, 215, 120)
-            canvas.drawCircle(cx, cy, 10f, paint)
-            paint.color = Color.rgb(8, 13, 23)
-            canvas.drawCircle(cx, cy, 4f, paint)
-
+            paint.color = accent
+            canvas.drawCircle(cx, cy, radius * .055f, paint)
+            paint.color = face
+            canvas.drawCircle(cx, cy, radius * .022f, paint)
             paint.textAlign = Paint.Align.CENTER
             paint.typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
-            paint.color = Color.rgb(255, 215, 120)
-            paint.textSize = w * .075f
-            canvas.drawText(now.format(java.time.format.DateTimeFormatter.ofPattern("hh:mm:ss a", Locale.getDefault())), cx, h * .79f, paint)
-            paint.textSize = w * .035f
+            paint.color = accent
+            paint.textSize = w * .073f
+            canvas.drawText(now.format(java.time.format.DateTimeFormatter.ofPattern("hh:mm:ss a", Locale.getDefault())), cx, h * .78f, paint)
+            paint.textSize = w * .034f
             paint.color = Color.LTGRAY
-            canvas.drawText(now.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, dd MMMM yyyy", Locale.getDefault())), cx, h * .84f, paint)
-            paint.textSize = w * .028f
-            paint.color = Color.rgb(181, 138, 59)
-            canvas.drawText("SMARTTOOLS  •  GOLDEN TIMEPIECE", cx, h * .90f, paint)
+            canvas.drawText(now.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, dd MMMM yyyy", Locale.getDefault())), cx, h * .835f, paint)
+            paint.textSize = w * .027f
+            paint.color = minor
+            canvas.drawText("SMARTTOOLS  •  " + style + " EDITION", cx, h * .90f, paint)
         }
     }
 }
