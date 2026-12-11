@@ -138,6 +138,7 @@ fun DirectionFinderCard() {
             ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED)
     }
     var currentLocation by remember { mutableStateOf<Location?>(null) }
+    var locationStatus by remember { mutableStateOf("लोकेशन की प्रतीक्षा…") }
     var destination by remember { mutableStateOf<PlacePoint?>(null) }
     var query by remember { mutableStateOf("") }
     var searchStatus by remember { mutableStateOf("ऑफलाइन शहर सूची से जगह चुनें या इंटरनेट पर खोजें।") }
@@ -153,19 +154,41 @@ fun DirectionFinderCard() {
     DisposableEffect(context, hasLocationPermission) {
         val locationManager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
         val listener = object : LocationListener {
-            override fun onLocationChanged(location: Location) { currentLocation = location }
+            override fun onLocationChanged(location: Location) {
+                currentLocation = location
+                locationStatus = if (location.provider == LocationManager.GPS_PROVIDER) "GPS से लोकेशन मिली" else "नेटवर्क लोकेशन मिली"
+            }
         }
         if (hasLocationPermission) {
-            try {
-                if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
-                    ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
-                    val last = locationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER)
-                        ?: locationManager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
-                    if (last != null) currentLocation = last
-                    locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 4000L, 3f, listener)
-                    locationManager.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 5000L, 5f, listener)
+            val fineGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            val coarseGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            if (fineGranted || coarseGranted) {
+                try {
+                    val enabledProviders = locationManager.getProviders(true)
+                    val allowedProviders = enabledProviders.filter { provider ->
+                        provider != LocationManager.GPS_PROVIDER || fineGranted
+                    }
+                    allowedProviders.forEach { provider ->
+                        runCatching {
+                            locationManager.getLastKnownLocation(provider)?.let { cached ->
+                                if (currentLocation == null || cached.time > currentLocation!!.time) currentLocation = cached
+                            }
+                            locationManager.requestLocationUpdates(provider, 4000L, 3f, listener)
+                        }
+                    }
+                    locationStatus = when {
+                        allowedProviders.isEmpty() -> "फोन की Location चालू करें; कोई location provider सक्रिय नहीं है।"
+                        currentLocation != null -> "पिछली ज्ञात लोकेशन मिली · नए GPS अपडेट की प्रतीक्षा…"
+                        else -> "लोकेशन खोजी जा रही है… GPS के लिए खुले आसमान में जाएँ।"
+                    }
+                } catch (_: SecurityException) {
+                    locationStatus = "Location permission नहीं मिली।"
+                } catch (_: Exception) {
+                    locationStatus = "इस डिवाइस पर Location service अभी उपलब्ध नहीं है।"
                 }
-            } catch (_: SecurityException) { }
+            }
+        } else {
+            locationStatus = "दिशा और दूरी के लिए Location permission दें।"
         }
         onDispose { runCatching { locationManager.removeUpdates(listener) } }
     }
@@ -218,7 +241,7 @@ fun DirectionFinderCard() {
                     Icon(Icons.Default.LocationOn, null); Spacer(Modifier.width(6.dp)); Text("अपनी लोकेशन चालू करें")
                 }
             } else {
-                Text(if (currentLocation == null) "आपकी लोकेशन खोजी जा रही है… GPS चालू रखें।" else "वर्तमान लोकेशन मिली · GPS अपडेट चालू", color = if (currentLocation == null) WorldGold else Color(0xFF75D69A), fontSize = 12.sp)
+                Text(locationStatus, color = if (currentLocation == null) WorldGold else Color(0xFF75D69A), fontSize = 12.sp)
             }
             OutlinedTextField(
                 value = query, onValueChange = { query = it },
