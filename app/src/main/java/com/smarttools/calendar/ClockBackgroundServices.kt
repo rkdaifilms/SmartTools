@@ -10,6 +10,7 @@ import android.graphics.Canvas
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
+import android.graphics.Path
 import androidx.exifinterface.media.ExifInterface
 import android.graphics.RectF
 import android.net.Uri
@@ -117,12 +118,14 @@ class GoldenClockWallpaperService : WallpaperService() {
                     sample *= 2
                 }
 
-                val orientation = contentResolver.openInputStream(uri)?.use { input ->
-                    ExifInterface(input).getAttributeInt(
-                        ExifInterface.TAG_ORIENTATION,
-                        ExifInterface.ORIENTATION_NORMAL
-                    )
-                } ?: ExifInterface.ORIENTATION_NORMAL
+                val orientation = runCatching {
+                    contentResolver.openInputStream(uri)?.use { input ->
+                        ExifInterface(input).getAttributeInt(
+                            ExifInterface.TAG_ORIENTATION,
+                            ExifInterface.ORIENTATION_NORMAL
+                        )
+                    } ?: ExifInterface.ORIENTATION_NORMAL
+                }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
 
                 val options = BitmapFactory.Options().apply {
                     inSampleSize = sample
@@ -186,32 +189,41 @@ class GoldenClockWallpaperService : WallpaperService() {
                 else -> { bg=Color.rgb(8,13,23); face=Color.rgb(25,29,39); accent=Color.rgb(255,211,120); minor=Color.rgb(157,118,45); hourColor=Color.rgb(255,215,120); minuteColor=Color.rgb(255,230,166); secondColor=Color.rgb(255,101,79) }
             }
             canvas.drawColor(bg)
-            photoBitmap?.let { bitmap ->
-                if (!bitmap.isRecycled && bitmap.width > 0 && bitmap.height > 0) {
-                    val baseScale = maxOf(w / bitmap.width, h / bitmap.height)
-                    val userZoom = prefs.getFloat("photo_zoom", 1f).coerceIn(1f, 4f)
-                    val drawWidth = bitmap.width * baseScale * userZoom
-                    val drawHeight = bitmap.height * baseScale * userZoom
-                    val panX = prefs.getFloat("photo_pan_x", 0f) * (w / 400f)
-                    val panY = prefs.getFloat("photo_pan_y", 0f) * (h / 700f)
-                    val destination = RectF(
-                        (w - drawWidth) / 2f + panX,
-                        (h - drawHeight) / 2f + panY,
-                        (w + drawWidth) / 2f + panX,
-                        (h + drawHeight) / 2f + panY
-                    )
-                    paint.alpha = 255
-                    canvas.drawBitmap(bitmap, null, destination, paint)
-                    paint.color = Color.argb(105, 0, 0, 0)
-                    canvas.drawRect(0f, 0f, w, h, paint)
-                }
-            }
             paint.alpha = 255
             paint.style = Paint.Style.FILL
             paint.setShadowLayer(radius * .06f, 0f, radius * .035f, Color.BLACK)
             paint.color = face
             canvas.drawCircle(cx, cy, radius, paint)
             paint.clearShadowLayer()
+
+            // The selected photo is a clock-face texture only; never paint it over the phone wallpaper.
+            photoBitmap?.let { bitmap ->
+                if (!bitmap.isRecycled && bitmap.width > 0 && bitmap.height > 0) {
+                    val saveCount = canvas.save()
+                    val faceClip = Path().apply { addCircle(cx, cy, radius * .985f, Path.Direction.CW) }
+                    canvas.clipPath(faceClip)
+                    val baseScale = maxOf((radius * 2f) / bitmap.width, (radius * 2f) / bitmap.height)
+                    val userZoom = prefs.getFloat("photo_zoom", 1f).coerceIn(1f, 4f)
+                    val drawWidth = bitmap.width * baseScale * userZoom
+                    val drawHeight = bitmap.height * baseScale * userZoom
+                    val density = resources.displayMetrics.density.coerceAtLeast(1f)
+                    val previewScale = radius / (120f * density)
+                    val panX = prefs.getFloat("photo_pan_x", 0f) * previewScale
+                    val panY = prefs.getFloat("photo_pan_y", 0f) * previewScale
+                    val destination = RectF(
+                        cx - drawWidth / 2f + panX,
+                        cy - drawHeight / 2f + panY,
+                        cx + drawWidth / 2f + panX,
+                        cy + drawHeight / 2f + panY
+                    )
+                    paint.alpha = 255
+                    canvas.drawBitmap(bitmap, null, destination, paint)
+                    paint.color = Color.argb(82, 0, 0, 0)
+                    canvas.drawCircle(cx, cy, radius * .985f, paint)
+                    canvas.restoreToCount(saveCount)
+                }
+            }
+            paint.alpha = 255
             paint.style = Paint.Style.STROKE
             paint.strokeWidth = radius * .035f
             paint.color = accent
