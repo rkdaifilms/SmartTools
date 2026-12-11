@@ -1333,14 +1333,14 @@ private fun ToolsScreen() {
         DirectionFinderCard()
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Calendar Language", color = Accent, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                Text("कैलेंडर में भाषा बदलने के लिए Calendar टैब के ऊपर भाषा चुनें। महीने, सप्ताह के दिन और तारीख़ उसी भाषा में दिखेंगे।", color = Muted, fontSize = 12.sp)
+                Text(appText("calendar_language", Locale.getDefault().language), color = Accent, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                Text(appText("calendar_language_note", Locale.getDefault().language), color = Muted, fontSize = 12.sp)
             }
         }
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(appText("currency", Locale.getDefault().language), color = Accent, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                Text("Daily reference rates · No API key · Cached for 24 hours", color = Muted, fontSize = 12.sp)
+                Text(appText("daily_rates", Locale.getDefault().language), color = Muted, fontSize = 12.sp)
                 Text("Rates by ExchangeRate-API · https://www.exchangerate-api.com", color = Muted, fontSize = 10.sp)
                 OutlinedTextField(
                     value = amount, onValueChange = { amount = it; result = null },
@@ -1391,7 +1391,7 @@ private fun ToolsScreen() {
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(16.dp)) {
                 Text(appText("regional_calendar", Locale.getDefault().language), color = Accent, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                Text("Choose from the countries supported by the global holiday directory (200+ countries). Public, bank, school and regional entries are shown when supplied by the source. National and first-level subdivision coverage only; city-level closures and moon-sighting holidays may differ. Nepali Bikram Sambat and tithi are shown where the Nepali Patro dataset supports the date.", color = Muted, fontSize = 13.sp)
+                Text(appText("regional_description", Locale.getDefault().language), color = Muted, fontSize = 13.sp)
             }
         }
     }
