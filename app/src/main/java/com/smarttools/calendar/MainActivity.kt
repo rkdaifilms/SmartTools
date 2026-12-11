@@ -163,12 +163,19 @@ private fun CalendarScreen() {
 private fun CalculatorScreen() {
     var expression by remember { mutableStateOf("") }
     var result by remember { mutableStateOf("0") }
+    val history = remember { mutableStateListOf<Pair<String, String>>() }
     val keys = listOf("sin","cos","tan","÷","7","8","9","×","4","5","6","−","1","2","3","+","C","0",".","=","(",")","√","%","^")
     fun calculate() {
         try {
-            val normalized = expression.replace('−', '-').replace("√", "sqrt")
+            val entered = expression
+            val normalized = entered.replace('−', '-').replace("√", "sqrt")
             val answer = ExpressionEvaluator(normalized).evaluate()
-            result = if (answer == answer.toLong().toDouble()) answer.toLong().toString() else answer.toString()
+            val formatted = if (answer == answer.toLong().toDouble()) answer.toLong().toString() else answer.toString()
+            result = formatted
+            if (entered.isNotBlank()) {
+                history.add(0, entered to formatted)
+                while (history.size > 10) history.removeAt(history.lastIndex)
+            }
         } catch (_: Exception) {
             result = "Invalid expression"
         }
@@ -200,7 +207,24 @@ private fun CalculatorScreen() {
             }
         }
     }
-    Text("Scientific calculator: +, −, ×, ÷, powers, brackets, percent, square root, sin, cos and tan (degrees).", color = Muted, fontSize = 12.sp)
+    if (history.isNotEmpty()) {
+        Spacer(Modifier.height(12.dp))
+        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
+            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Calculation History", color = Accent, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { history.clear() }) { Text("Clear", color = Muted) }
+                }
+                history.forEach { (input, output) ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(input, color = Muted, modifier = Modifier.weight(1f), fontSize = 13.sp)
+                        Text("= $output", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    }
+                }
+            }
+        }
+    }
+    Text("Scientific calculator: +, −, ×, ÷, powers, brackets, percent, square root, sin, cos and tan (degrees). History keeps the last 10 calculations during this session.", color = Muted, fontSize = 12.sp)
 }
 
 @Composable
