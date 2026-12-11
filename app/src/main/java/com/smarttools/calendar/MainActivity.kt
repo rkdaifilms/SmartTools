@@ -585,6 +585,13 @@ private fun ClockScreen(onSpeak: (String) -> Unit) {
             }
             OutlinedButton(
                 onClick = {
+                    wallpaperApplied = runCatching { wallpaperManager.wallpaperInfo?.serviceName?.endsWith("GoldenClockWallpaperService") == true }.getOrDefault(false)
+                    wallpaperActionStatus = if (wallpaperApplied) "SmartTools घड़ी वॉलपेपर सक्रिय है।" else "SmartTools घड़ी वॉलपेपर अभी सक्रिय नहीं है।"
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("वॉलपेपर की स्थिति जाँचें") }
+            OutlinedButton(
+                onClick = {
                     runCatching {
                         wallpaperManager.clear()
                         wallpaperApplied = false
@@ -957,9 +964,8 @@ private fun ToolsScreen() {
         DirectionFinderCard()
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("App & Calendar Language", color = Accent, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                Text("कैलेंडर में महीने, सप्ताह के दिन और तारीख़ अपनी चुनी भाषा में दिखेंगे।", color = Muted, fontSize = 12.sp)
-                Text("Calendar language is selected from the Calendar tab.", color = Color.White, fontSize = 12.sp)
+                Text("Calendar Language", color = Accent, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                Text("कैलेंडर में भाषा बदलने के लिए Calendar टैब के ऊपर भाषा चुनें। महीने, सप्ताह के दिन और तारीख़ उसी भाषा में दिखेंगे।", color = Muted, fontSize = 12.sp)
             }
         }
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
