@@ -1,0 +1,211 @@
+package com.smarttools.calendar
+
+import android.os.Bundle
+import android.speech.tts.TextToSpeech
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.format.TextStyle
+import java.util.Locale
+
+private val Ink = Color(0xFF10172A)
+private val Panel = Color(0xFF1B2740)
+private val Accent = Color(0xFFFFB84D)
+private val Muted = Color(0xFF9EABC2)
+
+class MainActivity : ComponentActivity() {
+    private var speaker: TextToSpeech? = null
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        speaker = TextToSpeech(this) { }
+        setContent { SmartToolsApp(onSpeak = { speaker?.speak(it, TextToSpeech.QUEUE_FLUSH, null, "smarttools-clock") }) }
+    }
+    override fun onDestroy() {
+        speaker?.stop()
+        speaker?.shutdown()
+        super.onDestroy()
+    }
+}
+
+@Composable
+fun SmartToolsApp(onSpeak: (String) -> Unit) {
+    var tab by remember { mutableStateOf(0) }
+    val tabs = listOf("Calendar", "Calculator", "Smart Clock", "Tools")
+    MaterialTheme(colorScheme = darkColorScheme(
+        primary = Accent, background = Ink, surface = Panel,
+        onPrimary = Ink, onBackground = Color.White, onSurface = Color.White
+    )) {
+        Scaffold(containerColor = Ink, bottomBar = {
+            NavigationBar(containerColor = Panel) {
+                val icons = listOf(Icons.Default.CalendarMonth, Icons.Default.Calculate, Icons.Default.AccessTime, Icons.Default.Apps)
+                tabs.forEachIndexed { i, label ->
+                    NavigationBarItem(selected = tab == i, onClick = { tab = i },
+                        icon = { Icon(icons[i], contentDescription = label) },
+                        label = { Text(label, fontSize = 10.sp) },
+                        colors = NavigationBarItemDefaults.colors(selectedIconColor = Accent, indicatorColor = Ink, selectedTextColor = Accent, unselectedTextColor = Muted))
+                }
+            }
+        }) { padding ->
+            Column(Modifier.fillMaxSize().padding(padding).background(Brush.verticalGradient(listOf(Color(0xFF17233B), Ink))).padding(18.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("SMART TOOLS", color = Accent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                        Text(tabs[tab], color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Icon(Icons.Default.AutoAwesome, null, tint = Accent, modifier = Modifier.size(30.dp))
+                }
+                Spacer(Modifier.height(18.dp))
+                when (tab) {
+                    0 -> CalendarScreen()
+                    1 -> CalculatorScreen()
+                    2 -> ClockScreen(onSpeak)
+                    else -> ToolsScreen()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CalendarScreen() {
+    var month by remember { mutableStateOf(YearMonth.now()) }
+    val today = LocalDate.now()
+    val first = month.atDay(1)
+    val offset = first.dayOfWeek.value % 7
+    val days = (List(offset) { null } + (1..month.lengthOfMonth()).map { it })
+    Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(24.dp)) {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { month = month.minusMonths(1) }) { Icon(Icons.Default.ChevronLeft, "Previous month", tint = Color.White) }
+                Text(month.month.getDisplayName(TextStyle.FULL, Locale.ENGLISH) + " " + month.year,
+                    Modifier.weight(1f), color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                IconButton(onClick = { month = month.plusMonths(1) }) { Icon(Icons.Default.ChevronRight, "Next month", tint = Color.White) }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                listOf("Sun","Mon","Tue","Wed","Thu","Fri","Sat").forEach { Text(it, color = Muted, modifier = Modifier.weight(1f), fontSize = 11.sp) }
+            }
+            Spacer(Modifier.height(10.dp))
+            LazyVerticalGrid(columns = GridCells.Fixed(7), modifier = Modifier.height(300.dp), userScrollEnabled = false) {
+                items(days) { day ->
+                    Box(Modifier.padding(3.dp).aspectRatio(1f).background(
+                        if (day != null && month.atDay(day) == today) Accent else Color.Transparent, RoundedCornerShape(12.dp)),
+                        contentAlignment = Alignment.Center) {
+                        if (day != null) Text("$day", color = if (month.atDay(day) == today) Ink else Color.White, fontWeight = if (month.atDay(day) == today) FontWeight.Bold else FontWeight.Normal)
+                    }
+                }
+            }
+        }
+    }
+    Spacer(Modifier.height(14.dp))
+    Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
+        Column(Modifier.padding(16.dp)) {
+            Text("TODAY", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+            Text(today.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text(today.format(java.time.format.DateTimeFormatter.ofPattern("dd MMMM yyyy")), color = Muted)
+            Spacer(Modifier.height(6.dp))
+            Text("Regional Bikram Sambat dates and verified holiday packs are planned for the next data release.", color = Muted, fontSize = 12.sp)
+        }
+    }
+}
+
+@Composable
+private fun CalculatorScreen() {
+    var expression by remember { mutableStateOf("") }
+    var result by remember { mutableStateOf("0") }
+    val keys = listOf("7","8","9","÷","4","5","6","×","1","2","3","−","C","0",".","+","%","√","=")
+    fun calculate() {
+        try {
+            val n = expression.toDouble()
+            result = n.toString()
+        } catch (_: Exception) {
+            result = "Enter a number"
+        }
+    }
+    Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(24.dp)) {
+        Column(Modifier.padding(16.dp)) {
+            Text(expression.ifBlank { " " }, color = Muted, fontSize = 20.sp)
+            Text(result, color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(12.dp))
+            keys.chunked(4).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    row.forEach { key ->
+                        Button(onClick = {
+                            when (key) {
+                                "C" -> { expression = ""; result = "0" }
+                                "=" -> calculate()
+                                "√" -> { val n = expression.toDoubleOrNull(); result = if (n != null && n >= 0) kotlin.math.sqrt(n).toString() else "Invalid" }
+                                "%" -> { val n = expression.toDoubleOrNull(); result = if (n != null) (n / 100).toString() else "Invalid" }
+                                else -> expression += key
+                            }
+                        }, modifier = Modifier.weight(1f).height(52.dp), contentPadding = PaddingValues(0.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = if (key in listOf("=", "C")) Accent else Color(0xFF293854))) {
+                            Text(key, color = if (key in listOf("=", "C")) Ink else Color.White, fontSize = 17.sp)
+                        }
+                    }
+                    repeat(4-row.size) { Spacer(Modifier.weight(1f)) }
+                }
+                Spacer(Modifier.height(7.dp))
+            }
+        }
+    }
+    Text("Basic numeric tools are enabled in this first build. Expression parsing and scientific functions are upcoming.", color = Muted, fontSize = 12.sp)
+}
+
+@Composable
+private fun ClockScreen(onSpeak: (String) -> Unit) {
+    val now = remember { java.time.format.DateTimeFormatter.ofPattern("hh:mm:ss a", Locale.getDefault()) }
+    var announced by remember { mutableStateOf(false) }
+    val time = remember { mutableStateOf(LocalDate.now()) }
+    LaunchedEffect(Unit) { while (true) { time.value = LocalDate.now(); kotlinx.coroutines.delay(1000) } }
+    Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(24.dp)) {
+        Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(Icons.Default.Schedule, null, tint = Accent, modifier = Modifier.size(42.dp))
+            Spacer(Modifier.height(14.dp))
+            Text(java.time.LocalTime.now().format(now), color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold)
+            Text(LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("EEEE, dd MMMM yyyy")), color = Muted)
+            Spacer(Modifier.height(20.dp))
+            Button(onClick = {
+                val msg = "The time is " + java.time.LocalTime.now().format(now)
+                onSpeak(msg)
+                announced = true
+            }) { Icon(Icons.Default.VolumeUp, null); Spacer(Modifier.width(8.dp)); Text("Speak current time") }
+            if (announced) Text("Announcement sent to Android speech engine", color = Accent, fontSize = 12.sp)
+        }
+    }
+}
+
+@Composable
+private fun ToolsScreen() {
+    listOf(
+        "Translator" to "Translation service connection will be added in a later release.",
+        "Currency" to "Live exchange rates require a verified rate provider.",
+        "Regional Calendar" to "Nepal, India, Pakistan and Bangladesh holiday packs are planned."
+    ).forEach { (title, description) ->
+        Card(Modifier.fillMaxWidth().padding(bottom = 10.dp), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
+            Column(Modifier.padding(16.dp)) {
+                Text(title, color = Accent, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                Spacer(Modifier.height(4.dp))
+                Text(description, color = Muted, fontSize = 13.sp)
+            }
+        }
+    }
+}
