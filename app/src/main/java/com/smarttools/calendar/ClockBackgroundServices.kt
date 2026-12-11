@@ -33,6 +33,7 @@ class GoldenClockWallpaperService : WallpaperService() {
         private val handler = Handler(Looper.getMainLooper())
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         private var photoBitmap: Bitmap? = null
+        private var loadedPhotoUri: String? = null
         private var visible = false
         private val drawTask = object : Runnable {
             override fun run() {
@@ -69,6 +70,13 @@ class GoldenClockWallpaperService : WallpaperService() {
 
         private fun drawClock() {
             val holder = surfaceHolder
+            val currentPhotoUri = this@GoldenClockWallpaperService
+                .getSharedPreferences("smarttools_clock", Context.MODE_PRIVATE)
+                .getString("clock_photo_uri", null)
+            if (currentPhotoUri != loadedPhotoUri) {
+                val frame = holder.surfaceFrame
+                loadClockPhoto(frame.width().coerceAtLeast(1), frame.height().coerceAtLeast(1))
+            }
             var canvas: Canvas? = null
             try {
                 canvas = holder.lockCanvas()
@@ -84,7 +92,9 @@ class GoldenClockWallpaperService : WallpaperService() {
             photoBitmap?.recycle()
             photoBitmap = null
             val prefs = this@GoldenClockWallpaperService.getSharedPreferences("smarttools_clock", Context.MODE_PRIVATE)
-            val uriText = prefs.getString("clock_photo_uri", null) ?: return
+            val uriText = prefs.getString("clock_photo_uri", null)
+            loadedPhotoUri = uriText
+            if (uriText == null) return
             runCatching {
                 val uri = Uri.parse(uriText)
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
