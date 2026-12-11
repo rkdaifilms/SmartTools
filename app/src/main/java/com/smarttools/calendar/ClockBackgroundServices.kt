@@ -217,9 +217,14 @@ class HourlyChimeReceiver : BroadcastReceiver() {
 
 class ClockBootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
-        if (intent?.action == Intent.ACTION_BOOT_COMPLETED ||
-            intent?.action == AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED) {
-            ensureHourlyChimeScheduled(context)
+        when (intent?.action) {
+            Intent.ACTION_BOOT_COMPLETED,
+            AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED,
+            Intent.ACTION_TIME_CHANGED,
+            Intent.ACTION_TIMEZONE_CHANGED -> {
+                ensureHourlyChimeScheduled(context)
+                rescheduleCalendarReminders(context)
+            }
         }
     }
 }
