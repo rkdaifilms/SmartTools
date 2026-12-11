@@ -13,6 +13,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.EventNote
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -52,6 +55,7 @@ internal fun CalendarReminderCard(selectedDate: LocalDate) {
     var title by remember { mutableStateOf("") }
     var time by remember { mutableStateOf("09:00") }
     var status by remember { mutableStateOf<String?>(null) }
+    var expanded by remember { mutableStateOf(false) }
     var pendingTitle by remember { mutableStateOf<String?>(null) }
     var pendingDateTime by remember { mutableStateOf<LocalDateTime?>(null) }
 
@@ -87,13 +91,18 @@ internal fun CalendarReminderCard(selectedDate: LocalDate) {
         shape = RoundedCornerShape(20.dp)
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(9.dp)
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Icon(Icons.Default.EventNote, contentDescription = null, tint = ReminderAccent)
+                Text(appText("calendar_reminders", Locale.getDefault().language), modifier = Modifier.weight(1f).padding(start = 10.dp), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                IconButton(onClick = { expanded = !expanded }) {
+                    Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, contentDescription = if (expanded) "Collapse events" else "Add or view events", tint = ReminderAccent)
+                }
+            }
+            if (expanded) {
             Column(Modifier.fillMaxWidth()) {
-                Spacer(Modifier.height(2.dp))
-                Text(appText("calendar_reminders", Locale.getDefault().language), color = ReminderAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                Text(appText("reminder_hint", Locale.getDefault().language), color = ReminderMuted, fontSize = 12.sp)
                 Text(appText("reminder_date_label", Locale.getDefault().language) + " " + selectedDate.format(DateTimeFormatter.ofPattern("dd MMM yyyy")), color = Color.White, fontWeight = FontWeight.SemiBold)
                 OutlinedTextField(
                     value = title,
@@ -162,7 +171,7 @@ internal fun CalendarReminderCard(selectedDate: LocalDate) {
                     }
                 }
             }
-            Text(appText("reminder_device_note", Locale.getDefault().language), color = ReminderMuted, fontSize = 11.sp)
+            }
         }
     }
 }
