@@ -172,14 +172,14 @@ private fun CalculatorScreen() {
         mutableStateListOf<Pair<String, String>>().apply {
             val saved = context.getSharedPreferences("smarttools_calculator", android.content.Context.MODE_PRIVATE)
                 .getString("history", "") ?: ""
-            saved.lineSequence().filter { it.contains("\\u001F") }.forEach { line ->
-                val parts = line.split("\\u001F", limit = 2)
+            saved.lineSequence().filter { it.contains("\u001F") }.forEach { line ->
+                val parts = line.split("\u001F", limit = 2)
                 if (parts.size == 2) add(parts[0] to parts[1])
             }
         }
     }
     fun saveHistory() {
-        val encoded = history.joinToString("\\n") { (input, output) -> "$input\\u001F$output" }
+        val encoded = history.joinToString("\n") { (input, output) -> "$input\\u001F$output" }
         context.getSharedPreferences("smarttools_calculator", android.content.Context.MODE_PRIVATE)
             .edit().putString("history", encoded).apply()
     }
