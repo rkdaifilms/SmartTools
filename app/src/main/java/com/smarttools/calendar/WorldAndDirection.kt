@@ -92,8 +92,8 @@ fun WorldClockCard() {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("WORLD CLOCK", color = WorldGold, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
-                    Text("दुनिया के शहरों का लाइव स्थानीय समय", color = WorldMuted, fontSize = 12.sp)
+                    Text(appText("world", Locale.getDefault().language), color = WorldGold, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
+                    Text(appText("world_sub", Locale.getDefault().language), color = WorldMuted, fontSize = 12.sp)
                 }
                 Icon(if (online) Icons.Default.Wifi else Icons.Default.WifiOff, null, tint = if (online) Color(0xFF75D69A) else WorldGold)
                 Text(if (online) "ONLINE" else "OFFLINE", color = if (online) Color(0xFF75D69A) else WorldGold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -110,9 +110,9 @@ fun WorldClockCard() {
                 }
             }
             TextButton(onClick = { expanded = !expanded }, modifier = Modifier.align(Alignment.End)) {
-                Text(if (expanded) "कम शहर दिखाएँ" else "सभी शहर दिखाएँ", color = WorldGold)
+                Text(if (expanded) appText("show_less", Locale.getDefault().language) else appText("show_all", Locale.getDefault().language), color = WorldGold)
             }
-            Text("समय फोन की घड़ी और timezone database से चलता है; World Clock ऑफलाइन भी काम करता है।", color = WorldMuted, fontSize = 11.sp)
+            Text(appText("world_note", Locale.getDefault().language), color = WorldMuted, fontSize = 11.sp)
         }
     }
 }
@@ -289,12 +289,12 @@ fun DirectionFinderCard() {
                 Icon(Icons.Default.Explore, null, tint = WorldGold, modifier = Modifier.size(28.dp))
                 Spacer(Modifier.width(8.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("DIRECTION FINDER", color = WorldGold, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
-                    Text("मंज़िल चुनें · दिशा और दूरी देखें", color = WorldMuted, fontSize = 12.sp)
+                    Text(appText("direction", Locale.getDefault().language), color = WorldGold, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+                    Text(appText("direction_sub", Locale.getDefault().language), color = WorldMuted, fontSize = 12.sp)
                 }
             }
             if (savedPlaces.isNotEmpty()) {
-                Text("फोन में सेव की गई जगहें", color = WorldGold, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                Text(appText("saved_places", Locale.getDefault().language), color = WorldGold, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
                 savedPlaces.forEach { saved ->
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         TextButton(
@@ -313,7 +313,7 @@ fun DirectionFinderCard() {
                 }
             }
             if (!hasLocationPermission) {
-                Text("अपनी वर्तमान जगह, दिशा और दूरी के लिए Location permission दें।", color = WorldMuted, fontSize = 12.sp)
+                Text(appText("location_permission", Locale.getDefault().language), color = WorldMuted, fontSize = 12.sp)
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
@@ -328,11 +328,11 @@ fun DirectionFinderCard() {
                 ) {
                     Icon(Icons.Default.LocationOn, null)
                     Spacer(Modifier.width(6.dp))
-                    Text(if (trackingEnabled) "Stop GPS" else "Start GPS")
+                    Text(if (trackingEnabled) appText("stop_gps", Locale.getDefault().language) else appText("start_gps", Locale.getDefault().language))
                 }
                 if (trackingEnabled) {
                     OutlinedButton(onClick = { currentLocation = null; locationStatus = "नई GPS लोकेशन खोजी जा रही है…" }) {
-                        Text("Refresh")
+                        Text(appText("refresh", Locale.getDefault().language))
                     }
                 }
             }
@@ -373,7 +373,7 @@ fun DirectionFinderCard() {
             OutlinedTextField(
                 value = query, onValueChange = { query = it },
                 modifier = Modifier.fillMaxWidth(), singleLine = true,
-                label = { Text("कहाँ जाना है? शहर / जगह खोजें") },
+                label = { Text(appText("destination_hint", Locale.getDefault().language)) },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { searchDestination() }),
                 trailingIcon = {
@@ -383,12 +383,12 @@ fun DirectionFinderCard() {
                     }
                 }
             )
-            Text("ऑफलाइन उपलब्ध जगहें", color = WorldGold, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+            Text(appText("offline_places", Locale.getDefault().language), color = WorldGold, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
             filtered.take(6).forEach { place ->
                 TextButton(onClick = { destination = place; searchStatus = "ऑफलाइन जगह चुनी गई: ${place.name}, ${place.country}" }, modifier = Modifier.fillMaxWidth()) {
                     Text("${place.name}, ${place.country}", color = if (destination == place) WorldGold else Color.White)
                     Spacer(Modifier.weight(1f))
-                    if (destination == place) Text("चुना गया", color = WorldGold, fontSize = 10.sp)
+                    if (destination == place) Text(appText("selected", Locale.getDefault().language), color = WorldGold, fontSize = 10.sp)
                 }
             }
             Text(searchStatus, color = WorldMuted, fontSize = 11.sp, softWrap = true)
@@ -405,7 +405,7 @@ fun DirectionFinderCard() {
                         } else searchStatus = "जगह सेव नहीं हो पाई।"
                     },
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("इस जगह को फोन में सेव करें") }
+                ) { Text(appText("save_place", Locale.getDefault().language)) }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Box(Modifier.size(96.dp).background(WorldInk, RoundedCornerShape(48.dp)), contentAlignment = Alignment.Center) {
                         Text("N", color = WorldGold, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.TopCenter).padding(top = 6.dp), fontSize = 12.sp)
@@ -416,8 +416,8 @@ fun DirectionFinderCard() {
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(directionName ?: "दिशा की प्रतीक्षा…", color = WorldGold, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 2, softWrap = true)
-                        Text(if (distanceKm != null) String.format(Locale.US, "%.2f km", distanceKm) else "दूरी के लिए GPS लोकेशन चाहिए", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 2, softWrap = true)
-                        Text(if (bearing != null) "मंज़िल का कोण: ${bearing.toInt()}° · फोन घुमाने पर तीर दिशा बदलेगा" else "कम्पास / GPS सिग्नल की प्रतीक्षा", color = WorldMuted, fontSize = 11.sp, softWrap = true)
+                        Text(if (distanceKm != null) String.format(Locale.US, "%.2f km", distanceKm) else appText("need_gps", Locale.getDefault().language), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 2, softWrap = true)
+                        Text(if (bearing != null) "मंज़िल का कोण: ${bearing.toInt()}° · फोन घुमाने पर तीर दिशा बदलेगा" else appText("waiting_signal", Locale.getDefault().language), color = WorldMuted, fontSize = 11.sp, softWrap = true)
                         if (bearing != null) Text(
                             when {
                                 alignmentError <= 10f -> "● सही दिशा में — आगे बढ़ें"
@@ -428,14 +428,14 @@ fun DirectionFinderCard() {
                         )
                     }
                 }
-                Text("यह सीधी दूरी और कम्पास दिशा है, सड़क का नेविगेशन मार्ग नहीं। सही दिशा के लिए फोन को समतल रखें और कम्पास को कैलिब्रेट करें।", color = WorldMuted, fontSize = 11.sp)
+                Text(appText("compass_note", Locale.getDefault().language), color = WorldMuted, fontSize = 11.sp)
                 OutlinedButton(onClick = {
                     val uri = android.net.Uri.parse("google.navigation:q=${destination!!.lat},${destination!!.lon}")
                     val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, uri)
                     runCatching { context.startActivity(intent) }
-                }, modifier = Modifier.fillMaxWidth()) { Text("मैप में रास्ता खोलें") }
+                }, modifier = Modifier.fillMaxWidth()) { Text(appText("open_map", Locale.getDefault().language)) }
             }
-            if (!compassAvailable) Text("इस फोन में Rotation Vector कम्पास सेंसर उपलब्ध नहीं है; GPS दिशा और दूरी फिर भी दिख सकती है।", color = WorldGold, fontSize = 11.sp)
+            if (!compassAvailable) Text(appText("no_sensor", Locale.getDefault().language), color = WorldGold, fontSize = 11.sp)
         }
     }
 }
