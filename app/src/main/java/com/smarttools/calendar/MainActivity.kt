@@ -113,7 +113,29 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
     }
 }
 
+private data class HolidayCountry(val code: String, val name: String)
+private val fallbackHolidayCountries = listOf(
+    HolidayCountry("NP", "Nepal"), HolidayCountry("IN", "India"),
+    HolidayCountry("PK", "Pakistan"), HolidayCountry("BD", "Bangladesh")
+)
 private val countryHolidayCache = mutableMapOf<String, Map<String, List<String>>>()
+
+private suspend fun fetchAvailableHolidayCountries(): List<HolidayCountry> = withContext(Dispatchers.IO) {
+    val connection = URL("https://nagerholidays.com/api/v4/AvailableCountries").openConnection() as HttpURLConnection
+    try {
+        connection.requestMethod = "GET"
+        connection.connectTimeout = 10000
+        connection.readTimeout = 10000
+        if (connection.responseCode !in 200..299) throw IllegalStateException("Country list unavailable")
+        val array = org.json.JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
+        (0 until array.length()).mapNotNull { index ->
+            val item = array.getJSONObject(index)
+            val code = item.optString("countryCode")
+            val name = item.optString("name")
+            if (code.length == 2 && name.isNotBlank()) HolidayCountry(code, name) else null
+        }.sortedBy { it.name }
+    } finally { connection.disconnect() }
+}
 
 private suspend fun fetchCountryHolidays(year: Int, countryCode: String): Map<String, List<String>> = withContext(Dispatchers.IO) {
     val cacheKey = countryCode + "-" + year
@@ -123,15 +145,25 @@ private suspend fun fetchCountryHolidays(year: Int, countryCode: String): Map<St
             connection.requestMethod = "GET"
             connection.connectTimeout = 10000
             connection.readTimeout = 10000
-            val status = connection.responseCode
-            if (status !in 200..299) throw IllegalStateException("Holiday service returned HTTP " + status)
+            if (connection.responseCode !in 200..299) throw IllegalStateException("Holiday service unavailable")
             val array = org.json.JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
             val holidays = mutableMapOf<String, MutableList<String>>()
             for (index in 0 until array.length()) {
                 val item = array.getJSONObject(index)
                 val date = item.optString("date")
                 val name = item.optString("localName").ifBlank { item.optString("name") }
-                if (date.isNotBlank() && name.isNotBlank()) holidays.getOrPut(date) { mutableListOf() }.add(name)
+                val types = item.optJSONArray("holidayTypes")
+                val typeLabel = if (types != null && types.length() > 0) {
+                    (0 until types.length()).joinToString(", ") { types.optString(it) }
+                } else "Holiday"
+                val national = item.optBoolean("nationalHoliday", false)
+                val subdivisions = item.optJSONArray("subdivisionCodes")
+                val scope = if (national) "National" else if (subdivisions != null && subdivisions.length() > 0) {
+                    (0 until subdivisions.length()).joinToString(", ") { subdivisions.optString(it) }
+                } else "Regional / scope not specified"
+                if (date.isNotBlank() && name.isNotBlank()) {
+                    holidays.getOrPut(date) { mutableListOf() }.add("$name · $typeLabel · $scope")
+                }
             }
             val result = holidays.mapValues { it.value.toList() }
             synchronized(countryHolidayCache) { countryHolidayCache[cacheKey] = result }
@@ -147,11 +179,17 @@ private fun CalendarScreen() {
     var selectedDate by remember { mutableStateOf(today) }
     var countryCode by remember { mutableStateOf("NP") }
     var countryMenu by remember { mutableStateOf(false) }
+    var countrySearch by remember { mutableStateOf("") }
+    var countries by remember { mutableStateOf(fallbackHolidayCountries) }
     var publicHolidays by remember { mutableStateOf<Map<String, List<String>>>(emptyMap()) }
     var holidayStatus by remember { mutableStateOf("Loading public holidays…") }
-    val countries = listOf("NP" to "Nepal", "IN" to "India", "PK" to "Pakistan", "BD" to "Bangladesh")
+    LaunchedEffect(Unit) {
+        runCatching { fetchAvailableHolidayCountries() }.onSuccess { available ->
+            if (available.isNotEmpty()) countries = available
+        }
+    }
     LaunchedEffect(month.year, countryCode) {
-        holidayStatus = "Loading " + countries.first { it.first == countryCode }.second + " holidays…"
+        holidayStatus = "Loading " + (countries.firstOrNull { it.code == countryCode }?.name ?: countryCode) + " holidays…"
         try {
             publicHolidays = fetchCountryHolidays(month.year, countryCode)
             holidayStatus = "Public holiday data · Nager.Date"
@@ -171,9 +209,15 @@ private fun CalendarScreen() {
                 Text(month.month.getDisplayName(TextStyle.FULL, Locale.ENGLISH) + " " + month.year,
                     Modifier.weight(1f), color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                 Box {
-                    TextButton(onClick = { countryMenu = true }) { Text(countries.first { it.first == countryCode }.second, color = Accent) }
+                    TextButton(onClick = { countryMenu = true }) { Text(countries.firstOrNull { it.code == countryCode }?.name ?: countryCode, color = Accent, maxLines = 1) }
                     DropdownMenu(expanded = countryMenu, onDismissRequest = { countryMenu = false }) {
-                        countries.forEach { country -> DropdownMenuItem(text = { Text(country.second) }, onClick = { countryCode = country.first; countryMenu = false }) }
+                        Column(Modifier.widthIn(min = 220.dp, max = 300.dp).heightIn(max = 420.dp).verticalScroll(rememberScrollState()).padding(8.dp)) {
+                            OutlinedTextField(value = countrySearch, onValueChange = { countrySearch = it }, label = { Text("Search country") }, singleLine = true)
+                            countries.filter { it.name.contains(countrySearch, ignoreCase = true) || it.code.contains(countrySearch, ignoreCase = true) }
+                                .take(80).forEach { country ->
+                                    DropdownMenuItem(text = { Text(country.name) }, onClick = { countryCode = country.code; countryMenu = false; countrySearch = "" })
+                                }
+                        }
                     }
                 }
                 TextButton(onClick = { month = YearMonth.from(today); selectedDate = today }) { Text("Today", color = Accent) }
@@ -338,6 +382,7 @@ private fun CalculatorScreen() {
         }
     }
     Text("Scientific calculator: +, −, ×, ÷, powers, brackets, percent, square root, sin, cos and tan (degrees). History saves the last 10 calculations on this device.", color = Muted, fontSize = 12.sp)
+    ProfessionalCalculatorTools()
 }
 
 @Composable
