@@ -26,6 +26,17 @@ class ExpressionEvaluatorTest {
         assertEquals(1.0, evaluate("tan(45)"), 1e-10)
     }
 
+    @Test fun advancedScientificFunctionsAndConstants() {
+        assertEquals(2.0, evaluate("log(100)"), 1e-10)
+        assertEquals(1.0, evaluate("ln(e)"), 1e-10)
+        assertEquals(Math.PI, evaluate("pi"), 1e-10)
+        assertEquals(Math.E, evaluate("e"), 1e-10)
+        assertEquals(120.0, evaluate("5!"), 1e-10)
+        assertEquals(90.0, evaluate("asin(1)"), 1e-10)
+        assertEquals(3.0, evaluate("abs(-3)"), 1e-10)
+        assertEquals(1.0, evaluate("exp(0)"), 1e-10)
+    }
+
     @Test fun percentageAndUnicodeOperators() {
         assertEquals(0.5, evaluate("50%"), 1e-10)
         assertEquals(14.0, evaluate("2×7"), 1e-10)
