@@ -17,6 +17,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -166,7 +167,22 @@ private fun CalendarScreen() {
 private fun CalculatorScreen() {
     var expression by remember { mutableStateOf("") }
     var result by remember { mutableStateOf("0") }
-    val history = remember { mutableStateListOf<Pair<String, String>>() }
+    val context = LocalContext.current
+    val history = remember {
+        mutableStateListOf<Pair<String, String>>().apply {
+            val saved = context.getSharedPreferences("smarttools_calculator", android.content.Context.MODE_PRIVATE)
+                .getString("history", "") ?: ""
+            saved.lineSequence().filter { it.contains("\\u001F") }.forEach { line ->
+                val parts = line.split("\\u001F", limit = 2)
+                if (parts.size == 2) add(parts[0] to parts[1])
+            }
+        }
+    }
+    fun saveHistory() {
+        val encoded = history.joinToString("\\n") { (input, output) -> "$input\\u001F$output" }
+        context.getSharedPreferences("smarttools_calculator", android.content.Context.MODE_PRIVATE)
+            .edit().putString("history", encoded).apply()
+    }
     val keys = listOf("sin","cos","tan","÷","7","8","9","×","4","5","6","−","1","2","3","+","C","0",".","=","(",")","√","%","^")
     fun calculate() {
         try {
@@ -178,6 +194,7 @@ private fun CalculatorScreen() {
             if (entered.isNotBlank()) {
                 history.add(0, entered to formatted)
                 while (history.size > 10) history.removeAt(history.lastIndex)
+                saveHistory()
             }
         } catch (_: Exception) {
             result = "Invalid expression"
@@ -216,7 +233,7 @@ private fun CalculatorScreen() {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Calculation History", color = Accent, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { history.clear() }) { Text("Clear", color = Muted) }
+                    TextButton(onClick = { history.clear(); saveHistory() }) { Text("Clear", color = Muted) }
                 }
                 history.forEach { (input, output) ->
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -227,7 +244,7 @@ private fun CalculatorScreen() {
             }
         }
     }
-    Text("Scientific calculator: +, −, ×, ÷, powers, brackets, percent, square root, sin, cos and tan (degrees). History keeps the last 10 calculations during this session.", color = Muted, fontSize = 12.sp)
+    Text("Scientific calculator: +, −, ×, ÷, powers, brackets, percent, square root, sin, cos and tan (degrees). History saves the last 10 calculations on this device.", color = Muted, fontSize = 12.sp)
 }
 
 @Composable
