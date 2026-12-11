@@ -128,7 +128,7 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
                 }
             }
         }) { padding ->
-            Column(Modifier.fillMaxSize().padding(padding).background(Brush.verticalGradient(listOf(Color(0xFF17233B), Ink))).verticalScroll(rememberScrollState()).padding(18.dp)) {
+            Column(Modifier.fillMaxSize().padding(padding).imePadding().background(Brush.verticalGradient(listOf(Color(0xFF17233B), Ink))).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Box(
                         modifier = Modifier.size(48.dp).background(Accent, RoundedCornerShape(16.dp)),
@@ -138,7 +138,7 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
                     }
                     Column(Modifier.weight(1f)) {
                         Text("SMART TOOLS", color = Accent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-                        Text(tabs[tab], color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+                        Text(tabs[tab], color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                     }
                     Icon(Icons.Default.AutoAwesome, null, tint = Accent, modifier = Modifier.size(26.dp))
                 }
@@ -252,9 +252,11 @@ private fun CalendarScreen() {
     val days = (List(offset) { null } + (1..month.lengthOfMonth()).map { it })
     Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(24.dp)) {
         Column(Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box {
-                    TextButton(onClick = { languageMenu = true }) { Text("भाषा: " + (calendarLanguages.firstOrNull { it.first == calendarLanguage }?.second ?: "English"), color = Accent) }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Box(Modifier.weight(1f)) {
+                    TextButton(onClick = { languageMenu = true }, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)) {
+                        Text("भाषा: " + (calendarLanguages.firstOrNull { it.first == calendarLanguage }?.second ?: "English"), color = Accent, maxLines = 1, softWrap = false)
+                    }
                     DropdownMenu(expanded = languageMenu, onDismissRequest = { languageMenu = false }) {
                         calendarLanguages.forEach { (code, label) ->
                             DropdownMenuItem(text = { Text(label) }, onClick = {
@@ -265,11 +267,10 @@ private fun CalendarScreen() {
                         }
                     }
                 }
-                IconButton(onClick = { month = month.minusMonths(1) }) { Icon(Icons.Default.ChevronLeft, "Previous month", tint = Color.White) }
-                Text(month.month.getDisplayName(TextStyle.FULL, calendarLocale) + " " + month.year,
-                    Modifier.weight(1f), color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                Box {
-                    TextButton(onClick = { countryMenu = true }) { Text(countries.firstOrNull { it.code == countryCode }?.name ?: countryCode, color = Accent, maxLines = 1) }
+                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                    TextButton(onClick = { countryMenu = true }, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)) {
+                        Text(countries.firstOrNull { it.code == countryCode }?.name ?: countryCode, color = Accent, maxLines = 1, softWrap = false)
+                    }
                     DropdownMenu(expanded = countryMenu, onDismissRequest = { countryMenu = false }) {
                         Column(Modifier.widthIn(min = 220.dp, max = 300.dp).heightIn(max = 420.dp).verticalScroll(rememberScrollState()).padding(8.dp)) {
                             OutlinedTextField(value = countrySearch, onValueChange = { countrySearch = it }, label = { Text("Search country") }, modifier = Modifier.fillMaxWidth().inputDepth(), textStyle = smartInputTextStyle, colors = smartInputColors(), singleLine = true)
@@ -280,7 +281,12 @@ private fun CalendarScreen() {
                         }
                     }
                 }
-                TextButton(onClick = { month = YearMonth.from(today); selectedDate = today }) { Text("Today", color = Accent) }
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                IconButton(onClick = { month = month.minusMonths(1) }) { Icon(Icons.Default.ChevronLeft, "Previous month", tint = Color.White) }
+                Text(month.month.getDisplayName(TextStyle.FULL, calendarLocale) + " " + month.year,
+                    Modifier.weight(1f), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                TextButton(onClick = { month = YearMonth.from(today); selectedDate = today }, contentPadding = PaddingValues(horizontal = 6.dp)) { Text("Today", color = Accent) }
                 IconButton(onClick = { month = month.plusMonths(1) }) { Icon(Icons.Default.ChevronRight, "Next month", tint = Color.White) }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -411,7 +417,7 @@ private fun CalculatorScreen() {
             ) {
                 Text(expression.ifBlank { " " }, color = Muted, fontSize = 20.sp)
             }
-            Text(result, color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold)
+            Text(result, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold, maxLines = 2, softWrap = true)
             Spacer(Modifier.height(12.dp))
             keys.chunked(4).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -449,9 +455,9 @@ private fun CalculatorScreen() {
                     TextButton(onClick = { history.clear(); saveHistory() }) { Text("Clear", color = Muted) }
                 }
                 history.forEach { (input, output) ->
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text(input, color = Muted, modifier = Modifier.weight(1f), fontSize = 13.sp)
-                        Text("= $output", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(input, color = Muted, fontSize = 13.sp, softWrap = true)
+                        Text("= $output", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, softWrap = true)
                     }
                 }
             }
@@ -563,8 +569,8 @@ private fun ClockScreen(onSpeak: (String) -> Unit) {
                 drawCircle(Color(0xFFFFD778), radius = 8.dp.toPx(), center = androidx.compose.ui.geometry.Offset(cx, cy))
                 drawCircle(Color(0xFF402D12), radius = 3.dp.toPx(), center = androidx.compose.ui.geometry.Offset(cx, cy))
             }
-            Text(now.format(formatter), color = Color(0xFFFFD778), fontSize = 32.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-            Text(now.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, dd MMMM yyyy", Locale.getDefault())), color = Muted, fontSize = 14.sp)
+            Text(now.format(formatter), color = Color(0xFFFFD778), fontSize = 27.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, maxLines = 1, softWrap = false)
+            Text(now.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, dd MMMM yyyy", Locale.getDefault())), color = Muted, fontSize = 13.sp, maxLines = 2, softWrap = true, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("%02d".format(now.hour), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
