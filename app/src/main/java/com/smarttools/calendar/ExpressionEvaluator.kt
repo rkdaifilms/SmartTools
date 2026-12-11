@@ -54,6 +54,8 @@ internal class ExpressionEvaluator(private val source: String) {
             else -> number()
         }
         skipSpaces()
+        if (take('^')) value = value.pow(factor())
+        skipSpaces()
         if (take('%')) value /= 100.0
         return value
     }
