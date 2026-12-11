@@ -1,0 +1,101 @@
+package com.smarttools.calendar
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import org.json.JSONArray
+import org.json.JSONObject
+import java.time.LocalDate
+import java.time.MonthDay
+import java.time.temporal.ChronoUnit
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+private data class SavedBirthday(val id: Long, val name: String, val date: LocalDate)
+
+@Composable
+internal fun BirthdayEventsCard() {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("smarttools_birthdays", android.content.Context.MODE_PRIVATE) }
+    val birthdays = remember {
+        mutableStateListOf<SavedBirthday>().apply {
+            val raw = prefs.getString("items", "[]") ?: "[]"
+            runCatching {
+                val array = JSONArray(raw)
+                for (i in 0 until array.length()) {
+                    val item = array.getJSONObject(i)
+                    add(SavedBirthday(item.getLong("id"), item.getString("name"), LocalDate.parse(item.getString("date"))))
+                }
+            }
+        }
+    }
+    var name by remember { mutableStateOf("") }
+    var dateText by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    val today = LocalDate.now()
+    fun persist() {
+        val array = JSONArray()
+        birthdays.forEach { b ->
+            array.put(JSONObject().put("id", b.id).put("name", b.name).put("date", b.date.toString()))
+        }
+        prefs.edit().putString("items", array.toString()).apply()
+    }
+    fun nextDate(birthday: SavedBirthday): LocalDate {
+        val monthDay = MonthDay.from(birthday.date)
+        var candidate = monthDay.atYear(today.year)
+        if (candidate.isBefore(today)) candidate = monthDay.atYear(today.year + 1)
+        return candidate
+    }
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel), shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Text("BIRTHDAYS & PERSONAL EVENTS", color = Accent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Text("Save birthdays on this device and see the next upcoming date.", color = Muted, fontSize = 12.sp)
+            OutlinedTextField(value = name, onValueChange = { name = it; error = null }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Person's name") })
+            OutlinedTextField(value = dateText, onValueChange = { dateText = it; error = null }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Birth date (YYYY-MM-DD)") }, placeholder = { Text("2000-04-15") })
+            Button(onClick = {
+                val parsed = runCatching { LocalDate.parse(dateText.trim(), DateTimeFormatter.ISO_LOCAL_DATE) }.getOrNull()
+                when {
+                    name.isBlank() -> error = "Enter a name."
+                    parsed == null || parsed.isAfter(today) -> error = "Enter a valid past date in YYYY-MM-DD format."
+                    birthdays.any { it.name.equals(name.trim(), true) && it.date == parsed } -> error = "This birthday is already saved."
+                    else -> {
+                        birthdays.add(SavedBirthday(System.currentTimeMillis(), name.trim(), parsed))
+                        persist(); name = ""; dateText = ""; error = null
+                    }
+                }
+            }, modifier = Modifier.fillMaxWidth()) { Text("Save birthday") }
+            error?.let { Text(it, color = Color(0xFFFF8A80), fontSize = 12.sp) }
+            if (birthdays.isEmpty()) {
+                Text("No birthdays saved yet.", color = Muted, fontSize = 13.sp)
+            } else {
+                val ordered = birthdays.sortedBy { ChronoUnit.DAYS.between(today, nextDate(it)) }
+                ordered.forEach { birthday ->
+                    val next = nextDate(birthday)
+                    val days = ChronoUnit.DAYS.between(today, next)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(Modifier.weight(1f)) {
+                            Text(birthday.name, color = Color.White, fontWeight = FontWeight.SemiBold)
+                            Text("Born: ${birthday.date.format(DateTimeFormatter.ofPattern("dd MMM yyyy", Locale.getDefault()))} · Next: ${next.format(DateTimeFormatter.ofPattern("dd MMM yyyy", Locale.getDefault()))}", color = Muted, fontSize = 11.sp)
+                            Text(if (days == 0L) "Birthday today!" else "In $days days", color = Accent, fontSize = 12.sp)
+                        }
+                        IconButton(onClick = { birthdays.remove(birthday); persist() }) {
+                            Icon(Icons.Default.Delete, contentDescription = "Delete birthday", tint = Muted)
+                        }
+                    }
+                    HorizontalDivider(color = Muted.copy(alpha = 0.18f))
+                }
+            }
+            Text("Birthday data stays on this device. This version shows upcoming dates inside the app; it does not yet send system notifications.", color = Muted, fontSize = 11.sp)
+        }
+    }
+}
