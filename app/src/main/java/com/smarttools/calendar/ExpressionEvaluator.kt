@@ -133,7 +133,9 @@ internal class ExpressionEvaluator(private val expressionText: String) {
     private fun matchWord(word: String): Boolean {
         skipSpaces()
         if (expressionText.regionMatches(index, word, 0, word.length, ignoreCase = true)) {
-            index += word.length
+            val end = index + word.length
+            if (end < expressionText.length && expressionText[end].isLetter()) return false
+            index = end
             return true
         }
         return false
