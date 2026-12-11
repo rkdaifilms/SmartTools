@@ -483,7 +483,8 @@ private fun ClockScreen(onSpeak: (String) -> Unit) {
     LaunchedEffect(Unit) {
         while (true) {
             now = java.time.LocalDateTime.now()
-            kotlinx.coroutines.delay(250)
+            val millisToNextSecond = 1000L - (System.currentTimeMillis() % 1000L)
+            kotlinx.coroutines.delay(millisToNextSecond.coerceIn(50L, 1000L))
         }
     }
 
