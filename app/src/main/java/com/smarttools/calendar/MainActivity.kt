@@ -102,6 +102,18 @@ private val smartInputTextStyle
         lineHeight = 23.sp
     )
 
+
+private fun appText(key: String, language: String): String {
+    val translations = mapOf(
+        "en" to mapOf("calendar" to "Calendar", "calculator" to "Calculator", "clock" to "Smart Clock", "tools" to "Tools", "settings" to "Settings & Privacy", "app_language" to "App language", "text_size" to "Text size", "privacy" to "Privacy", "about" to "About SmartTools", "done" to "Done", "your_tools" to appText("your_tools", Locale.getDefault().language), "features" to appText("features", Locale.getDefault().language), "fast_simple" to appText("fast_simple", Locale.getDefault().language), "history" to "Calculation History", "clear" to "Clear", "currency" to "Currency Converter", "amount" to "Amount", "convert" to "Convert", "translator" to "Translator", "regional_calendar" to "Regional Calendar"),
+        "hi" to mapOf("calendar" to "कैलेंडर", "calculator" to "कैलकुलेटर", "clock" to "स्मार्ट घड़ी", "tools" to "टूल्स", "settings" to "सेटिंग्स और गोपनीयता", "app_language" to "ऐप की भाषा", "text_size" to "टेक्स्ट का आकार", "privacy" to "गोपनीयता", "about" to "SmartTools के बारे में", "done" to "पूरा", "your_tools" to "आपके रोज़ के टूल्स,\\nएक ही जगह", "features" to "कैलेंडर • घड़ी • कैलकुलेटर • कम्पास • अनुवाद", "fast_simple" to "तेज़ • आसान • ऑफलाइन तैयार", "history" to "गणना का इतिहास", "clear" to "साफ़ करें", "currency" to "मुद्रा कन्वर्टर", "amount" to "राशि", "convert" to "बदलें", "translator" to "अनुवादक", "regional_calendar" to "क्षेत्रीय कैलेंडर"),
+        "ne" to mapOf("calendar" to "पात्रो", "calculator" to "क्याल्कुलेटर", "clock" to "स्मार्ट घडी", "tools" to "उपकरण", "settings" to "सेटिङ र गोपनीयता", "app_language" to "एपको भाषा", "text_size" to "अक्षरको आकार", "privacy" to "गोपनीयता", "about" to "SmartTools बारेमा", "done" to "सम्पन्न", "your_tools" to "तपाईंका दैनिक उपकरण,\\nएउटै ठाउँमा", "features" to "पात्रो • घडी • क्याल्कुलेटर • कम्पास • अनुवाद", "fast_simple" to "छिटो • सरल • अफलाइन तयार", "history" to "गणनाको इतिहास", "clear" to "मेटाउनुहोस्", "currency" to "मुद्रा रूपान्तरण", "amount" to "रकम", "convert" to "रूपान्तरण", "translator" to "अनुवादक", "regional_calendar" to "क्षेत्रीय पात्रो"),
+        "bn" to mapOf("calendar" to "ক্যালেন্ডার", "calculator" to "ক্যালকুলেটর", "clock" to "স্মার্ট ঘড়ি", "tools" to "টুলস", "settings" to "সেটিংস ও গোপনীয়তা", "app_language" to "অ্যাপের ভাষা", "text_size" to "লেখার আকার", "privacy" to "গোপনীয়তা", "about" to "SmartTools সম্পর্কে", "done" to "সম্পন্ন", "your_tools" to "আপনার দৈনন্দিন টুলস,\\nএক জায়গায়", "features" to "ক্যালেন্ডার • ঘড়ি • ক্যালকুলেটর • কম্পাস • অনুবাদক", "fast_simple" to "দ্রুত • সহজ • অফলাইন প্রস্তুত", "history" to "গণনার ইতিহাস", "clear" to "মুছুন", "currency" to "মুদ্রা রূপান্তরক", "amount" to "পরিমাণ", "convert" to "রূপান্তর", "translator" to "অনুবাদক", "regional_calendar" to "আঞ্চলিক ক্যালেন্ডার"),
+        "ur" to mapOf("calendar" to "کیلنڈر", "calculator" to "کیلکولیٹر", "clock" to "اسمارٹ گھڑی", "tools" to "ٹولز", "settings" to "ترتیبات اور رازداری", "app_language" to "ایپ کی زبان", "text_size" to "متن کا سائز", "privacy" to "رازداری", "about" to "SmartTools کے بارے میں", "done" to "مکمل", "your_tools" to "آپ کے روزمرہ ٹولز،\\nایک ہی جگہ", "features" to "کیلنڈر • گھڑی • کیلکولیٹر • کمپاس • مترجم", "fast_simple" to "تیز • آسان • آف لائن تیار", "history" to "حساب کی سرگزشت", "clear" to "صاف کریں", "currency" to "کرنسی کنورٹر", "amount" to "رقم", "convert" to "تبدیل کریں", "translator" to "مترجم", "regional_calendar" to "علاقائی کیلنڈر")
+    )
+    return translations[language]?.get(key) ?: translations["en"]?.get(key) ?: key
+}
+
 class MainActivity : ComponentActivity() {
     private var speaker: TextToSpeech? = null
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -133,7 +145,8 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
     }
     val density = LocalDensity.current
     LaunchedEffect(appLanguage) { Locale.setDefault(Locale.forLanguageTag(appLanguage)) }
-    val tabs = listOf("Calendar", "Calculator", "Smart Clock", "Tools")
+    val tabKeys = listOf("calendar", "calculator", "clock", "tools")
+    val tabs = tabKeys.map { appText(it, appLanguage) }
     CompositionLocalProvider(LocalDensity provides androidx.compose.ui.unit.Density(density.density, density.fontScale * appFontScale)) {
     MaterialTheme(colorScheme = darkColorScheme(
         primary = Accent, background = Ink, surface = Panel,
@@ -210,10 +223,10 @@ private fun SettingsDialog(
     val languages = listOf("en" to "English", "hi" to "हिन्दी", "ne" to "नेपाली", "bn" to "বাংলা", "ur" to "اردو")
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Settings & Privacy", color = Accent, fontWeight = FontWeight.Bold) },
+        title = { Text(appText("settings", language), color = Accent, fontWeight = FontWeight.Bold) },
         text = {
             Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("App language", color = Color.White, fontWeight = FontWeight.SemiBold)
+                Text(appText("app_language", language), color = Color.White, fontWeight = FontWeight.SemiBold)
                 Box {
                     OutlinedButton(onClick = { languageMenu = true }, modifier = Modifier.fillMaxWidth()) {
                         Text(languages.firstOrNull { it.first == language }?.second ?: "English")
@@ -226,20 +239,20 @@ private fun SettingsDialog(
                         }
                     }
                 }
-                Text("Text size · ${(fontScale * 100).toInt()}%", color = Color.White, fontWeight = FontWeight.SemiBold)
+                Text("${appText("text_size", language)} · ${(fontScale * 100).toInt()}%", color = Color.White, fontWeight = FontWeight.SemiBold)
                 Slider(value = fontScale, onValueChange = onFontScaleChange, valueRange = 0.85f..1.3f)
                 Text("यह सेटिंग पूरे ऐप के Compose टेक्स्ट का आकार बदलती है। भाषा चुनने से कैलेंडर की तारीख़/दिन और डिवाइस की भाषा-आधारित आवाज़ बदलती है; बाकी स्क्रीन के सभी वाक्यों का अनुवाद अभी पूरा नहीं है।", color = Muted, fontSize = 12.sp)
                 Divider(color = Color(0xFF34435F))
-                Text("Privacy", color = Accent, fontWeight = FontWeight.Bold)
+                Text(appText("privacy", language), color = Accent, fontWeight = FontWeight.Bold)
                 Text("• GPS दिशा खोजने के लिए आपकी अनुमति से डिवाइस की लोकेशन पढ़ता है।\n• चुनी हुई फोटो, सेव की गई जगहें, रिमाइंडर और कैलकुलेटर हिस्ट्री इसी फोन में रखे जाते हैं।\n• छुट्टियाँ, मुद्रा दरें और ऑनलाइन जगह खोजने के लिए इंटरनेट सेवा इस्तेमाल होती है।\n• अनुवाद के लिए ML Kit भाषा मॉडल डाउनलोड हो सकता है।\n• SmartTools आपका अकाउंट या क्लाउड प्रोफाइल नहीं बनाता।", color = Muted, fontSize = 12.sp)
                 Divider(color = Color(0xFF34435F))
-                Text("About SmartTools", color = Accent, fontWeight = FontWeight.Bold)
+                Text(appText("about", language), color = Accent, fontWeight = FontWeight.Bold)
                 Text("कैलेंडर (Gregorian और Nepali BS), सार्वजनिक छुट्टियाँ, कैलकुलेटर, डिजिटल/एनालॉग घड़ी, फोटो डायल, कम्पास दिशा और दूरी, वर्ल्ड क्लॉक, मुद्रा कन्वर्टर और अनुवाद।", color = Muted, fontSize = 12.sp)
                 Text("Airplane mode: ऑफलाइन कैलेंडर, कैलकुलेटर, घड़ी, सेव की गई जगहें और उपलब्ध सेंसर चलते रहेंगे। ऑनलाइन छुट्टियाँ, मुद्रा दरें, ऑनलाइन जियोकोडिंग और नए अनुवाद मॉडल डाउनलोड के लिए इंटरनेट चाहिए। GPS/कम्पास डिवाइस सेटिंग और सेंसर पर निर्भर हैं।", color = Muted, fontSize = 12.sp)
                 Text("Version 1.0 · SmartTools", color = Muted, fontSize = 11.sp)
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Done", color = Accent) } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(appText("done", language), color = Accent) } },
         containerColor = Panel,
         titleContentColor = Color.White,
         textContentColor = Color.White
@@ -597,8 +610,8 @@ private fun CalculatorScreen() {
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Calculation History", color = Accent, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { history.clear(); saveHistory() }) { Text("Clear", color = Muted) }
+                    Text(appText("history", Locale.getDefault().language), color = Accent, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { history.clear(); saveHistory() }) { Text(appText("clear", Locale.getDefault().language), color = Muted) }
                 }
                 history.forEach { (input, output) ->
                     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -1326,12 +1339,12 @@ private fun ToolsScreen() {
         }
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Currency Converter", color = Accent, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                Text(appText("currency", Locale.getDefault().language), color = Accent, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                 Text("Daily reference rates · No API key · Cached for 24 hours", color = Muted, fontSize = 12.sp)
                 Text("Rates by ExchangeRate-API · https://www.exchangerate-api.com", color = Muted, fontSize = 10.sp)
                 OutlinedTextField(
                     value = amount, onValueChange = { amount = it; result = null },
-                    label = { Text("Amount") }, modifier = Modifier.fillMaxWidth().inputDepth(),
+                    label = { Text(appText("amount", Locale.getDefault().language)) }, modifier = Modifier.fillMaxWidth().inputDepth(),
                     textStyle = smartInputTextStyle, colors = smartInputColors(), singleLine = true
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1367,7 +1380,7 @@ private fun ToolsScreen() {
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     if (loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                    else Text("Convert")
+                    else Text(appText("convert", Locale.getDefault().language))
                 }
                 result?.let { Text(it, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold) }
                 if (rateDate.isNotBlank() && result != null) Text(rateDate, color = Muted, fontSize = 11.sp)
@@ -1377,7 +1390,7 @@ private fun ToolsScreen() {
         TranslatorCard()
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(16.dp)) {
-                Text("Regional Calendar", color = Accent, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                Text(appText("regional_calendar", Locale.getDefault().language), color = Accent, fontWeight = FontWeight.Bold, fontSize = 17.sp)
                 Text("Choose from the countries supported by the global holiday directory (200+ countries). Public, bank, school and regional entries are shown when supplied by the source. National and first-level subdivision coverage only; city-level closures and moon-sighting holidays may differ. Nepali Bikram Sambat and tithi are shown where the Nepali Patro dataset supports the date.", color = Muted, fontSize = 13.sp)
             }
         }
