@@ -131,13 +131,14 @@ private fun CalendarScreen() {
 private fun CalculatorScreen() {
     var expression by remember { mutableStateOf("") }
     var result by remember { mutableStateOf("0") }
-    val keys = listOf("7","8","9","÷","4","5","6","×","1","2","3","−","C","0",".","+","%","√","=")
+    val keys = listOf("7","8","9","÷","4","5","6","×","1","2","3","−","C","0",".","+","(",")","√","%","=")
     fun calculate() {
         try {
-            val n = expression.toDouble()
-            result = n.toString()
+            val normalized = expression.replace('−', '-').replace("√", "sqrt")
+            val answer = ExpressionEvaluator(normalized).evaluate()
+            result = if (answer == answer.toLong().toDouble()) answer.toLong().toString() else answer.toString()
         } catch (_: Exception) {
-            result = "Enter a number"
+            result = "Invalid expression"
         }
     }
     Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(24.dp)) {
@@ -152,8 +153,7 @@ private fun CalculatorScreen() {
                             when (key) {
                                 "C" -> { expression = ""; result = "0" }
                                 "=" -> calculate()
-                                "√" -> { val n = expression.toDoubleOrNull(); result = if (n != null && n >= 0) kotlin.math.sqrt(n).toString() else "Invalid" }
-                                "%" -> { val n = expression.toDoubleOrNull(); result = if (n != null) (n / 100).toString() else "Invalid" }
+                                "√" -> expression += "sqrt("
                                 else -> expression += key
                             }
                         }, modifier = Modifier.weight(1f).height(52.dp), contentPadding = PaddingValues(0.dp),
@@ -167,7 +167,7 @@ private fun CalculatorScreen() {
             }
         }
     }
-    Text("Basic numeric tools are enabled in this first build. Expression parsing and scientific functions are upcoming.", color = Muted, fontSize = 12.sp)
+    Text("Offline calculator: +, −, ×, ÷, brackets, percent and square root.", color = Muted, fontSize = 12.sp)
 }
 
 @Composable
