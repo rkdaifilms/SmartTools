@@ -68,7 +68,7 @@ internal fun BirthdayEventsCard() {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Text(appText("birthday_events", Locale.getDefault().language), color = BirthdayAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
             Text(appText("birthday_sub", Locale.getDefault().language), color = BirthdayMuted, fontSize = 12.sp)
-            OutlinedTextField(value = name, onValueChange = { name = it; error = null }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Person's name") })
+            OutlinedTextField(value = name, onValueChange = { name = it; error = null }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text(appText("person_name", Locale.getDefault().language)) })
             OutlinedTextField(value = dateText, onValueChange = { dateText = it; error = null }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text(appText("birth_date_format", Locale.getDefault().language)) }, placeholder = { Text("2000-04-15") })
             Button(onClick = {
                 val parsed = runCatching { LocalDate.parse(dateText.trim(), DateTimeFormatter.ISO_LOCAL_DATE) }.getOrNull()
