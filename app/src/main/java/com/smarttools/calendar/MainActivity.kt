@@ -156,6 +156,96 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
     }
 }
 
+@Composable
+private fun SmartToolsHeroBanner() {
+    val shape = RoundedCornerShape(24.dp)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(12.dp, shape, clip = false)
+            .background(
+                Brush.linearGradient(
+                    listOf(Color(0xFF243D68), Color(0xFF101B32), Color(0xFF392B25))
+                ),
+                shape
+            )
+            .border(1.dp, Color(0xFFFFC76A), shape)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    "SMARTTOOLS",
+                    color = Accent,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 1.4.sp,
+                    maxLines = 1
+                )
+                Text(
+                    "Your daily tools,\none simple place",
+                    color = Color.White,
+                    fontSize = 19.sp,
+                    lineHeight = 22.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    "Calendar • Clock • Calculator • Compass",
+                    color = Color(0xFFD5DFEF),
+                    fontSize = 10.sp,
+                    lineHeight = 14.sp
+                )
+                Text(
+                    "FAST  •  SIMPLE  •  OFFLINE READY",
+                    color = Accent,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            Column(
+                modifier = Modifier.weight(0.82f),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    HeroFeatureIcon(Icons.Default.CalendarMonth, Modifier.weight(1f), "Calendar")
+                    HeroFeatureIcon(Icons.Default.AccessTime, Modifier.weight(1f), "Clock")
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    HeroFeatureIcon(Icons.Default.Calculate, Modifier.weight(1f), "Calculator")
+                    HeroFeatureIcon(Icons.Default.Explore, Modifier.weight(1f), "Compass")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HeroFeatureIcon(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    modifier: Modifier = Modifier,
+    label: String
+) {
+    Column(
+        modifier = modifier
+            .background(Color(0xFF0D1729).copy(alpha = 0.78f), RoundedCornerShape(14.dp))
+            .border(1.dp, Color(0xFF8C744F), RoundedCornerShape(14.dp))
+            .padding(vertical = 8.dp, horizontal = 3.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Icon(icon, contentDescription = label, tint = Accent, modifier = Modifier.size(25.dp))
+        Text(label, color = Color.White, fontSize = 9.sp, maxLines = 1)
+    }
+}
+
 private data class HolidayCountry(val code: String, val name: String)
 private val fallbackHolidayCountries = listOf(
     HolidayCountry("NP", "Nepal"), HolidayCountry("IN", "India"),
