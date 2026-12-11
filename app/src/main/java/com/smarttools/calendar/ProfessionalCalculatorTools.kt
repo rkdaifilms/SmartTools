@@ -100,7 +100,12 @@ internal fun ProfessionalCalculatorTools() {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         listOf("Scientific", "Engineering").forEach { tool ->
             TextButton(onClick = { selectedTool = tool }, modifier = Modifier.weight(1f)) {
-                Text(tool, color = if (selectedTool == tool) ProAccent else Color.White, fontSize = 11.sp)
+                Text(when (tool) {
+                    "Scientific" -> appText("scientific", Locale.getDefault().language)
+                    "Engineering" -> appText("engineering_tab", Locale.getDefault().language)
+                    "Statistics" -> appText("statistics_tab", Locale.getDefault().language)
+                    else -> appText("date_tab", Locale.getDefault().language)
+                }, color = if (selectedTool == tool) ProAccent else Color.White, fontSize = 11.sp)
             }
         }
         listOf("Statistics", "Date").forEach { tool ->
@@ -114,7 +119,7 @@ internal fun ProfessionalCalculatorTools() {
             when (selectedTool) {
                 "Scientific" -> {
                     Text(appText("scientific", Locale.getDefault().language), color = ProAccent, fontWeight = FontWeight.Bold)
-                    Text("Functions: sin, cos, tan, asin, acos, atan, sinh, cosh, tanh, sqrt, log, ln, exp, abs, factorial (!), pi, e. Trigonometry uses degrees.", color = ProMuted, fontSize = 12.sp)
+                    Text(appText("functions_note", Locale.getDefault().language), color = ProMuted, fontSize = 12.sp)
                     OutlinedTextField(value = scientificInput, onValueChange = { scientificInput = it }, label = { Text(appText("expression", Locale.getDefault().language)) }, modifier = Modifier.fillMaxWidth())
                     Button(onClick = {
                         scientificResult = runCatching {
@@ -126,7 +131,7 @@ internal fun ProfessionalCalculatorTools() {
                 }
                 "Engineering" -> {
                     Text(appText("unit_converter", Locale.getDefault().language), color = ProAccent, fontWeight = FontWeight.Bold)
-                    UnitDropdown("Category", category, unitSets.keys.toList()) {
+                    UnitDropdown(appText("category", Locale.getDefault().language), category, unitSets.keys.toList()) {
                         category = it
                         val choices = unitSets.getValue(it)
                         fromUnit = choices.first()
@@ -134,8 +139,8 @@ internal fun ProfessionalCalculatorTools() {
                         unitResult = ""
                     }
                     OutlinedTextField(value = amount, onValueChange = { amount = it; unitResult = "" }, label = { Text(appText("value", Locale.getDefault().language)) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                    UnitDropdown("From", fromUnit, unitSets.getValue(category)) { fromUnit = it; unitResult = "" }
-                    UnitDropdown("To", toUnit, unitSets.getValue(category)) { toUnit = it; unitResult = "" }
+                    UnitDropdown(appText("from", Locale.getDefault().language), fromUnit, unitSets.getValue(category)) { fromUnit = it; unitResult = "" }
+                    UnitDropdown(appText("to", Locale.getDefault().language), toUnit, unitSets.getValue(category)) { toUnit = it; unitResult = "" }
                     Button(onClick = {
                         unitResult = runCatching {
                             val value = amount.toDoubleOrNull() ?: error("Enter a valid number")
@@ -164,7 +169,7 @@ internal fun ProfessionalCalculatorTools() {
                 }
                 else -> {
                     Text(appText("birthday_calc", Locale.getDefault().language), color = ProAccent, fontWeight = FontWeight.Bold)
-                    Text("Enter a birth date in YYYY-MM-DD format.", color = ProMuted, fontSize = 12.sp)
+                    Text(appText("birth_format_note", Locale.getDefault().language), color = ProMuted, fontSize = 12.sp)
                     OutlinedTextField(value = birthInput, onValueChange = { birthInput = it }, label = { Text(appText("birth_date", Locale.getDefault().language)) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                     Button(onClick = {
                         birthResult = runCatching {
