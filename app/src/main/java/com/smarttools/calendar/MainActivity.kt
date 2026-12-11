@@ -752,21 +752,37 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String) {
         mutableStateOf(context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE).getFloat("photo_pan_y", 0f))
     }
     var clockPhotoUri by remember {
-        mutableStateOf(context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE)
-            .getString("clock_photo_uri", null)?.let { Uri.parse(it) })
+        mutableStateOf(
+            context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE)
+                .getString("clock_photo_file", null)?.let { Uri.fromFile(java.io.File(it)) }
+                ?: context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE)
+                    .getString("clock_photo_uri", null)?.let { Uri.parse(it) }
+        )
     }
+    var photoStatus by remember { mutableStateOf("") }
     val photoPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
         if (uri != null) {
             runCatching {
-                context.contentResolver.takePersistableUriPermission(
-                    uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
-                )
+                val destination = java.io.File(context.filesDir, "smarttools_clock_face.jpg")
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    destination.outputStream().use { output -> input.copyTo(output) }
+                } ?: error("चुनी हुई फोटो पढ़ी नहीं जा सकी।")
+                val savedUri = Uri.fromFile(destination)
+                clockPhotoUri = savedUri
+                context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE)
+                    .edit()
+                    .putString("clock_photo_file", destination.absolutePath)
+                    .putString("clock_photo_uri", savedUri.toString())
+                    .apply()
+                photoZoom = 1f
+                photoPanX = 0f
+                photoPanY = 0f
+                photoStatus = "फोटो SmartTools में सेव हो गई है।"
+            }.onFailure {
+                photoStatus = "फोटो सेव नहीं हो पाई। दूसरी फोटो चुनकर देखें।"
             }
-            clockPhotoUri = uri
-            context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE)
-                .edit().putString("clock_photo_uri", uri.toString()).apply()
         }
     }
 
@@ -824,16 +840,6 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String) {
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text("GOLDEN TIMEPIECE", color = Accent, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 3.sp)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = selectedClockMode == "ANALOG", onClick = {
-                    selectedClockMode = "ANALOG"
-                    context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE).edit().putString("clock_mode", "ANALOG").apply()
-                }, label = { Text(appText("analog", Locale.getDefault().language)) })
-                FilterChip(selected = selectedClockMode == "DIGITAL", onClick = {
-                    selectedClockMode = "DIGITAL"
-                    context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE).edit().putString("clock_mode", "DIGITAL").apply()
-                }, label = { Text(appText("digital", Locale.getDefault().language)) })
-            }
             if (selectedClockMode == "ANALOG") {
                 Canvas(modifier = Modifier.fillMaxWidth().aspectRatio(1f).padding(8.dp)) {
                     val cx = size.width / 2f
@@ -913,18 +919,33 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = Panel),
-                shape = RoundedCornerShape(18.dp)
+                shape = RoundedCornerShape(22.dp),
+                elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
             ) {
                 Column(
-                    Modifier.fillMaxWidth().padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    Modifier.fillMaxWidth().padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text(appText("photo_clock", Locale.getDefault().language), color = Accent, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text("घड़ी का डिज़ाइन और फोटो", color = Accent, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                    Text("फोटो, घड़ी का प्रकार और थीम — सभी विकल्प एक ही जगह सेव होंगे।", color = Muted, fontSize = 12.sp)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(selected = selectedClockMode == "ANALOG", onClick = {
+                            selectedClockMode = "ANALOG"
+                            context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE)
+                                .edit().putString("clock_mode", "ANALOG").apply()
+                        }, label = { Text(appText("analog", Locale.getDefault().language)) })
+                        FilterChip(selected = selectedClockMode == "DIGITAL", onClick = {
+                            selectedClockMode = "DIGITAL"
+                            context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE)
+                                .edit().putString("clock_mode", "DIGITAL").apply()
+                        }, label = { Text(appText("digital", Locale.getDefault().language)) })
+                    }
+                    Text(appText("photo_clock", Locale.getDefault().language), color = Color.White, fontWeight = FontWeight.SemiBold)
                     Text(appText("photo_dial_note", Locale.getDefault().language), color = Muted, fontSize = 12.sp)
                     if (clockPhotoUri != null) {
                         Box(
-                            Modifier.size(250.dp)
-                                .clip(CircleShape)
+                            Modifier.fillMaxWidth().aspectRatio(1.35f)
+                                .clip(RoundedCornerShape(18.dp))
                                 .background(Color(0xFF101827))
                                 .pointerInput(clockPhotoUri) {
                                     detectTransformGestures { _, pan, zoomChange, _ ->
@@ -974,10 +995,15 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String) {
                         ) { Text("फोटो का zoom / position reset करें") }
                     } else {
                         Box(
-                            Modifier.size(180.dp)
-                                .clip(CircleShape).background(Color(0xFF101827), CircleShape),
+                            Modifier.fillMaxWidth().height(150.dp)
+                                .clip(RoundedCornerShape(18.dp)).background(Color(0xFF101827)),
                             contentAlignment = Alignment.Center
-                        ) { Text("अभी कोई फोटो नहीं चुनी गई", color = Muted, fontSize = 12.sp) }
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Icon(Icons.Default.PhotoLibrary, null, tint = Accent, modifier = Modifier.size(34.dp))
+                                Text("अभी कोई फोटो नहीं चुनी गई", color = Muted, fontSize = 12.sp)
+                            }
+                        }
                     }
                     Button(
                         onClick = {
@@ -991,43 +1017,41 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String) {
                     ) {
                         Icon(Icons.Default.PhotoLibrary, null)
                         Spacer(Modifier.width(8.dp))
-                        Text(if (clockPhotoUri == null) "Gallery से फोटो चुनें" else "फोटो बदलें")
+                        Text(if (clockPhotoUri == null) "Gallery से फोटो चुनें और सेव करें" else "फोटो बदलें और सेव करें")
                     }
                     if (clockPhotoUri != null) {
                         TextButton(
                             onClick = {
-                                runCatching {
-                                    context.contentResolver.releasePersistableUriPermission(
-                                        clockPhotoUri!!, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
-                                    )
-                                }
+                                runCatching { java.io.File(context.filesDir, "smarttools_clock_face.jpg").delete() }
                                 clockPhotoUri = null
                                 context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE)
-                                    .edit().remove("clock_photo_uri").apply()
+                                    .edit().remove("clock_photo_uri").remove("clock_photo_file").apply()
+                                photoStatus = "सेव की गई फोटो हटा दी गई।"
                             },
                             modifier = Modifier.align(Alignment.End)
                         ) { Text("फोटो हटाएँ", color = Muted) }
                     }
-                    Text(appText("photo_dial_note", Locale.getDefault().language), color = Muted, fontSize = 10.sp)
-                }
-            }
-            Text(appText("choose_theme", Locale.getDefault().language), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-            Text(appText("clock_face_note", Locale.getDefault().language), color = Muted, fontSize = 12.sp)
-            androidx.compose.foundation.layout.FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                wallpaperStyles.forEach { (key, label) ->
-                    FilterChip(
-                        selected = selectedWallpaperStyle == key,
-                        onClick = {
-                            selectedWallpaperStyle = key
-                            context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE)
-                                .edit().putString("wallpaper_style", key).apply()
-                        },
-                        label = { Text(label) }
-                    )
+                    if (photoStatus.isNotBlank()) Text(photoStatus, color = if (photoStatus.contains("नहीं")) Color(0xFFFF8A80) else Accent, fontSize = 12.sp)
+                    Divider(color = Color(0xFF52627D).copy(alpha = .55f))
+                    Text(appText("choose_theme", Locale.getDefault().language), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text(appText("clock_face_note", Locale.getDefault().language), color = Muted, fontSize = 12.sp)
+                    androidx.compose.foundation.layout.FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        wallpaperStyles.forEach { (key, label) ->
+                            FilterChip(
+                                selected = selectedWallpaperStyle == key,
+                                onClick = {
+                                    selectedWallpaperStyle = key
+                                    context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE)
+                                        .edit().putString("wallpaper_style", key).apply()
+                                },
+                                label = { Text(label) }
+                            )
+                        }
+                    }
                 }
             }
             OutlinedButton(
