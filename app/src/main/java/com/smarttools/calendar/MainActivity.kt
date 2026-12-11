@@ -637,7 +637,7 @@ private fun TranslatorCard() {
                     placeholder = "यहाँ लिखें या माइक दबाकर बोलें…",
                     onTextChange = { sourceText = it; sourceOutput = "" },
                     onMic = { startVoiceInput("A") },
-                    onSend = { translateTurn(sourceText, sourceCode, targetCode) { sourceOutput = it } },
+                    onSend = { translateTurn(sourceText, sourceCode, targetCode) { sourceOutput = it; speakTranslated(it, targetCode) } },
                     onSpeak = { speakTranslated(sourceOutput, targetCode) },
                     enabled = !busy
                 )
@@ -649,7 +649,7 @@ private fun TranslatorCard() {
                     placeholder = "यहाँ लिखें या माइक दबाकर बोलें…",
                     onTextChange = { targetText = it; targetOutput = "" },
                     onMic = { startVoiceInput("B") },
-                    onSend = { translateTurn(targetText, targetCode, sourceCode) { targetOutput = it } },
+                    onSend = { translateTurn(targetText, targetCode, sourceCode) { targetOutput = it; speakTranslated(it, sourceCode) } },
                     onSpeak = { speakTranslated(targetOutput, sourceCode) },
                     enabled = !busy
                 )
