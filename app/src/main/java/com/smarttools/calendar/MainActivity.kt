@@ -8,6 +8,7 @@ import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import android.net.Uri
@@ -30,6 +31,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -135,8 +137,16 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun SmartToolsApp(onSpeak: (String) -> Unit) {
     val context = LocalContext.current
-    var tab by remember { mutableStateOf(0) }
-    var settingsOpen by remember { mutableStateOf(false) }
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var tabHistory by rememberSaveable { mutableStateOf("") }
+    var settingsOpen by rememberSaveable { mutableStateOf(false) }
+    fun goBackOneTab() {
+        val stack = tabHistory.split(",").filter { it.isNotBlank() }
+        if (stack.isNotEmpty()) {
+            tab = stack.last().toIntOrNull() ?: 0
+            tabHistory = stack.dropLast(1).joinToString(",")
+        }
+    }
     var appLanguage by remember {
         mutableStateOf(context.getSharedPreferences("smarttools_settings", android.content.Context.MODE_PRIVATE).getString("app_language", "en") ?: "en")
     }
@@ -152,11 +162,19 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
         primary = Accent, background = Ink, surface = Panel,
         onPrimary = Ink, onBackground = Color.White, onSurface = Color.White
     )) {
+        BackHandler(enabled = settingsOpen || tabHistory.isNotBlank()) {
+            if (settingsOpen) settingsOpen = false else goBackOneTab()
+        }
         Scaffold(containerColor = Ink, bottomBar = {
             NavigationBar(containerColor = Panel) {
                 val icons = listOf(Icons.Default.CalendarMonth, Icons.Default.Calculate, Icons.Default.AccessTime, Icons.Default.Apps)
                 tabs.forEachIndexed { i, label ->
-                    NavigationBarItem(selected = tab == i, onClick = { tab = i },
+                    NavigationBarItem(selected = tab == i, onClick = {
+                        if (tab != i) {
+                            tabHistory = if (tabHistory.isBlank()) tab.toString() else "$tabHistory,$tab"
+                            tab = i
+                        }
+                    },
                         icon = { Icon(icons[i], contentDescription = label) },
                         label = { Text(label, fontSize = 10.sp) },
                         colors = NavigationBarItemDefaults.colors(selectedIconColor = Accent, indicatorColor = Ink, selectedTextColor = Accent, unselectedTextColor = Muted))
@@ -164,7 +182,12 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
             }
         }) { padding ->
             Column(Modifier.fillMaxSize().padding(padding).imePadding().background(Brush.verticalGradient(listOf(Color(0xFF17233B), Ink))).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 14.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (tabHistory.isNotBlank()) {
+                        IconButton(onClick = { goBackOneTab() }) {
+                            Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = Accent)
+                        }
+                    }
                     Image(
                         painter = painterResource(id = R.drawable.ic_launcher_foreground),
                         contentDescription = "SmartTools compass and utility logo",
@@ -179,8 +202,6 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
                     }
                 }
                 Spacer(Modifier.height(18.dp))
-                SmartToolsHeroBanner()
-                Spacer(Modifier.height(16.dp))
                 when (tab) {
                     0 -> CalendarScreen(appLanguage)
                     1 -> CalculatorScreen()
@@ -220,39 +241,92 @@ private fun SettingsDialog(
     onDismiss: () -> Unit
 ) {
     var languageMenu by remember { mutableStateOf(false) }
+    var privacyExpanded by remember { mutableStateOf(false) }
+    var aboutExpanded by remember { mutableStateOf(false) }
     val languages = listOf("en" to "English", "hi" to "हिन्दी", "ne" to "नेपाली", "bn" to "বাংলা", "ur" to "اردو")
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(appText("settings", language), color = Accent, fontWeight = FontWeight.Bold) },
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onDismiss) {
+                    Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = Accent)
+                }
+                Icon(Icons.Default.Settings, contentDescription = null, tint = Accent)
+                Spacer(Modifier.width(8.dp))
+                Text(appText("settings", language), color = Accent, fontWeight = FontWeight.Bold)
+            }
+        },
         text = {
-            Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(appText("app_language", language), color = Color.White, fontWeight = FontWeight.SemiBold)
+            Column(
+                Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Icon(Icons.Default.Language, contentDescription = null, tint = Accent)
+                    Text(appText("app_language", language), color = Color.White, fontWeight = FontWeight.SemiBold)
+                }
                 Box {
                     OutlinedButton(onClick = { languageMenu = true }, modifier = Modifier.fillMaxWidth()) {
                         Text(languages.firstOrNull { it.first == language }?.second ?: "English")
                         Spacer(Modifier.weight(1f))
-                        Icon(Icons.Default.ArrowDropDown, null)
+                        Icon(Icons.Default.ArrowDropDown, contentDescription = null)
                     }
                     DropdownMenu(expanded = languageMenu, onDismissRequest = { languageMenu = false }) {
                         languages.forEach { (code, label) ->
-                            DropdownMenuItem(text = { Text(label) }, onClick = { onLanguageChange(code); languageMenu = false })
+                            DropdownMenuItem(
+                                text = { Text(label) },
+                                leadingIcon = { Icon(Icons.Default.Translate, contentDescription = null) },
+                                onClick = { onLanguageChange(code); languageMenu = false }
+                            )
                         }
                     }
                 }
-                Text("${appText("text_size", language)} · ${(fontScale * 100).toInt()}%", color = Color.White, fontWeight = FontWeight.SemiBold)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Icon(Icons.Default.FormatSize, contentDescription = null, tint = Accent)
+                    Text("${appText("text_size", language)} · ${(fontScale * 100).toInt()}%", color = Color.White, fontWeight = FontWeight.SemiBold)
+                }
                 Slider(value = fontScale, onValueChange = onFontScaleChange, valueRange = 0.85f..1.3f)
-                Text("यह सेटिंग पूरे ऐप के Compose टेक्स्ट का आकार बदलती है। भाषा चुनने से कैलेंडर की तारीख़/दिन और डिवाइस की भाषा-आधारित आवाज़ बदलती है; बाकी स्क्रीन के सभी वाक्यों का अनुवाद अभी पूरा नहीं है।", color = Muted, fontSize = 12.sp)
                 Divider(color = Color(0xFF34435F))
-                Text(appText("privacy", language), color = Accent, fontWeight = FontWeight.Bold)
-                Text("• GPS दिशा खोजने के लिए आपकी अनुमति से डिवाइस की लोकेशन पढ़ता है।\n• चुनी हुई फोटो, सेव की गई जगहें, रिमाइंडर और कैलकुलेटर हिस्ट्री इसी फोन में रखे जाते हैं।\n• छुट्टियाँ, मुद्रा दरें और ऑनलाइन जगह खोजने के लिए इंटरनेट सेवा इस्तेमाल होती है।\n• अनुवाद के लिए ML Kit भाषा मॉडल डाउनलोड हो सकता है।\n• SmartTools आपका अकाउंट या क्लाउड प्रोफाइल नहीं बनाता।", color = Muted, fontSize = 12.sp)
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { privacyExpanded = !privacyExpanded }.padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Default.Security, contentDescription = null, tint = Accent)
+                    Spacer(Modifier.width(10.dp))
+                    Text(appText("privacy", language), color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    Icon(if (privacyExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, contentDescription = null, tint = Muted)
+                }
+                if (privacyExpanded) {
+                    Text(
+                        "GPS लोकेशन अनुमति से दिशा और दूरी दिखाता है। फोटो, सेव जगहें, रिमाइंडर और हिस्ट्री इसी फोन में रखे जाते हैं। ऑनलाइन छुट्टियों, मुद्रा दरों और जगह खोजने के लिए इंटरनेट चाहिए।",
+                        color = Muted, fontSize = 12.sp
+                    )
+                }
                 Divider(color = Color(0xFF34435F))
-                Text(appText("about", language), color = Accent, fontWeight = FontWeight.Bold)
-                Text("कैलेंडर (Gregorian और Nepali BS), सार्वजनिक छुट्टियाँ, कैलकुलेटर, डिजिटल/एनालॉग घड़ी, फोटो डायल, कम्पास दिशा और दूरी, वर्ल्ड क्लॉक, मुद्रा कन्वर्टर और अनुवाद।", color = Muted, fontSize = 12.sp)
-                Text("Airplane mode: ऑफलाइन कैलेंडर, कैलकुलेटर, घड़ी, सेव की गई जगहें और उपलब्ध सेंसर चलते रहेंगे। ऑनलाइन छुट्टियाँ, मुद्रा दरें, ऑनलाइन जियोकोडिंग और नए अनुवाद मॉडल डाउनलोड के लिए इंटरनेट चाहिए। GPS/कम्पास डिवाइस सेटिंग और सेंसर पर निर्भर हैं।", color = Muted, fontSize = 12.sp)
-                Text("Version 1.0 · SmartTools", color = Muted, fontSize = 11.sp)
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { aboutExpanded = !aboutExpanded }.padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Default.Info, contentDescription = null, tint = Accent)
+                    Spacer(Modifier.width(10.dp))
+                    Text(appText("about", language), color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    Icon(if (aboutExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, contentDescription = null, tint = Muted)
+                }
+                if (aboutExpanded) {
+                    Text(
+                        "कैलेंडर, कैलकुलेटर, स्मार्ट घड़ी, कम्पास, वर्ल्ड क्लॉक, मुद्रा कन्वर्टर और अनुवाद। Version 1.0 · SmartTools",
+                        color = Muted, fontSize = 12.sp
+                    )
+                }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(appText("done", language), color = Accent) } },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Icon(Icons.Default.Check, contentDescription = null, tint = Accent)
+                Spacer(Modifier.width(6.dp))
+                Text(appText("done", language), color = Accent)
+            }
+        },
         containerColor = Panel,
         titleContentColor = Color.White,
         textContentColor = Color.White
