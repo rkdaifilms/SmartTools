@@ -44,6 +44,7 @@ import org.json.JSONObject
 import com.google.mlkit.common.model.DownloadConditions
 import com.google.mlkit.nl.translate.Translation
 import com.google.mlkit.nl.translate.TranslatorOptions
+import com.google.mlkit.nl.translate.TranslateLanguage
 import java.net.HttpURLConnection
 import java.net.URL
 import io.github.sanamhub.nepdate.NepaliDate
@@ -604,6 +605,11 @@ private val translationLanguages = listOf(
     TranslationLanguage("Urdu", "ur"), TranslationLanguage("Vietnamese", "vi")
 )
 
+
+// Keep the picker limited to languages supported by the installed ML Kit SDK.
+private val supportedTranslationLanguages = supportedTranslationLanguages.filter {
+    it.code in TranslateLanguage.getAllLanguages()
+}
 @Composable
 private fun TranslatorCard() {
     var sourceCode by remember { mutableStateOf("en") }
@@ -761,7 +767,7 @@ private fun TranslatorCard() {
             }
             if (conversationMode) {
                 ConversationSideCard(
-                    title = "PERSON A · " + (translationLanguages.first { it.code == sourceCode }.name),
+                    title = "PERSON A · " + (supportedTranslationLanguages.first { it.code == sourceCode }.name),
                     text = sourceText,
                     output = sourceOutput,
                     placeholder = "यहाँ लिखें या माइक दबाकर बोलें…",
@@ -773,7 +779,7 @@ private fun TranslatorCard() {
                 )
                 Icon(Icons.Default.South, contentDescription = "Translation direction", tint = Accent, modifier = Modifier.align(Alignment.CenterHorizontally))
                 ConversationSideCard(
-                    title = "PERSON B · " + (translationLanguages.first { it.code == targetCode }.name),
+                    title = "PERSON B · " + (supportedTranslationLanguages.first { it.code == targetCode }.name),
                     text = targetText,
                     output = targetOutput,
                     placeholder = "यहाँ लिखें या माइक दबाकर बोलें…",
@@ -816,12 +822,12 @@ private fun LanguagePicker(label: String, code: String, modifier: Modifier = Mod
         Text(label, color = Muted, fontSize = 11.sp)
         Box {
             OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
-                Text(translationLanguages.first { it.code == code }.name, maxLines = 1)
+                Text(supportedTranslationLanguages.first { it.code == code }.name, maxLines = 1)
             }
             DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                 Column(Modifier.widthIn(min = 220.dp, max = 280.dp).heightIn(max = 420.dp).verticalScroll(rememberScrollState()).padding(8.dp)) {
                     OutlinedTextField(value = search, onValueChange = { search = it }, label = { Text("Search language") }, singleLine = true)
-                    translationLanguages.filter { it.name.contains(search, ignoreCase = true) || it.code.contains(search, ignoreCase = true) }
+                    supportedTranslationLanguages.filter { it.name.contains(search, ignoreCase = true) || it.code.contains(search, ignoreCase = true) }
                         .forEach { language ->
                             DropdownMenuItem(text = { Text(language.name) }, onClick = { onSelect(language.code); expanded = false; search = "" })
                         }
