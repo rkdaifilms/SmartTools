@@ -234,23 +234,36 @@ private fun ClockScreen(onSpeak: (String) -> Unit) {
 }
 
 private data class FxQuote(val rate: Double, val date: String)
+private data class CachedFxRates(val fetchedAt: Long, val json: JSONObject)
+private val fxRatesCache = mutableMapOf<String, CachedFxRates>()
 
 private suspend fun fetchFxQuote(from: String, to: String): FxQuote = withContext(Dispatchers.IO) {
-    val connection = URL("https://api.frankfurter.dev/v2/rate/${from.lowercase()}/${to.lowercase()}")
-        .openConnection() as HttpURLConnection
-    try {
-        connection.requestMethod = "GET"
-        connection.connectTimeout = 10000
-        connection.readTimeout = 10000
-        val status = connection.responseCode
-        val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-        val body = stream.bufferedReader().use { it.readText() }
-        if (status !in 200..299) throw IllegalStateException("Rate provider returned HTTP $status")
-        val json = JSONObject(body)
-        FxQuote(json.getDouble("rate"), json.getString("date"))
-    } finally {
-        connection.disconnect()
+    val base = from.uppercase(Locale.ROOT)
+    val target = to.uppercase(Locale.ROOT)
+    val now = System.currentTimeMillis()
+    val cached = synchronized(fxRatesCache) { fxRatesCache[base]?.takeIf { now - it.fetchedAt < 24L * 60L * 60L * 1000L } }
+    val json = cached?.json ?: run {
+        val connection = URL("https://open.er-api.com/v6/latest/$base")
+            .openConnection() as HttpURLConnection
+        try {
+            connection.requestMethod = "GET"
+            connection.connectTimeout = 10000
+            connection.readTimeout = 10000
+            val status = connection.responseCode
+            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+            val body = stream.bufferedReader().use { it.readText() }
+            if (status !in 200..299) throw IllegalStateException("Rate provider returned HTTP $status")
+            val response = JSONObject(body)
+            if (response.optString("result") != "success") throw IllegalStateException("Unsupported base currency")
+            synchronized(fxRatesCache) { fxRatesCache[base] = CachedFxRates(now, response) }
+            response
+        } finally {
+            connection.disconnect()
+        }
     }
+    val rates = json.getJSONObject("rates")
+    if (!rates.has(target)) throw IllegalArgumentException("Unsupported target currency")
+    FxQuote(rates.getDouble(target), json.optString("time_last_update_utc", "Latest available"))
 }
 
 @Composable
@@ -268,7 +281,8 @@ private fun ToolsScreen() {
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Currency Converter", color = Accent, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                Text("Daily reference exchange rates · Internet required · No API key", color = Muted, fontSize = 12.sp)
+                Text("Daily reference rates · No API key · Cached for 24 hours", color = Muted, fontSize = 12.sp)
+                Text("Rates by ExchangeRate-API · https://www.exchangerate-api.com", color = Muted, fontSize = 10.sp)
                 OutlinedTextField(
                     value = amount, onValueChange = { amount = it; result = null },
                     label = { Text("Amount") }, modifier = Modifier.fillMaxWidth(),
