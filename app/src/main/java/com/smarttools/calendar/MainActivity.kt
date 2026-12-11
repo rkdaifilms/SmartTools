@@ -154,10 +154,13 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
             .apply()
     }
     fun goBackOneTab() {
-        val stack = tabHistory.split(",").filter { it.isNotBlank() }
+        val stack = tabHistory.split(",")
+            .mapNotNull { it.toIntOrNull()?.takeIf { index -> index in 0..3 } }
         if (stack.isNotEmpty()) {
-            tab = stack.last().toIntOrNull() ?: 0
+            tab = stack.last()
             tabHistory = stack.dropLast(1).joinToString(",")
+        } else {
+            tabHistory = ""
         }
     }
     var appLanguage by remember {
@@ -184,7 +187,10 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
                 tabs.forEachIndexed { i, label ->
                     NavigationBarItem(selected = tab == i, onClick = {
                         if (tab != i) {
-                            tabHistory = if (tabHistory.isBlank()) tab.toString() else "$tabHistory,$tab"
+                            val validHistory = tabHistory.split(",")
+                                .mapNotNull { it.toIntOrNull()?.takeIf { index -> index in 0..3 } }
+                            // Keep a bounded history so repeated tab switching cannot grow preferences forever.
+                            tabHistory = (validHistory + tab).takeLast(20).joinToString(",")
                             tab = i
                         }
                     },
