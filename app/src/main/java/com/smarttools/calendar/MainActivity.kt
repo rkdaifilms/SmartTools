@@ -453,14 +453,36 @@ private suspend fun fetchFxQuote(from: String, to: String): FxQuote = withContex
 
 private data class TranslationLanguage(val name: String, val code: String)
 private val translationLanguages = listOf(
-    TranslationLanguage("English", "en"), TranslationLanguage("Hindi", "hi"),
-    TranslationLanguage("Bengali", "bn"), TranslationLanguage("Urdu", "ur"),
-    TranslationLanguage("Arabic", "ar"), TranslationLanguage("Spanish", "es"),
-    TranslationLanguage("French", "fr"), TranslationLanguage("German", "de"),
-    TranslationLanguage("Chinese", "zh"), TranslationLanguage("Japanese", "ja"),
-    TranslationLanguage("Portuguese", "pt"), TranslationLanguage("Russian", "ru"),
-    TranslationLanguage("Tamil", "ta"), TranslationLanguage("Telugu", "te"),
-    TranslationLanguage("Gujarati", "gu"), TranslationLanguage("Marathi", "mr")
+    TranslationLanguage("Afrikaans", "af"), TranslationLanguage("Albanian", "sq"),
+    TranslationLanguage("Arabic", "ar"), TranslationLanguage("Belarusian", "be"),
+    TranslationLanguage("Bengali", "bn"), TranslationLanguage("Bulgarian", "bg"),
+    TranslationLanguage("Catalan", "ca"), TranslationLanguage("Chinese", "zh"),
+    TranslationLanguage("Croatian", "hr"), TranslationLanguage("Czech", "cs"),
+    TranslationLanguage("Danish", "da"), TranslationLanguage("Dutch", "nl"),
+    TranslationLanguage("English", "en"), TranslationLanguage("Esperanto", "eo"),
+    TranslationLanguage("Estonian", "et"), TranslationLanguage("Persian", "fa"),
+    TranslationLanguage("Finnish", "fi"), TranslationLanguage("French", "fr"),
+    TranslationLanguage("Galician", "gl"), TranslationLanguage("Georgian", "ka"),
+    TranslationLanguage("German", "de"), TranslationLanguage("Greek", "el"),
+    TranslationLanguage("Gujarati", "gu"), TranslationLanguage("Haitian Creole", "ht"),
+    TranslationLanguage("Hebrew", "he"), TranslationLanguage("Hindi", "hi"),
+    TranslationLanguage("Hungarian", "hu"), TranslationLanguage("Icelandic", "is"),
+    TranslationLanguage("Indonesian", "id"), TranslationLanguage("Irish", "ga"),
+    TranslationLanguage("Italian", "it"), TranslationLanguage("Japanese", "ja"),
+    TranslationLanguage("Kannada", "kn"), TranslationLanguage("Kazakh", "kk"),
+    TranslationLanguage("Khmer", "km"), TranslationLanguage("Korean", "ko"),
+    TranslationLanguage("Latvian", "lv"), TranslationLanguage("Lithuanian", "lt"),
+    TranslationLanguage("Macedonian", "mk"), TranslationLanguage("Malay", "ms"),
+    TranslationLanguage("Marathi", "mr"), TranslationLanguage("Maltese", "mt"),
+    TranslationLanguage("Norwegian", "no"), TranslationLanguage("Polish", "pl"),
+    TranslationLanguage("Portuguese", "pt"), TranslationLanguage("Romanian", "ro"),
+    TranslationLanguage("Russian", "ru"), TranslationLanguage("Slovak", "sk"),
+    TranslationLanguage("Slovenian", "sl"), TranslationLanguage("Spanish", "es"),
+    TranslationLanguage("Swahili", "sw"), TranslationLanguage("Swedish", "sv"),
+    TranslationLanguage("Tagalog", "tl"), TranslationLanguage("Tamil", "ta"),
+    TranslationLanguage("Telugu", "te"), TranslationLanguage("Thai", "th"),
+    TranslationLanguage("Turkish", "tr"), TranslationLanguage("Ukrainian", "uk"),
+    TranslationLanguage("Urdu", "ur"), TranslationLanguage("Vietnamese", "vi")
 )
 
 @Composable
@@ -468,103 +490,240 @@ private fun TranslatorCard() {
     var sourceCode by remember { mutableStateOf("en") }
     var targetCode by remember { mutableStateOf("hi") }
     var sourceText by remember { mutableStateOf("") }
-    var translatedText by remember { mutableStateOf("") }
-    var status by remember { mutableStateOf("Language models download over Wi-Fi when first needed.") }
+    var targetText by remember { mutableStateOf("") }
+    var sourceOutput by remember { mutableStateOf("") }
+    var targetOutput by remember { mutableStateOf("") }
+    var status by remember { mutableStateOf("Choose two languages and start speaking.") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf(false) }
+    var conversationMode by remember { mutableStateOf(true) }
+    var activeSide by remember { mutableStateOf("A") }
     val context = LocalContext.current
-    val speechIntent = remember(sourceCode) {
+    val ttsReady = remember { mutableStateOf(false) }
+    val tts = remember(context) { TextToSpeech(context) { ttsReady.value = it == TextToSpeech.SUCCESS } }
+    DisposableEffect(tts) {
+        onDispose { tts.stop(); tts.shutdown() }
+    }
+
+    fun speakTranslated(text: String, languageCode: String) {
+        if (text.isNotBlank() && ttsReady.value) {
+            tts.language = Locale.forLanguageTag(languageCode)
+            tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "smarttools-interpreter")
+        }
+    }
+
+    fun translateTurn(text: String, from: String, to: String, onResult: (String) -> Unit) {
+        if (text.isBlank()) {
+            status = "पहले बोलें या टेक्स्ट लिखें।"
+            error = true
+            return
+        }
+        if (from == to) {
+            onResult(text)
+            status = "दोनों भाषाएँ एक जैसी हैं।"
+            error = false
+            return
+        }
+        busy = true
+        error = false
+        status = "Language model तैयार हो रहा है…"
+        val options = TranslatorOptions.Builder().setSourceLanguage(from).setTargetLanguage(to).build()
+        val translator = Translation.getClient(options)
+        translator.downloadModelIfNeeded()
+            .addOnSuccessListener {
+                status = "अनुवाद हो रहा है…"
+                translator.translate(text)
+                    .addOnSuccessListener { output ->
+                        onResult(output)
+                        status = "अनुवाद पूरा हुआ · इस डिवाइस पर प्रोसेस किया गया।"
+                        busy = false
+                        translator.close()
+                    }
+                    .addOnFailureListener {
+                        status = "अनुवाद नहीं हो पाया। दोबारा कोशिश करें।"
+                        error = true
+                        busy = false
+                        translator.close()
+                    }
+            }
+            .addOnFailureListener {
+                status = "भाषा मॉडल डाउनलोड नहीं हुआ। इंटरनेट कनेक्शन जाँचें।"
+                error = true
+                busy = false
+                translator.close()
+            }
+    }
+
+    val speechIntent = remember(sourceCode, targetCode, activeSide) {
+        val spokenLanguage = if (activeSide == "A") sourceCode else targetCode
         Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, sourceCode)
-            putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak text to translate")
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, spokenLanguage)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, spokenLanguage)
+            putExtra(RecognizerIntent.EXTRA_PROMPT, if (activeSide == "A") "Person A बोलें" else "Person B बोलें")
         }
     }
-    val speechLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { activityResult ->
-        val spoken = activityResult.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
-        if (!spoken.isNullOrBlank()) { sourceText = spoken; translatedText = ""; status = "Voice input added. Tap send to translate."; error = false }
-    }
-    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) runCatching { speechLauncher.launch(speechIntent) }.onFailure { status = "Speech input is unavailable on this device."; error = true }
-        else { status = "Microphone permission is needed for voice input."; error = true }
-    }
-    fun startVoiceInput() {
-        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-            runCatching { speechLauncher.launch(speechIntent) }.onFailure { status = "Speech input is unavailable on this device."; error = true }
-        } else permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-    }
-    fun doTranslate() {
-        if (sourceText.isBlank()) { status = "Enter or speak some text first."; error = true }
-        else if (sourceCode == targetCode) { translatedText = sourceText; status = "Source and target languages are the same."; error = false }
-        else {
-            busy = true; error = false; translatedText = ""; status = "Preparing language model…"
-            val options = TranslatorOptions.Builder().setSourceLanguage(sourceCode).setTargetLanguage(targetCode).build()
-            val translator = Translation.getClient(options)
-            val wifiConditions = DownloadConditions.Builder().requireWifi().build()
-            translator.downloadModelIfNeeded(wifiConditions)
-                .addOnSuccessListener {
-                    status = "Translating…"
-                    translator.translate(sourceText)
-                        .addOnSuccessListener { output -> translatedText = output; status = "Translation complete. Processed on this device."; busy = false; translator.close() }
-                        .addOnFailureListener { status = "Translation failed. Please try again."; error = true; busy = false; translator.close() }
+    val speechLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+        if (!spoken.isNullOrBlank()) {
+            if (activeSide == "A") {
+                sourceText = spoken
+                translateTurn(spoken, sourceCode, targetCode) { translated ->
+                    sourceOutput = translated
+                    speakTranslated(translated, targetCode)
                 }
-                .addOnFailureListener { status = "Could not download the language model. Connect to Wi-Fi and retry."; error = true; busy = false; translator.close() }
-        }
-    }
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Offline Translator", color = Accent, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-            Text("On-device translation · First model download needs Wi-Fi", color = Muted, fontSize = 12.sp)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Column(Modifier.weight(1f)) {
-                    Text("From", color = Muted, fontSize = 12.sp)
-                    var expanded by remember { mutableStateOf(false) }
-                    Box {
-                        OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
-                            Text(translationLanguages.first { it.code == sourceCode }.name, maxLines = 1)
-                        }
-                        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                            translationLanguages.forEach { language ->
-                                DropdownMenuItem(text = { Text(language.name) }, onClick = { sourceCode = language.code; expanded = false; translatedText = "" })
-                            }
-                        }
-                    }
-                }
-                Column(Modifier.weight(1f)) {
-                    Text("To", color = Muted, fontSize = 12.sp)
-                    var expanded by remember { mutableStateOf(false) }
-                    Box {
-                        OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
-                            Text(translationLanguages.first { it.code == targetCode }.name, maxLines = 1)
-                        }
-                        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                            translationLanguages.forEach { language ->
-                                DropdownMenuItem(text = { Text(language.name) }, onClick = { targetCode = language.code; expanded = false; translatedText = "" })
-                            }
-                        }
-                    }
+            } else {
+                targetText = spoken
+                translateTurn(spoken, targetCode, sourceCode) { translated ->
+                    targetOutput = translated
+                    speakTranslated(translated, sourceCode)
                 }
             }
+        }
+    }
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) runCatching { speechLauncher.launch(speechIntent) }
+            .onFailure { status = "इस डिवाइस पर Speech Recognition उपलब्ध नहीं है।"; error = true }
+        else { status = "माइक इस्तेमाल करने के लिए अनुमति दें।"; error = true }
+    }
+    fun startVoiceInput(side: String) {
+        activeSide = side
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            runCatching { speechLauncher.launch(speechIntent) }
+                .onFailure { status = "इस डिवाइस पर Speech Recognition उपलब्ध नहीं है।"; error = true }
+        } else permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+    }
+
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(24.dp), elevation = CardDefaults.cardElevation(defaultElevation = 10.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("LIVE CONVERSATION", color = Accent, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, letterSpacing = 1.sp)
+                    Text("दो भाषाओं में आमने-सामने बातचीत", color = Muted, fontSize = 12.sp)
+                }
+                Icon(Icons.Default.Translate, contentDescription = null, tint = Accent, modifier = Modifier.size(30.dp))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected = conversationMode, onClick = { conversationMode = true }, label = { Text("Conversation") })
+                FilterChip(selected = !conversationMode, onClick = { conversationMode = false }, label = { Text("Single Translate") })
+                Spacer(Modifier.weight(1f))
+                IconButton(onClick = {
+                    val oldSource = sourceCode
+                    sourceCode = targetCode
+                    targetCode = oldSource
+                    val oldText = sourceText
+                    sourceText = targetText
+                    targetText = oldText
+                    sourceOutput = ""
+                    targetOutput = ""
+                }) { Icon(Icons.Default.SwapHoriz, contentDescription = "Swap languages", tint = Accent) }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                LanguagePicker("Person A", sourceCode, Modifier.weight(1f)) { sourceCode = it; sourceOutput = "" }
+                LanguagePicker("Person B", targetCode, Modifier.weight(1f)) { targetCode = it; targetOutput = "" }
+            }
+            if (conversationMode) {
+                ConversationSideCard(
+                    title = "PERSON A · " + (translationLanguages.first { it.code == sourceCode }.name),
+                    text = sourceText,
+                    output = sourceOutput,
+                    placeholder = "यहाँ लिखें या माइक दबाकर बोलें…",
+                    onTextChange = { sourceText = it; sourceOutput = "" },
+                    onMic = { startVoiceInput("A") },
+                    onSend = { translateTurn(sourceText, sourceCode, targetCode) { sourceOutput = it } },
+                    onSpeak = { speakTranslated(sourceOutput, targetCode) },
+                    enabled = !busy
+                )
+                Icon(Icons.Default.South, contentDescription = "Translation direction", tint = Accent, modifier = Modifier.align(Alignment.CenterHorizontally))
+                ConversationSideCard(
+                    title = "PERSON B · " + (translationLanguages.first { it.code == targetCode }.name),
+                    text = targetText,
+                    output = targetOutput,
+                    placeholder = "यहाँ लिखें या माइक दबाकर बोलें…",
+                    onTextChange = { targetText = it; targetOutput = "" },
+                    onMic = { startVoiceInput("B") },
+                    onSend = { translateTurn(targetText, targetCode, sourceCode) { targetOutput = it } },
+                    onSpeak = { speakTranslated(targetOutput, sourceCode) },
+                    enabled = !busy
+                )
+            } else {
+                OutlinedTextField(
+                    value = sourceText, onValueChange = { sourceText = it; sourceOutput = "" },
+                    label = { Text("Text to translate") }, modifier = Modifier.fillMaxWidth(), minLines = 3,
+                    trailingIcon = {
+                        Row {
+                            IconButton(onClick = { startVoiceInput("A") }, enabled = !busy) { Icon(Icons.Default.Mic, contentDescription = "Speak", tint = Accent) }
+                            IconButton(onClick = { translateTurn(sourceText, sourceCode, targetCode) { sourceOutput = it } }, enabled = !busy && sourceText.isNotBlank()) { Icon(Icons.Default.Send, contentDescription = "Translate", tint = Accent) }
+                        }
+                    }
+                )
+                if (sourceOutput.isNotBlank()) {
+                    Text("Translation", color = Accent, fontWeight = FontWeight.Bold)
+                    Text(sourceOutput, color = Color.White, fontSize = 18.sp)
+                    TextButton(onClick = { speakTranslated(sourceOutput, targetCode) }) { Icon(Icons.Default.VolumeUp, null); Text(" सुनें") }
+                }
+            }
+            if (busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Accent)
+            Text(status, color = if (error) Color(0xFFFF8A80) else Muted, fontSize = 12.sp)
+            Text("मॉडल डाउनलोड होने के बाद समर्थित भाषा-जोड़ों का अनुवाद ऑफलाइन हो सकता है। Speech recognition और आवाज़ की उपलब्धता डिवाइस पर निर्भर है। Nepali अभी इस ML Kit सूची में शामिल नहीं है।",
+                color = Muted, fontSize = 11.sp)
+        }
+    }
+}
+
+@Composable
+private fun LanguagePicker(label: String, code: String, modifier: Modifier = Modifier, onSelect: (String) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    var search by remember { mutableStateOf("") }
+    Column(modifier) {
+        Text(label, color = Muted, fontSize = 11.sp)
+        Box {
+            OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
+                Text(translationLanguages.first { it.code == code }.name, maxLines = 1)
+            }
+            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                Column(Modifier.widthIn(min = 220.dp, max = 280.dp).heightIn(max = 420.dp).verticalScroll(rememberScrollState()).padding(8.dp)) {
+                    OutlinedTextField(value = search, onValueChange = { search = it }, label = { Text("Search language") }, singleLine = true)
+                    translationLanguages.filter { it.name.contains(search, ignoreCase = true) || it.code.contains(search, ignoreCase = true) }
+                        .forEach { language ->
+                            DropdownMenuItem(text = { Text(language.name) }, onClick = { onSelect(language.code); expanded = false; search = "" })
+                        }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ConversationSideCard(
+    title: String,
+    text: String,
+    output: String,
+    placeholder: String,
+    onTextChange: (String) -> Unit,
+    onMic: () -> Unit,
+    onSend: () -> Unit,
+    onSpeak: () -> Unit,
+    enabled: Boolean
+) {
+    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF243450)), shape = RoundedCornerShape(18.dp), elevation = CardDefaults.cardElevation(defaultElevation = 5.dp)) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(title, color = Accent, fontWeight = FontWeight.Bold, fontSize = 12.sp)
             OutlinedTextField(
-                value = sourceText, onValueChange = { sourceText = it; translatedText = "" },
-                label = { Text("Text to translate") }, modifier = Modifier.fillMaxWidth(), minLines = 3,
+                value = text, onValueChange = onTextChange, label = { Text(placeholder) },
+                modifier = Modifier.fillMaxWidth(), minLines = 2, enabled = enabled,
                 trailingIcon = {
                     Row {
-                        IconButton(onClick = { startVoiceInput() }, enabled = !busy) { Icon(Icons.Default.Mic, contentDescription = "Speak text", tint = Accent) }
-                        IconButton(onClick = { doTranslate() }, enabled = !busy && sourceText.isNotBlank()) { Icon(Icons.Default.Send, contentDescription = "Send and translate", tint = Accent) }
+                        IconButton(onClick = onMic, enabled = enabled) { Icon(Icons.Default.Mic, contentDescription = "Speak", tint = Accent) }
+                        IconButton(onClick = onSend, enabled = enabled && text.isNotBlank()) { Icon(Icons.Default.Send, contentDescription = "Translate and send", tint = Accent) }
                     }
                 }
             )
-            Button(onClick = { doTranslate() }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
-                if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("Translate")
+            if (output.isNotBlank()) {
+                Text("दूसरी भाषा में", color = Muted, fontSize = 11.sp)
+                Text(output, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Medium)
+                TextButton(onClick = onSpeak) { Icon(Icons.Default.VolumeUp, null); Text(" आवाज़ में सुनें") }
             }
-            Text(status, color = if (error) Color(0xFFFF8A80) else Muted, fontSize = 12.sp)
-            if (translatedText.isNotBlank()) {
-                Divider(color = Muted.copy(alpha = 0.25f))
-                Text("Translation", color = Accent, fontWeight = FontWeight.Bold)
-                Text(translatedText, color = Color.White, fontSize = 17.sp)
-            }
-            Text("Nepali is not currently in this ML Kit translation language list. Translation quality can vary.", color = Muted, fontSize = 11.sp)
         }
     }
 }
