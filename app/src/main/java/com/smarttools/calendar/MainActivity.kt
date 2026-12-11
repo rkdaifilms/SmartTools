@@ -602,7 +602,7 @@ private val translationLanguages = listOf(
     TranslationLanguage("Tagalog", "tl"), TranslationLanguage("Tamil", "ta"),
     TranslationLanguage("Telugu", "te"), TranslationLanguage("Thai", "th"),
     TranslationLanguage("Turkish", "tr"), TranslationLanguage("Ukrainian", "uk"),
-    TranslationLanguage("Urdu", "ur"), TranslationLanguage("Vietnamese", "vi")
+    TranslationLanguage("Urdu", "ur"), TranslationLanguage("Vietnamese", "vi"), TranslationLanguage("Welsh", "cy")
 )
 
 
