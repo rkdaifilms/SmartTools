@@ -189,6 +189,13 @@ private fun CalendarScreen() {
     var countries by remember { mutableStateOf(fallbackHolidayCountries) }
     var publicHolidays by remember { mutableStateOf<Map<String, List<String>>>(emptyMap()) }
     var holidayStatus by remember { mutableStateOf("Loading public holidays…") }
+    val context = LocalContext.current
+    val calendarLanguages = listOf("en" to "English", "hi" to "हिन्दी", "ne" to "नेपाली", "bn" to "বাংলা", "ur" to "اردو")
+    var calendarLanguage by remember {
+        mutableStateOf(context.getSharedPreferences("smarttools_settings", android.content.Context.MODE_PRIVATE).getString("calendar_language", "en") ?: "en")
+    }
+    var languageMenu by remember { mutableStateOf(false) }
+    val calendarLocale = remember(calendarLanguage) { Locale.forLanguageTag(calendarLanguage) }
     LaunchedEffect(Unit) {
         runCatching { fetchAvailableHolidayCountries() }.onSuccess { available ->
             if (available.isNotEmpty()) countries = available
@@ -211,8 +218,20 @@ private fun CalendarScreen() {
     Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(24.dp)) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                Box {
+                    TextButton(onClick = { languageMenu = true }) { Text("भाषा: " + (calendarLanguages.firstOrNull { it.first == calendarLanguage }?.second ?: "English"), color = Accent) }
+                    DropdownMenu(expanded = languageMenu, onDismissRequest = { languageMenu = false }) {
+                        calendarLanguages.forEach { (code, label) ->
+                            DropdownMenuItem(text = { Text(label) }, onClick = {
+                                calendarLanguage = code
+                                context.getSharedPreferences("smarttools_settings", android.content.Context.MODE_PRIVATE).edit().putString("calendar_language", code).apply()
+                                languageMenu = false
+                            })
+                        }
+                    }
+                }
                 IconButton(onClick = { month = month.minusMonths(1) }) { Icon(Icons.Default.ChevronLeft, "Previous month", tint = Color.White) }
-                Text(month.month.getDisplayName(TextStyle.FULL, Locale.ENGLISH) + " " + month.year,
+                Text(month.month.getDisplayName(TextStyle.FULL, calendarLocale) + " " + month.year,
                     Modifier.weight(1f), color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                 Box {
                     TextButton(onClick = { countryMenu = true }) { Text(countries.firstOrNull { it.code == countryCode }?.name ?: countryCode, color = Accent, maxLines = 1) }
@@ -230,7 +249,10 @@ private fun CalendarScreen() {
                 IconButton(onClick = { month = month.plusMonths(1) }) { Icon(Icons.Default.ChevronRight, "Next month", tint = Color.White) }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                listOf("Sun","Mon","Tue","Wed","Thu","Fri","Sat").forEach { Text(it, color = Muted, modifier = Modifier.weight(1f), fontSize = 11.sp) }
+                listOf(1,2,3,4,5,6,7).forEach { dayIndex ->
+                    val dayName = java.time.DayOfWeek.of(dayIndex).getDisplayName(TextStyle.SHORT, calendarLocale)
+                    Text(dayName, color = Muted, modifier = Modifier.weight(1f), fontSize = 11.sp)
+                }
             }
             Spacer(Modifier.height(10.dp))
             LazyVerticalGrid(columns = GridCells.Fixed(7), modifier = Modifier.height(300.dp), userScrollEnabled = false) {
@@ -270,8 +292,8 @@ private fun CalendarScreen() {
     Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text("SELECTED DATE", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
-            Text(selectedDate.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH), color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-            Text(selectedDate.format(java.time.format.DateTimeFormatter.ofPattern("dd MMMM yyyy")), color = Muted)
+            Text(selectedDate.dayOfWeek.getDisplayName(TextStyle.FULL, calendarLocale), color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+            Text(selectedDate.format(java.time.format.DateTimeFormatter.ofPattern("dd MMMM yyyy", calendarLocale)), color = Muted)
             publicHolidays[selectedDate.toString()].orEmpty().forEach { Text("• " + it, color = Accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
             if (selectedBs != null) {
                 Text("विक्रम संवत: " + selectedBs.toLongString(lang = Lang.NEPALI), color = Color.White, fontSize = 16.sp)
@@ -417,6 +439,11 @@ private fun ClockScreen(onSpeak: (String) -> Unit) {
     var selectedWallpaperStyle by remember {
         mutableStateOf(context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE).getString("wallpaper_style", "GOLD") ?: "GOLD")
     }
+    val wallpaperManager = remember(context) { android.app.WallpaperManager.getInstance(context) }
+    var wallpaperApplied by remember {
+        mutableStateOf(runCatching { wallpaperManager.wallpaperInfo?.serviceName?.endsWith("GoldenClockWallpaperService") == true }.getOrDefault(false))
+    }
+    var wallpaperActionStatus by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -556,6 +583,23 @@ private fun ClockScreen(onSpeak: (String) -> Unit) {
             ) {
                 Icon(Icons.Default.Wallpaper, null); Spacer(Modifier.width(8.dp)); Text("चुनी हुई 3D घड़ी को Live Wallpaper बनाएँ")
             }
+            OutlinedButton(
+                onClick = {
+                    runCatching {
+                        wallpaperManager.clear()
+                        wallpaperApplied = false
+                        wallpaperActionStatus = "Live Wallpaper बंद कर दिया गया।"
+                    }.onFailure {
+                        wallpaperActionStatus = "वॉलपेपर बंद नहीं हुआ। Android Wallpaper सेटिंग से Default wallpaper चुनें।"
+                    }
+                },
+                enabled = wallpaperApplied,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(Icons.Default.Wallpaper, null); Spacer(Modifier.width(8.dp)); Text("लागू घड़ी वॉलपेपर बंद करें")
+            }
+            Text(if (wallpaperApplied) "स्थिति: SmartTools घड़ी वॉलपेपर लागू है।" else "स्थिति: SmartTools घड़ी वॉलपेपर लागू नहीं है।", color = if (wallpaperApplied) Accent else Muted, fontSize = 12.sp)
+            if (wallpaperActionStatus.isNotBlank()) Text(wallpaperActionStatus, color = Muted, fontSize = 11.sp)
             Text("Live Wallpaper होम स्क्रीन पर चलता है। फोन पूरी तरह बंद होने पर घड़ी नहीं चलती; लॉक स्क्रीन पर दिखना डिवाइस सपोर्ट पर निर्भर है।", color = Muted, fontSize = 11.sp)
         }
     }
@@ -899,6 +943,7 @@ private fun ConversationSideCard(
 
 @Composable
 private fun ToolsScreen() {
+    val context = LocalContext.current
     var amount by remember { mutableStateOf("1") }
     var from by remember { mutableStateOf("USD") }
     var to by remember { mutableStateOf("NPR") }
@@ -910,6 +955,13 @@ private fun ToolsScreen() {
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         DirectionFinderCard()
+        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("App & Calendar Language", color = Accent, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                Text("कैलेंडर में महीने, सप्ताह के दिन और तारीख़ अपनी चुनी भाषा में दिखेंगे।", color = Muted, fontSize = 12.sp)
+                Text("Calendar language is selected from the Calendar tab.", color = Color.White, fontSize = 12.sp)
+            }
+        }
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Currency Converter", color = Accent, fontWeight = FontWeight.Bold, fontSize = 18.sp)
