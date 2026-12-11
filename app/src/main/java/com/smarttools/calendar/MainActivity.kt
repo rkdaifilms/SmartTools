@@ -249,7 +249,7 @@ private fun CalendarScreen() {
                 IconButton(onClick = { month = month.plusMonths(1) }) { Icon(Icons.Default.ChevronRight, "Next month", tint = Color.White) }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                listOf(1,2,3,4,5,6,7).forEach { dayIndex ->
+                listOf(7,1,2,3,4,5,6).forEach { dayIndex ->
                     val dayName = java.time.DayOfWeek.of(dayIndex).getDisplayName(TextStyle.SHORT, calendarLocale)
                     Text(dayName, color = Muted, modifier = Modifier.weight(1f), fontSize = 11.sp)
                 }
