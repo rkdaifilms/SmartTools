@@ -337,7 +337,6 @@ private fun CalculatorScreen() {
             result = formatted
             if (entered.isNotBlank()) {
                 history.add(0, entered to formatted)
-                while (history.size > 10) history.removeAt(history.lastIndex)
                 saveHistory()
             }
         } catch (_: Exception) {
@@ -346,7 +345,12 @@ private fun CalculatorScreen() {
     }
     Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(24.dp)) {
         Column(Modifier.padding(16.dp)) {
-            Text(expression.ifBlank { " " }, color = Muted, fontSize = 20.sp)
+            Column(
+                Modifier.fillMaxWidth().heightIn(min = 36.dp, max = 132.dp)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                Text(expression.ifBlank { " " }, color = Muted, fontSize = 20.sp)
+            }
             Text(result, color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(12.dp))
             keys.chunked(4).forEach { row ->
@@ -375,7 +379,11 @@ private fun CalculatorScreen() {
     if (history.isNotEmpty()) {
         Spacer(Modifier.height(12.dp))
         Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
-            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState())
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Calculation History", color = Accent, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                     TextButton(onClick = { history.clear(); saveHistory() }) { Text("Clear", color = Muted) }
@@ -389,7 +397,7 @@ private fun CalculatorScreen() {
             }
         }
     }
-    Text("Scientific calculator: +, −, ×, ÷, powers, brackets, percent, square root, sin, cos and tan (degrees). History saves the last 10 calculations on this device.", color = Muted, fontSize = 12.sp)
+    Text("Scientific calculator: +, −, ×, ÷, powers, brackets, percent, square root, sin, cos and tan (degrees). Calculation history is saved on this device; scroll to review earlier calculations.", color = Muted, fontSize = 12.sp)
     ProfessionalCalculatorTools()
 }
 
