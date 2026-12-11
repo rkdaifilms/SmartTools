@@ -412,6 +412,10 @@ private fun ClockScreen(onSpeak: (String) -> Unit) {
             .getBoolean("hourly_chime", false))
     }
     var chimeStatus by remember { mutableStateOf("हर घंटे समय बोलने का विकल्प बंद है।") }
+    val wallpaperStyles = listOf("GOLD" to "गोल्ड", "SILVER" to "सिल्वर", "NEON" to "नियॉन", "CLASSIC" to "क्लासिक", "MIDNIGHT" to "मिडनाइट", "SPORT" to "स्पोर्ट")
+    var selectedWallpaperStyle by remember {
+        mutableStateOf(context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE).getString("wallpaper_style", "GOLD") ?: "GOLD")
+    }
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -519,6 +523,25 @@ private fun ClockScreen(onSpeak: (String) -> Unit) {
                 }
                 Switch(checked = hourlyChime, onCheckedChange = { setHourlyChime(it) })
             }
+            Text("अपनी 3D वॉच थीम चुनें", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            Text("हर थीम में 1–12 अंक, तीनों सुइयाँ, डिजिटल समय और तारीख दिखेगी।", color = Muted, fontSize = 12.sp)
+            androidx.compose.foundation.layout.FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                wallpaperStyles.forEach { (key, label) ->
+                    FilterChip(
+                        selected = selectedWallpaperStyle == key,
+                        onClick = {
+                            selectedWallpaperStyle = key
+                            context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE)
+                                .edit().putString("wallpaper_style", key).apply()
+                        },
+                        label = { Text(label) }
+                    )
+                }
+            }
             OutlinedButton(
                 onClick = {
                     val wallpaperIntent = Intent(android.app.WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).apply {
@@ -530,7 +553,7 @@ private fun ClockScreen(onSpeak: (String) -> Unit) {
                 },
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Icon(Icons.Default.Wallpaper, null); Spacer(Modifier.width(8.dp)); Text("गोल्डन घड़ी को Live Wallpaper बनाएँ")
+                Icon(Icons.Default.Wallpaper, null); Spacer(Modifier.width(8.dp)); Text("चुनी हुई 3D घड़ी को Live Wallpaper बनाएँ")
             }
             Text("Live Wallpaper होम स्क्रीन पर चलता है। फोन पूरी तरह बंद होने पर घड़ी नहीं चलती; लॉक स्क्रीन पर दिखना डिवाइस सपोर्ट पर निर्भर है।", color = Muted, fontSize = 11.sp)
         }
