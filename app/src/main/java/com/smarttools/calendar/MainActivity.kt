@@ -14,6 +14,7 @@ import android.net.Uri
 import coil.compose.AsyncImage
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -741,7 +742,7 @@ private fun ClockScreen(onSpeak: (String) -> Unit) {
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(Color(0xFF101827))
                                 .pointerInput(clockPhotoUri) {
-                                    androidx.compose.foundation.gestures.detectTransformGestures { _, pan, zoomChange, _ ->
+                                    detectTransformGestures { _, pan, zoomChange, _ ->
                                         photoZoom = (photoZoom * zoomChange).coerceIn(1f, 4f)
                                         photoPanX = (photoPanX + pan.x).coerceIn(-size.width.toFloat(), size.width.toFloat())
                                         photoPanY = (photoPanY + pan.y).coerceIn(-size.height.toFloat(), size.height.toFloat())
