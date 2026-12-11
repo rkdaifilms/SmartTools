@@ -5,6 +5,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Cake
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -46,6 +49,7 @@ internal fun BirthdayEventsCard() {
     var name by remember { mutableStateOf("") }
     var dateText by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
+    var expanded by remember { mutableStateOf(false) }
     val today = LocalDate.now()
     fun persist() {
         val array = JSONArray()
@@ -65,9 +69,15 @@ internal fun BirthdayEventsCard() {
         return candidate
     }
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = BirthdayPanel), shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp)) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-            Text(appText("birthday_events", Locale.getDefault().language), color = BirthdayAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-            Text(appText("birthday_sub", Locale.getDefault().language), color = BirthdayMuted, fontSize = 12.sp)
+        Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Icon(Icons.Default.Cake, contentDescription = null, tint = BirthdayAccent)
+                Text(appText("birthday_events", Locale.getDefault().language), modifier = Modifier.weight(1f).padding(start = 10.dp), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                IconButton(onClick = { expanded = !expanded }) {
+                    Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, contentDescription = if (expanded) "Collapse birthdays" else "Add or view birthdays", tint = BirthdayAccent)
+                }
+            }
+            if (expanded) {
             OutlinedTextField(value = name, onValueChange = { name = it; error = null }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text(appText("person_name", Locale.getDefault().language)) })
             OutlinedTextField(value = dateText, onValueChange = { dateText = it; error = null }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text(appText("birth_date_format", Locale.getDefault().language)) }, placeholder = { Text("2000-04-15") })
             Button(onClick = {
@@ -103,7 +113,7 @@ internal fun BirthdayEventsCard() {
                     HorizontalDivider(color = BirthdayMuted.copy(alpha = 0.18f))
                 }
             }
-            Text(appText("birthday_device_note", Locale.getDefault().language), color = BirthdayMuted, fontSize = 11.sp)
+            }
         }
     }
 }
