@@ -38,6 +38,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 private val ReminderPanel = Color(0xFF1B2740)
 private val ReminderAccent = Color(0xFFFFB84D)
