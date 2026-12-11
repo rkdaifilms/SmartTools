@@ -26,6 +26,12 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.TextStyle
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
 import io.github.sanamhub.nepdate.NepaliDate
 import io.github.sanamhub.nepdate.Lang
 import io.github.sanamhub.nepdate.patro.Patro
@@ -216,18 +222,97 @@ private fun ClockScreen(onSpeak: (String) -> Unit) {
     }
 }
 
+private data class FxQuote(val rate: Double, val date: String)
+
+private suspend fun fetchFxQuote(from: String, to: String): FxQuote = withContext(Dispatchers.IO) {
+    val connection = URL("https://api.frankfurter.dev/v2/rate/${from.lowercase()}/${to.lowercase()}")
+        .openConnection() as HttpURLConnection
+    try {
+        connection.requestMethod = "GET"
+        connection.connectTimeout = 10000
+        connection.readTimeout = 10000
+        val status = connection.responseCode
+        val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+        val body = stream.bufferedReader().use { it.readText() }
+        if (status !in 200..299) throw IllegalStateException("Rate provider returned HTTP $status")
+        val json = JSONObject(body)
+        FxQuote(json.getDouble("rate"), json.getString("date"))
+    } finally {
+        connection.disconnect()
+    }
+}
+
 @Composable
 private fun ToolsScreen() {
-    listOf(
-        "Translator" to "Translation service connection will be added in a later release.",
-        "Currency" to "Live exchange rates require a verified rate provider.",
-        "Regional Calendar" to "Nepal, India, Pakistan and Bangladesh holiday packs are planned."
-    ).forEach { (title, description) ->
-        Card(Modifier.fillMaxWidth().padding(bottom = 10.dp), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
+    var amount by remember { mutableStateOf("1") }
+    var from by remember { mutableStateOf("USD") }
+    var to by remember { mutableStateOf("NPR") }
+    var result by remember { mutableStateOf<String?>(null) }
+    var rateDate by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    var loading by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Currency Converter", color = Accent, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                Text("Daily reference exchange rates · Internet required · No API key", color = Muted, fontSize = 12.sp)
+                OutlinedTextField(
+                    value = amount, onValueChange = { amount = it; result = null },
+                    label = { Text("Amount") }, modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = from, onValueChange = { from = it.uppercase().take(3); result = null },
+                        label = { Text("From (ISO code)") }, modifier = Modifier.weight(1f), singleLine = true)
+                    OutlinedTextField(value = to, onValueChange = { to = it.uppercase().take(3); result = null },
+                        label = { Text("To (ISO code)") }, modifier = Modifier.weight(1f), singleLine = true)
+                }
+                Button(
+                    onClick = {
+                        val parsedAmount = amount.toDoubleOrNull()
+                        if (parsedAmount == null || parsedAmount < 0.0 || from.length != 3 || to.length != 3) {
+                            error = "Enter a valid amount and 3-letter currency codes."
+                            result = null
+                        } else {
+                            loading = true
+                            error = null
+                            result = null
+                            scope.launch {
+                                try {
+                                    val quote = fetchFxQuote(from, to)
+                                    result = "%.2f %s = %.2f %s".format(Locale.US, parsedAmount, from, parsedAmount * quote.rate, to)
+                                    rateDate = "Rate date: ${quote.date} · 1 ${from} = ${quote.rate} ${to}"
+                                } catch (_: Exception) {
+                                    error = "Could not load this currency pair. Check internet and currency codes."
+                                } finally {
+                                    loading = false
+                                }
+                            }
+                        }
+                    },
+                    enabled = !loading,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    if (loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                    else Text("Convert")
+                }
+                result?.let { Text(it, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold) }
+                if (rateDate.isNotBlank() && result != null) Text(rateDate, color = Muted, fontSize = 11.sp)
+                error?.let { Text(it, color = Color(0xFFFF8A80), fontSize = 12.sp) }
+            }
+        }
+        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(16.dp)) {
-                Text(title, color = Accent, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                Spacer(Modifier.height(4.dp))
-                Text(description, color = Muted, fontSize = 13.sp)
+                Text("Translator", color = Accent, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                Text("Translation provider is not connected yet.", color = Muted, fontSize = 13.sp)
+            }
+        }
+        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
+            Column(Modifier.padding(16.dp)) {
+                Text("Regional Calendar", color = Accent, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                Text("Nepal holiday and tithi data is available through the current Nepali calendar dataset. India, Pakistan and Bangladesh holiday packs still need verified regional sources.", color = Muted, fontSize = 13.sp)
             }
         }
     }
