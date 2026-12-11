@@ -132,7 +132,7 @@ class GoldenClockWallpaperService : WallpaperService() {
     }
 }
 
-private fun scheduleNextHourlyChime(context: Context) {
+fun ensureHourlyChimeScheduled(context: Context) {
     val prefs = context.getSharedPreferences("smarttools_clock", Context.MODE_PRIVATE)
     if (!prefs.getBoolean("hourly_chime", false)) return
     val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
@@ -154,7 +154,7 @@ class HourlyChimeReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         val prefs = context.getSharedPreferences("smarttools_clock", Context.MODE_PRIVATE)
         if (!prefs.getBoolean("hourly_chime", false)) return
-        scheduleNextHourlyChime(context)
+        ensureHourlyChimeScheduled(context)
 
         val pendingResult = goAsync()
         val spokenTime = "The time is " + LocalDateTime.now()
@@ -192,7 +192,7 @@ class ClockBootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         if (intent?.action == Intent.ACTION_BOOT_COMPLETED ||
             intent?.action == AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED) {
-            scheduleNextHourlyChime(context)
+            ensureHourlyChimeScheduled(context)
         }
     }
 }
