@@ -179,7 +179,7 @@ private fun CalculatorScreen() {
         }
     }
     fun saveHistory() {
-        val encoded = history.joinToString("\n") { (input, output) -> "$input\\u001F$output" }
+        val encoded = history.joinToString("\n") { (input, output) -> "$input\u001F$output" }
         context.getSharedPreferences("smarttools_calculator", android.content.Context.MODE_PRIVATE)
             .edit().putString("history", encoded).apply()
     }
