@@ -6,6 +6,7 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-feature android:name="android.software.live_wallpaper" android:required="false" />
     <application android:theme="@android:style/Theme.Material.Light.NoActionBar" android:label="SmartTools" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher" android:allowBackup="true">
         <service
@@ -19,10 +20,13 @@
             <meta-data android:name="android.service.wallpaper" android:resource="@xml/golden_clock_wallpaper" />
         </service>
         <receiver android:name=".HourlyChimeReceiver" android:enabled="true" android:exported="false" />
+        <receiver android:name=".CalendarReminderReceiver" android:enabled="true" android:exported="false" />
         <receiver android:name=".ClockBootReceiver" android:enabled="true" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
             </intent-filter>
         </receiver>
         <activity android:name=".MainActivity" android:exported="true">
