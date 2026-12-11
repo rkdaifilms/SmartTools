@@ -79,12 +79,18 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
             }
         }) { padding ->
             Column(Modifier.fillMaxSize().padding(padding).background(Brush.verticalGradient(listOf(Color(0xFF17233B), Ink))).padding(18.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Box(
+                        modifier = Modifier.size(48.dp).background(Accent, RoundedCornerShape(16.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("ST", color = Ink, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+                    }
                     Column(Modifier.weight(1f)) {
                         Text("SMART TOOLS", color = Accent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                         Text(tabs[tab], color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
                     }
-                    Icon(Icons.Default.AutoAwesome, null, tint = Accent, modifier = Modifier.size(30.dp))
+                    Icon(Icons.Default.AutoAwesome, null, tint = Accent, modifier = Modifier.size(26.dp))
                 }
                 Spacer(Modifier.height(18.dp))
                 when (tab) {
