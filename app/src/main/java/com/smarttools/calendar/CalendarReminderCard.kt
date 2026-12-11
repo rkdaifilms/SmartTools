@@ -27,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -85,10 +86,10 @@ internal fun CalendarReminderCard(selectedDate: LocalDate) {
         shape = RoundedCornerShape(20.dp)
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().then(Modifier),
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(9.dp)
         ) {
-            Column(Modifier.fillMaxWidth().then(Modifier)) {
+            Column(Modifier.fillMaxWidth()) {
                 Spacer(Modifier.height(2.dp))
                 Text("CALENDAR REMINDERS", color = ReminderAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                 Text("चुनी हुई तारीख पर फोन में reminder सेट करें। इंटरनेट की जरूरत नहीं।", color = ReminderMuted, fontSize = 12.sp)
