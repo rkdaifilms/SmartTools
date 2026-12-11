@@ -4,13 +4,11 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.app.WallpaperService
 import android.content.BroadcastReceiver
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.Rect
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -134,49 +132,67 @@ class GoldenClockWallpaperService : WallpaperService() {
     }
 }
 
+private fun scheduleNextHourlyChime(context: Context) {
+    val prefs = context.getSharedPreferences("smarttools_clock", Context.MODE_PRIVATE)
+    if (!prefs.getBoolean("hourly_chime", false)) return
+    val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarmManager.canScheduleExactAlarms()) return
+    val intent = Intent(context, HourlyChimeReceiver::class.java)
+    val pending = PendingIntent.getBroadcast(
+        context, 7301, intent,
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
+    val nextHour = LocalDateTime.now().withMinute(0).withSecond(0).withNano(0).plusHours(1)
+    alarmManager.setExactAndAllowWhileIdle(
+        AlarmManager.RTC_WAKEUP,
+        nextHour.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(),
+        pending
+    )
+}
+
 class HourlyChimeReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         val prefs = context.getSharedPreferences("smarttools_clock", Context.MODE_PRIVATE)
         if (!prefs.getBoolean("hourly_chime", false)) return
+        scheduleNextHourlyChime(context)
 
-        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        val nextIntent = Intent(context, HourlyChimeReceiver::class.java)
-        val pending = PendingIntent.getBroadcast(
-            context, 7301, nextIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        val nextHour = LocalDateTime.now().withMinute(0).withSecond(0).withNano(0).plusHours(1)
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms()) {
-            alarmManager.setExactAndAllowWhileIdle(
-                AlarmManager.RTC_WAKEUP,
-                nextHour.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(),
-                pending
-            )
-        }
-
-        val async = goAsync()
+        val pendingResult = goAsync()
         val spokenTime = "The time is " + LocalDateTime.now()
-            .format(java.time.format.DateTimeFormatter.ofPattern("hh:mm a", Locale.getDefault()))
-        val tts = TextToSpeech(context.applicationContext) { result ->
+            .format(java.time.format.DateTimeFormatter.ofPattern("hh:mm:ss a", Locale.getDefault()))
+        lateinit var engine: TextToSpeech
+        engine = TextToSpeech(context.applicationContext) { result ->
             if (result == TextToSpeech.SUCCESS) {
-                ttsRef?.let { engine ->
-                    engine.language = Locale.getDefault()
+                val language = engine.setLanguage(Locale.getDefault())
+                if (language == TextToSpeech.LANG_MISSING_DATA || language == TextToSpeech.LANG_NOT_SUPPORTED) {
+                    engine.shutdown()
+                    pendingResult.finish()
+                } else {
                     engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                         override fun onStart(utteranceId: String?) {}
-                        override fun onDone(utteranceId: String?) { engine.shutdown(); async.finish() }
-                        override fun onError(utteranceId: String?) { engine.shutdown(); async.finish() }
+                        override fun onDone(utteranceId: String?) {
+                            engine.shutdown()
+                            pendingResult.finish()
+                        }
+                        override fun onError(utteranceId: String?) {
+                            engine.shutdown()
+                            pendingResult.finish()
+                        }
                     })
                     engine.speak(spokenTime, TextToSpeech.QUEUE_FLUSH, null, "smarttools-hourly-chime")
-                } ?: run { async.finish() }
+                }
             } else {
-                ttsRef?.shutdown()
-                async.finish()
+                engine.shutdown()
+                pendingResult.finish()
             }
         }
-        ttsRef = tts
     }
+}
 
-    companion object {
-        @Volatile private var ttsRef: TextToSpeech? = null
+class ClockBootReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent?) {
+        if (intent?.action == Intent.ACTION_BOOT_COMPLETED ||
+            intent?.action == AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED) {
+            scheduleNextHourlyChime(context)
+        }
     }
 }
