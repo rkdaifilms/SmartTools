@@ -231,16 +231,30 @@ class GoldenClockWallpaperService : WallpaperService() {
             paint.strokeWidth = radius * .009f
             paint.color = minor
             canvas.drawCircle(cx, cy, radius * .94f, paint)
-            for (i in 0 until 60) {
-                val angle = Math.PI * i / 30.0 - Math.PI / 2.0
-                val outer = radius * .86f
-                val inner = radius * if (i % 5 == 0) .77f else .82f
-                paint.strokeWidth = if (i % 5 == 0) radius * .018f else radius * .006f
-                paint.color = if (i % 5 == 0) accent else minor
-                canvas.drawLine(cx + cos(angle).toFloat() * inner, cy + sin(angle).toFloat() * inner,
-                    cx + cos(angle).toFloat() * outer, cy + sin(angle).toFloat() * outer, paint)
+            val clockMode = prefs.getString("clock_mode", "ANALOG") ?: "ANALOG"
+            if (clockMode == "DIGITAL") {
+                paint.style = Paint.Style.FILL
+                paint.textAlign = Paint.Align.CENTER
+                paint.typeface = android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.BOLD)
+                paint.color = accent
+                paint.textSize = radius * .39f
+                canvas.drawText(now.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm", Locale.getDefault())), cx, cy + radius * .12f, paint)
+                paint.color = secondColor
+                paint.textSize = radius * .17f
+                canvas.drawText(now.format(java.time.format.DateTimeFormatter.ofPattern("ss", Locale.getDefault())), cx, cy + radius * .39f, paint)
+            } else {
+                for (i in 0 until 60) {
+                    val angle = Math.PI * i / 30.0 - Math.PI / 2.0
+                    val outer = radius * .86f
+                    val inner = radius * if (i % 5 == 0) .77f else .82f
+                    paint.strokeWidth = if (i % 5 == 0) radius * .018f else radius * .006f
+                    paint.color = if (i % 5 == 0) accent else minor
+                    canvas.drawLine(cx + cos(angle).toFloat() * inner, cy + sin(angle).toFloat() * inner,
+                        cx + cos(angle).toFloat() * outer, cy + sin(angle).toFloat() * outer, paint)
+                }
+                paint.style = Paint.Style.FILL
+    
             }
-            paint.style = Paint.Style.FILL
             paint.textAlign = Paint.Align.CENTER
             paint.typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
             paint.textSize = radius * .13f
@@ -270,7 +284,12 @@ class GoldenClockWallpaperService : WallpaperService() {
             paint.typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
             paint.color = accent
             paint.textSize = w * .073f
-            canvas.drawText(now.format(java.time.format.DateTimeFormatter.ofPattern("hh:mm:ss a", Locale.getDefault())), cx, h * .78f, paint)
+            if (clockMode == "ANALOG") {
+                canvas.drawText(now.format(java.time.format.DateTimeFormatter.ofPattern("hh:mm:ss a", Locale.getDefault())), cx, h * .78f, paint)
+            } else {
+                paint.textSize = w * .034f
+                canvas.drawText("DIGITAL TIMEPIECE", cx, h * .78f, paint)
+            }
             paint.textSize = w * .034f
             paint.color = Color.LTGRAY
             canvas.drawText(now.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, dd MMMM yyyy", Locale.getDefault())), cx, h * .835f, paint)
