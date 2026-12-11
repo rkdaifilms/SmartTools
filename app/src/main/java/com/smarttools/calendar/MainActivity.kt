@@ -624,15 +624,13 @@ private fun CalendarScreen(appLanguage: String) {
             Text(appText("selected_date", Locale.getDefault().language), color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
             Text(selectedDate.dayOfWeek.getDisplayName(TextStyle.FULL, calendarLocale), color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
             Text(selectedDate.format(java.time.format.DateTimeFormatter.ofPattern("dd MMMM yyyy", calendarLocale)), color = Muted)
-            publicHolidays[selectedDate.toString()].orEmpty().forEach { Text("• " + it, color = Accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
+            publicHolidays[selectedDate.toString()].orEmpty().forEach { Text("• " + it.substringBefore(" · "), color = Accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
             if (selectedBs != null) {
                 Text("विक्रम संवत: " + selectedBs.toLongString(lang = Lang.NEPALI), color = Color.White, fontSize = 16.sp)
                 selectedPatro?.tithi?.nepali?.let { Text("तिथि: " + it, color = Muted, fontSize = 12.sp) }
                 if (selectedPatro?.isPublicHoliday == true) Text("आज सार्वजनिक बिदा हो", color = Accent, fontWeight = FontWeight.Bold)
                 selectedPatro?.events?.map { it.nepali }?.take(5)?.forEach { Text("• " + it, color = Muted, fontSize = 12.sp) }
-                if (selectedPatro?.isPublicHoliday != true && selectedPatro?.events.isNullOrEmpty()) Text("इस तारीख के लिए उपलब्ध Patro डेटा में सार्वजनिक छुट्टी दर्ज नहीं है।", color = Muted, fontSize = 12.sp)
-            } else Text("इस तारीख के लिए Bikram Sambat डेटा उपलब्ध नहीं है।", color = Muted, fontSize = 12.sp)
-            Text(holidayStatus + " · Islamic lunar dates and local/state-specific closures may need official confirmation.", color = Muted, fontSize = 11.sp)
+            }
         }
     }
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
