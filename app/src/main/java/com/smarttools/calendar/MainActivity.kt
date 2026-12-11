@@ -32,7 +32,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.border
 import androidx.compose.ui.text.font.FontWeight
@@ -586,6 +589,15 @@ private fun ClockScreen(onSpeak: (String) -> Unit) {
         mutableStateOf(runCatching { wallpaperManager.wallpaperInfo?.serviceName?.endsWith("GoldenClockWallpaperService") == true }.getOrDefault(false))
     }
     var wallpaperActionStatus by remember { mutableStateOf("") }
+    var photoZoom by remember {
+        mutableStateOf(context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE).getFloat("photo_zoom", 1f))
+    }
+    var photoPanX by remember {
+        mutableStateOf(context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE).getFloat("photo_pan_x", 0f))
+    }
+    var photoPanY by remember {
+        mutableStateOf(context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE).getFloat("photo_pan_y", 0f))
+    }
     var clockPhotoUri by remember {
         mutableStateOf(context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE)
             .getString("clock_photo_uri", null)?.let { Uri.parse(it) })
@@ -724,12 +736,56 @@ private fun ClockScreen(onSpeak: (String) -> Unit) {
                     Text("अपनी फोटो वाली घड़ी", color = Accent, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                     Text("Gallery से फोटो चुनें। चयन इस फोन में सेव रहेगा और ऐप दोबारा खोलने पर भी उपलब्ध होगा।", color = Muted, fontSize = 12.sp)
                     if (clockPhotoUri != null) {
-                        AsyncImage(
-                            model = clockPhotoUri,
-                            contentDescription = "Selected clock background photo",
-                            modifier = Modifier.fillMaxWidth().height(190.dp),
-                            contentScale = ContentScale.Crop
-                        )
+                        Box(
+                            Modifier.fillMaxWidth().height(210.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color(0xFF101827))
+                                .pointerInput(clockPhotoUri) {
+                                    androidx.compose.foundation.gestures.detectTransformGestures { _, pan, zoomChange, _ ->
+                                        photoZoom = (photoZoom * zoomChange).coerceIn(1f, 4f)
+                                        photoPanX = (photoPanX + pan.x).coerceIn(-size.width.toFloat(), size.width.toFloat())
+                                        photoPanY = (photoPanY + pan.y).coerceIn(-size.height.toFloat(), size.height.toFloat())
+                                        context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE)
+                                            .edit().putFloat("photo_zoom", photoZoom)
+                                            .putFloat("photo_pan_x", photoPanX)
+                                            .putFloat("photo_pan_y", photoPanY).apply()
+                                    }
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            AsyncImage(
+                                model = clockPhotoUri,
+                                contentDescription = "Selected clock background photo",
+                                modifier = Modifier.fillMaxSize().graphicsLayer {
+                                    scaleX = photoZoom
+                                    scaleY = photoZoom
+                                    translationX = photoPanX
+                                    translationY = photoPanY
+                                },
+                                contentScale = ContentScale.Crop
+                            )
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier.background(Color.Black.copy(alpha = 0.32f), RoundedCornerShape(12.dp))
+                                    .padding(horizontal = 14.dp, vertical = 8.dp)
+                            ) {
+                                Text(now.format(formatter), color = Color(0xFFFFD778), fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                                Text(now.format(java.time.format.DateTimeFormatter.ofPattern("EEE, dd MMM", Locale.getDefault())),
+                                    color = Color.White, fontSize = 11.sp)
+                            }
+                        }
+                        Text("दो उँगलियों से zoom करें और एक उँगली से फोटो खिसकाएँ · " + "%.1f".format(photoZoom) + "×",
+                            color = Muted, fontSize = 11.sp)
+                        OutlinedButton(
+                            onClick = {
+                                photoZoom = 1f
+                                photoPanX = 0f
+                                photoPanY = 0f
+                                context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE)
+                                    .edit().putFloat("photo_zoom", 1f).putFloat("photo_pan_x", 0f).putFloat("photo_pan_y", 0f).apply()
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("फोटो का zoom / position reset करें") }
                     } else {
                         Box(
                             Modifier.fillMaxWidth().height(110.dp)
