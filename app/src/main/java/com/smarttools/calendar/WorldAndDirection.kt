@@ -12,6 +12,7 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.hardware.GeomagneticField
+import android.view.WindowManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -29,6 +30,9 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material.icons.filled.WifiOff
 import androidx.compose.material3.*
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,6 +51,7 @@ import java.util.Locale
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
+import kotlin.math.abs
 
 private val WorldInk = Color(0xFF10172A)
 private val WorldPanel = Color(0xFF1B2740)
@@ -222,7 +227,17 @@ fun DirectionFinderCard() {
                 val matrix = FloatArray(9)
                 val orientation = FloatArray(3)
                 SensorManager.getRotationMatrixFromVector(matrix, event.values)
-                SensorManager.getOrientation(matrix, orientation)
+                val remapped = FloatArray(9)
+                @Suppress("DEPRECATION")
+                val rotation = (context.getSystemService(Context.WINDOW_SERVICE) as WindowManager).defaultDisplay.rotation
+                val axes = when (rotation) {
+                    android.view.Surface.ROTATION_90 -> SensorManager.AXIS_Y to SensorManager.AXIS_MINUS_X
+                    android.view.Surface.ROTATION_180 -> SensorManager.AXIS_MINUS_X to SensorManager.AXIS_MINUS_Y
+                    android.view.Surface.ROTATION_270 -> SensorManager.AXIS_MINUS_Y to SensorManager.AXIS_X
+                    else -> SensorManager.AXIS_X to SensorManager.AXIS_Y
+                }
+                SensorManager.remapCoordinateSystem(matrix, axes.first, axes.second, remapped)
+                SensorManager.getOrientation(remapped, orientation)
                 azimuth = ((Math.toDegrees(orientation[0].toDouble()).toFloat() + 360f) % 360f)
             }
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
@@ -254,6 +269,13 @@ fun DirectionFinderCard() {
     } ?: 0f
     val trueHeading = (azimuth + magneticDeclination + 360f) % 360f
     val relativeArrow = if (bearing != null) bearing - trueHeading else 0f
+    val alignmentError = abs(((relativeArrow + 540f) % 360f) - 180f)
+    val alignmentColor = when {
+        bearing == null -> WorldGold
+        alignmentError <= 10f -> Color(0xFF35D07F)
+        alignmentError >= 25f -> Color(0xFFFF5B62)
+        else -> Color(0xFFFFC04D)
+    }
     val directionName = bearing?.let { b ->
         when (((b + 22.5f) / 45f).toInt() % 8) {
             0 -> "उत्तर"; 1 -> "उत्तर-पूर्व"; 2 -> "पूर्व"; 3 -> "दक्षिण-पूर्व"
@@ -315,29 +337,50 @@ fun DirectionFinderCard() {
                 }
             }
             Text(locationStatus, color = if (currentLocation == null || !trackingEnabled) WorldGold else Color(0xFF75D69A), fontSize = 12.sp, softWrap = true)
+            fun searchDestination() {
+                if (query.isBlank() || searching) return
+                val exactOffline = offlinePlaces.firstOrNull {
+                    it.name.equals(query.trim(), ignoreCase = true) ||
+                        (it.name + ", " + it.country).equals(query.trim(), ignoreCase = true)
+                }
+                if (exactOffline != null) {
+                    destination = exactOffline
+                    searchStatus = "मंज़िल चुनी गई: ${exactOffline.name}, ${exactOffline.country}"
+                    return
+                }
+                searching = true
+                scope.launch {
+                    try {
+                        val address = withContext(Dispatchers.IO) {
+                            if (!Geocoder.isPresent()) null else {
+                                @Suppress("DEPRECATION")
+                                Geocoder(context, Locale.getDefault()).getFromLocationName(query.trim(), 1)?.firstOrNull()
+                            }
+                        }
+                        if (address != null) {
+                            destination = PlacePoint(
+                                address.featureName?.takeIf { it.isNotBlank() } ?: query.trim(),
+                                address.countryName ?: "Search result",
+                                address.latitude, address.longitude
+                            )
+                            searchStatus = "मंज़िल चुनी गई · कम्पास अब उसी दिशा का संकेत देगा।"
+                        } else searchStatus = "यह जगह नहीं मिली। नाम जाँचें या इंटरनेट चालू करें।"
+                    } catch (_: Exception) {
+                        searchStatus = "ऑनलाइन खोज उपलब्ध नहीं। इंटरनेट जाँचें या ऑफलाइन जगह चुनें।"
+                    } finally { searching = false }
+                }
+            }
             OutlinedTextField(
                 value = query, onValueChange = { query = it },
                 modifier = Modifier.fillMaxWidth(), singleLine = true,
                 label = { Text("कहाँ जाना है? शहर / जगह खोजें") },
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { searchDestination() }),
                 trailingIcon = {
-                    IconButton(enabled = query.isNotBlank() && !searching, onClick = {
-                        searching = true
-                        scope.launch {
-                            try {
-                                val address = withContext(Dispatchers.IO) {
-                                    if (!Geocoder.isPresent()) null else {
-                                        @Suppress("DEPRECATION")
-                                        Geocoder(context, Locale.getDefault()).getFromLocationName(query, 1)?.firstOrNull()
-                                    }
-                                }
-                                if (address != null) {
-                                    destination = PlacePoint(address.featureName ?: query, address.countryName ?: "Search result", address.latitude, address.longitude)
-                                    searchStatus = "ऑनलाइन खोज से स्थान मिला।"
-                                } else searchStatus = "ऑनलाइन जगह नहीं मिली। नीचे ऑफलाइन सूची देखें।"
-                            } catch (_: Exception) { searchStatus = "ऑनलाइन खोज उपलब्ध नहीं। ऑफलाइन सूची इस्तेमाल करें।" }
-                            finally { searching = false }
-                        }
-                    }) { if (searching) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Icon(Icons.Default.Search, null) }
+                    IconButton(enabled = query.isNotBlank() && !searching, onClick = { searchDestination() }) {
+                        if (searching) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                        else Icon(Icons.Default.Search, null)
+                    }
                 }
             )
             Text("ऑफलाइन उपलब्ध जगहें", color = WorldGold, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
@@ -369,12 +412,20 @@ fun DirectionFinderCard() {
                         Text("S", color = WorldMuted, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp), fontSize = 12.sp)
                         Text("W", color = WorldMuted, modifier = Modifier.align(Alignment.CenterStart).padding(start = 6.dp), fontSize = 12.sp)
                         Text("E", color = WorldMuted, modifier = Modifier.align(Alignment.CenterEnd).padding(end = 6.dp), fontSize = 12.sp)
-                        Icon(Icons.Default.Explore, null, tint = WorldGold, modifier = Modifier.size(42.dp).graphicsLayer(rotationZ = relativeArrow))
+                        Icon(Icons.Default.Explore, null, tint = alignmentColor, modifier = Modifier.size(48.dp).graphicsLayer(rotationZ = relativeArrow))
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(directionName ?: "दिशा की प्रतीक्षा…", color = WorldGold, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 2, softWrap = true)
                         Text(if (distanceKm != null) String.format(Locale.US, "%.2f km", distanceKm) else "दूरी के लिए GPS लोकेशन चाहिए", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 2, softWrap = true)
-                        Text(if (bearing != null) "सच्ची दिशा: ${bearing.toInt()}° · कम्पास सुधार लागू" else "कम्पास / GPS सिग्नल की प्रतीक्षा", color = WorldMuted, fontSize = 11.sp, softWrap = true)
+                        Text(if (bearing != null) "मंज़िल का कोण: ${bearing.toInt()}° · फोन घुमाने पर तीर दिशा बदलेगा" else "कम्पास / GPS सिग्नल की प्रतीक्षा", color = WorldMuted, fontSize = 11.sp, softWrap = true)
+                        if (bearing != null) Text(
+                            when {
+                                alignmentError <= 10f -> "● सही दिशा में — आगे बढ़ें"
+                                alignmentError >= 25f -> "● दिशा मिलाएँ — फोन को रंगीन तीर की ओर घुमाएँ"
+                                else -> "● लगभग सही — थोड़ा और घुमाएँ"
+                            },
+                            color = alignmentColor, fontSize = 11.sp, fontWeight = FontWeight.Bold
+                        )
                     }
                 }
                 Text("यह सीधी दूरी और कम्पास दिशा है, सड़क का नेविगेशन मार्ग नहीं। सही दिशा के लिए फोन को समतल रखें और कम्पास को कैलिब्रेट करें।", color = WorldMuted, fontSize = 11.sp)
