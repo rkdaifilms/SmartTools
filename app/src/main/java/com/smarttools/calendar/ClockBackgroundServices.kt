@@ -7,6 +7,10 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.graphics.Canvas
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.RectF
+import android.net.Uri
 import android.graphics.Color
 import android.graphics.Paint
 import android.os.Build
@@ -28,6 +32,7 @@ class GoldenClockWallpaperService : WallpaperService() {
     private inner class GoldenClockEngine : Engine() {
         private val handler = Handler(Looper.getMainLooper())
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private var photoBitmap: Bitmap? = null
         private var visible = false
         private val drawTask = object : Runnable {
             override fun run() {
@@ -44,6 +49,7 @@ class GoldenClockWallpaperService : WallpaperService() {
 
         override fun onSurfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
             super.onSurfaceChanged(holder, format, width, height)
+            loadClockPhoto(width, height)
             drawClock()
         }
 
@@ -56,6 +62,8 @@ class GoldenClockWallpaperService : WallpaperService() {
         override fun onDestroy() {
             visible = false
             handler.removeCallbacks(drawTask)
+            photoBitmap?.recycle()
+            photoBitmap = null
             super.onDestroy()
         }
 
@@ -69,6 +77,27 @@ class GoldenClockWallpaperService : WallpaperService() {
             } finally {
                 val lockedCanvas = canvas
                 if (lockedCanvas != null) runCatching { holder.unlockCanvasAndPost(lockedCanvas) }
+            }
+        }
+
+        private fun loadClockPhoto(targetWidth: Int, targetHeight: Int) {
+            photoBitmap?.recycle()
+            photoBitmap = null
+            val prefs = this@GoldenClockWallpaperService.getSharedPreferences("smarttools_clock", Context.MODE_PRIVATE)
+            val uriText = prefs.getString("clock_photo_uri", null) ?: return
+            runCatching {
+                val uri = Uri.parse(uriText)
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+                if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return
+                var sample = 1
+                while (bounds.outWidth / sample > targetWidth * 2 || bounds.outHeight / sample > targetHeight * 2) {
+                    sample *= 2
+                }
+                val options = BitmapFactory.Options().apply { inSampleSize = sample; inPreferredConfig = Bitmap.Config.RGB_565 }
+                photoBitmap = contentResolver.openInputStream(uri)?.use {
+                    BitmapFactory.decodeStream(it, null, options)
+                }
             }
         }
 
@@ -97,6 +126,27 @@ class GoldenClockWallpaperService : WallpaperService() {
                 else -> { bg=Color.rgb(8,13,23); face=Color.rgb(25,29,39); accent=Color.rgb(255,211,120); minor=Color.rgb(157,118,45); hourColor=Color.rgb(255,215,120); minuteColor=Color.rgb(255,230,166); secondColor=Color.rgb(255,101,79) }
             }
             canvas.drawColor(bg)
+            photoBitmap?.let { bitmap ->
+                if (!bitmap.isRecycled && bitmap.width > 0 && bitmap.height > 0) {
+                    val baseScale = maxOf(w / bitmap.width, h / bitmap.height)
+                    val userZoom = prefs.getFloat("photo_zoom", 1f).coerceIn(1f, 4f)
+                    val drawWidth = bitmap.width * baseScale * userZoom
+                    val drawHeight = bitmap.height * baseScale * userZoom
+                    val panX = prefs.getFloat("photo_pan_x", 0f) * (w / 400f)
+                    val panY = prefs.getFloat("photo_pan_y", 0f) * (h / 700f)
+                    val destination = RectF(
+                        (w - drawWidth) / 2f + panX,
+                        (h - drawHeight) / 2f + panY,
+                        (w + drawWidth) / 2f + panX,
+                        (h + drawHeight) / 2f + panY
+                    )
+                    paint.alpha = 255
+                    canvas.drawBitmap(bitmap, null, destination, paint)
+                    paint.color = Color.argb(105, 0, 0, 0)
+                    canvas.drawRect(0f, 0f, w, h, paint)
+                }
+            }
+            paint.alpha = 255
             paint.style = Paint.Style.FILL
             paint.setShadowLayer(radius * .06f, 0f, radius * .035f, Color.BLACK)
             paint.color = face
