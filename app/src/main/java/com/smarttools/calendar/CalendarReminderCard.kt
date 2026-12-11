@@ -91,22 +91,22 @@ internal fun CalendarReminderCard(selectedDate: LocalDate) {
         ) {
             Column(Modifier.fillMaxWidth()) {
                 Spacer(Modifier.height(2.dp))
-                Text("CALENDAR REMINDERS", color = ReminderAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                Text("चुनी हुई तारीख पर फोन में reminder सेट करें। इंटरनेट की जरूरत नहीं।", color = ReminderMuted, fontSize = 12.sp)
+                Text(appText("calendar_reminders", Locale.getDefault().language), color = ReminderAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text(appText("reminder_hint", Locale.getDefault().language), color = ReminderMuted, fontSize = 12.sp)
                 Text("तारीख: " + selectedDate.format(DateTimeFormatter.ofPattern("dd MMM yyyy")), color = Color.White, fontWeight = FontWeight.SemiBold)
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it; status = null },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    label = { Text("Reminder का नाम") }
+                    label = { Text(appText("reminder_name", Locale.getDefault().language)) }
                 )
                 OutlinedTextField(
                     value = time,
                     onValueChange = { time = it.take(5); status = null },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    label = { Text("समय (24-hour HH:mm)") },
+                    label = { Text(appText("reminder_time", Locale.getDefault().language)) },
                     placeholder = { Text("09:30") }
                 )
                 Button(
@@ -134,11 +134,11 @@ internal fun CalendarReminderCard(selectedDate: LocalDate) {
                         }
                     },
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("Reminder सेव करें") }
+                ) { Text(appText("save_reminder", Locale.getDefault().language)) }
                 status?.let { Text(it, color = ReminderAccent, fontSize = 12.sp) }
             }
             if (reminders.isNotEmpty()) {
-                Text("सेव किए गए reminders", color = ReminderAccent, fontWeight = FontWeight.SemiBold)
+                Text(appText("saved_reminders", Locale.getDefault().language), color = ReminderAccent, fontWeight = FontWeight.SemiBold)
                 reminders.forEach { reminder ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Column(Modifier.weight(1f)) {
