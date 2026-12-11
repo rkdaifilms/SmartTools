@@ -48,4 +48,37 @@ class ExpressionEvaluatorTest {
         assertThrows(IllegalArgumentException::class.java) { evaluate("1/0") }
         assertThrows(IllegalArgumentException::class.java) { evaluate("2+") }
     }
+
+    @Test fun factorialBoundariesAndInvalidInputs() {
+        assertEquals(1.0, evaluate("0!"), 1e-10)
+        assertEquals(1.0, evaluate("1!"), 1e-10)
+        assertEquals(720.0, evaluate("6!"), 1e-10)
+        assertThrows(IllegalArgumentException::class.java) { evaluate("(-1)!") }
+        assertThrows(IllegalArgumentException::class.java) { evaluate("2.5!") }
+        assertThrows(IllegalArgumentException::class.java) { evaluate("171!") }
+    }
+
+    @Test fun inverseTrigAndHyperbolicFunctions() {
+        assertEquals(30.0, evaluate("asin(0.5)"), 1e-10)
+        assertEquals(60.0, evaluate("acos(0.5)"), 1e-10)
+        assertEquals(45.0, evaluate("atan(1)"), 1e-10)
+        assertEquals(0.0, evaluate("sinh(0)"), 1e-10)
+        assertEquals(1.0, evaluate("cosh(0)"), 1e-10)
+        assertEquals(0.0, evaluate("tanh(0)"), 1e-10)
+    }
+
+    @Test fun rejectsFunctionDomainErrorsAndMalformedCalls() {
+        assertThrows(IllegalArgumentException::class.java) { evaluate("log(-1)") }
+        assertThrows(IllegalArgumentException::class.java) { evaluate("ln(0)") }
+        assertThrows(IllegalArgumentException::class.java) { evaluate("asin(2)") }
+        assertThrows(IllegalArgumentException::class.java) { evaluate("sqrt()") }
+        assertThrows(IllegalArgumentException::class.java) { evaluate("sin(30") }
+        assertThrows(IllegalArgumentException::class.java) { evaluate("unknown(2)") }
+    }
+
+    @Test fun handlesWhitespaceAndNestedFunctions() {
+        assertEquals(3.0, evaluate("  sqrt ( 9 ) "), 1e-10)
+        assertEquals(2.0, evaluate("sqrt(abs(-4))"), 1e-10)
+        assertEquals(8.0, evaluate("exp(ln(8))"), 1e-10)
+    }
 }
