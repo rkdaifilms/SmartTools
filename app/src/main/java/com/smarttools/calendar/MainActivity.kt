@@ -389,30 +389,135 @@ private fun CalculatorScreen() {
 
 @Composable
 private fun ClockScreen(onSpeak: (String) -> Unit) {
+    val context = LocalContext.current
     val formatter = remember { java.time.format.DateTimeFormatter.ofPattern("hh:mm:ss a", Locale.getDefault()) }
-    var currentTime by remember { mutableStateOf(java.time.LocalTime.now().format(formatter)) }
-    var currentDate by remember { mutableStateOf(LocalDate.now()) }
-    var announced by remember { mutableStateOf(false) }
+    var now by remember { mutableStateOf(java.time.LocalDateTime.now()) }
+    var hourlyChime by remember {
+        mutableStateOf(context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE)
+            .getBoolean("hourly_chime", false))
+    }
+    var chimeStatus by remember { mutableStateOf("हर घंटे समय बोलने का विकल्प बंद है।") }
+
     LaunchedEffect(Unit) {
         while (true) {
-            val now = java.time.LocalDateTime.now()
-            currentTime = now.toLocalTime().format(formatter)
-            currentDate = now.toLocalDate()
-            kotlinx.coroutines.delay(1000)
+            now = java.time.LocalDateTime.now()
+            kotlinx.coroutines.delay(250)
         }
     }
-    Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(24.dp)) {
-        Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(Icons.Default.Schedule, null, tint = Accent, modifier = Modifier.size(42.dp))
-            Spacer(Modifier.height(14.dp))
-            Text(currentTime, color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold)
-            Text(currentDate.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, dd MMMM yyyy")), color = Muted)
-            Spacer(Modifier.height(20.dp))
-            Button(onClick = {
-                onSpeak("The time is $currentTime")
-                announced = true
-            }) { Icon(Icons.Default.VolumeUp, null); Spacer(Modifier.width(8.dp)); Text("Speak current time") }
-            if (announced) Text("Announcement sent to Android speech engine", color = Accent, fontSize = 12.sp)
+
+    fun setHourlyChime(enabled: Boolean) {
+        val prefs = context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE)
+        prefs.edit().putBoolean("hourly_chime", enabled).apply()
+        hourlyChime = enabled
+        val alarmManager = context.getSystemService(android.content.Context.ALARM_SERVICE) as android.app.AlarmManager
+        val alarmIntent = Intent(context, HourlyChimeReceiver::class.java)
+        val pending = android.app.PendingIntent.getBroadcast(
+            context, 7301, alarmIntent,
+            android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
+        )
+        if (enabled) {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S &&
+                !alarmManager.canScheduleExactAlarms()) {
+                chimeStatus = "हर घंटे की सटीक आवाज़ चालू करने के लिए अगली स्क्रीन पर अनुमति दें।"
+                val settingsIntent = Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
+                    data = android.net.Uri.parse("package:" + context.packageName)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                runCatching { context.startActivity(settingsIntent) }
+                return
+            }
+            val nextHour = java.time.LocalDateTime.now().withMinute(0).withSecond(0).withNano(0).plusHours(1)
+            alarmManager.setExactAndAllowWhileIdle(
+                android.app.AlarmManager.RTC_WAKEUP,
+                nextHour.atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli(),
+                pending
+            )
+            chimeStatus = "हर अगले घंटे पर समय बोलने की सुविधा चालू है।"
+        } else {
+            alarmManager.cancel(pending)
+            chimeStatus = "हर घंटे समय बोलने का विकल्प बंद है।"
+        }
+    }
+
+    Card(
+        Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF101827)),
+        shape = RoundedCornerShape(28.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 14.dp)
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(18.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text("GOLDEN TIMEPIECE", color = Accent, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 3.sp)
+            Canvas(modifier = Modifier.fillMaxWidth().aspectRatio(1f).padding(8.dp)) {
+                val cx = size.width / 2f
+                val cy = size.height / 2f
+                val radius = minOf(cx, cy) * 0.91f
+                drawCircle(brush = Brush.radialGradient(listOf(Color(0xFF4B3A1D), Color(0xFF171D2A), Color(0xFF080D16)), center = androidx.compose.ui.geometry.Offset(cx, cy), radius = radius), radius = radius, center = androidx.compose.ui.geometry.Offset(cx, cy))
+                drawCircle(color = Color(0xFFFFD778), radius = radius, center = androidx.compose.ui.geometry.Offset(cx, cy), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 5.dp.toPx()))
+                drawCircle(color = Color(0xFF9D762D), radius = radius * 0.94f, center = androidx.compose.ui.geometry.Offset(cx, cy), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5.dp.toPx()))
+                for (i in 0 until 60) {
+                    val angle = Math.PI * i / 30.0 - Math.PI / 2.0
+                    val outer = radius * 0.86f
+                    val inner = radius * if (i % 5 == 0) 0.74f else 0.81f
+                    val color = if (i % 5 == 0) Color(0xFFFFD778) else Color(0xFFB58A3B)
+                    drawLine(color, androidx.compose.ui.geometry.Offset(cx + kotlin.math.cos(angle).toFloat() * inner, cy + kotlin.math.sin(angle).toFloat() * inner), androidx.compose.ui.geometry.Offset(cx + kotlin.math.cos(angle).toFloat() * outer, cy + kotlin.math.sin(angle).toFloat() * outer), strokeWidth = if (i % 5 == 0) 3.dp.toPx() else 1.dp.toPx())
+                }
+                val hour = now.hour % 12 + now.minute / 60f
+                val minute = now.minute + now.second / 60f
+                val second = now.second + now.nano / 1_000_000_000f
+                fun hand(value: Float, max: Float, length: Float, width: Float, color: Color) {
+                    val angle = (value / max * (2.0 * Math.PI)) - Math.PI / 2.0
+                    drawLine(color, androidx.compose.ui.geometry.Offset(cx, cy), androidx.compose.ui.geometry.Offset(cx + kotlin.math.cos(angle).toFloat() * radius * length, cy + kotlin.math.sin(angle).toFloat() * radius * length), strokeWidth = width.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                }
+                hand(hour, 12f, 0.48f, 7f, Color(0xFFFFD778))
+                hand(minute, 60f, 0.68f, 4f, Color(0xFFFFE6A6))
+                hand(second, 60f, 0.77f, 1.6f, Color(0xFFFF654F))
+                drawCircle(Color(0xFFFFD778), radius = 8.dp.toPx(), center = androidx.compose.ui.geometry.Offset(cx, cy))
+                drawCircle(Color(0xFF402D12), radius = 3.dp.toPx(), center = androidx.compose.ui.geometry.Offset(cx, cy))
+            }
+            Text(now.format(formatter), color = Color(0xFFFFD778), fontSize = 32.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Text(now.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, dd MMMM yyyy", Locale.getDefault())), color = Muted, fontSize = 14.sp)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("%02d".format(now.hour), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                    Text("HOUR", color = Muted, fontSize = 10.sp)
+                }
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("%02d".format(now.minute), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                    Text("MINUTE", color = Muted, fontSize = 10.sp)
+                }
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("%02d".format(now.second), color = Color(0xFFFF806C), fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                    Text("SECOND", color = Muted, fontSize = 10.sp)
+                }
+            }
+            Button(onClick = { onSpeak("The time is " + now.format(formatter)) }, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Default.VolumeUp, null); Spacer(Modifier.width(8.dp)); Text("अभी का समय बोलें")
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("हर घंटे समय सुनाएँ", color = Color.White, fontWeight = FontWeight.SemiBold)
+                    Text(chimeStatus, color = Muted, fontSize = 11.sp)
+                }
+                Switch(checked = hourlyChime, onCheckedChange = { setHourlyChime(it) })
+            }
+            OutlinedButton(
+                onClick = {
+                    val wallpaperIntent = Intent(android.app.WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).apply {
+                        putExtra(android.app.WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT,
+                            android.content.ComponentName(context, GoldenClockWallpaperService::class.java))
+                    }
+                    runCatching { context.startActivity(wallpaperIntent) }
+                        .onFailure { chimeStatus = "इस डिवाइस पर Live Wallpaper सेटिंग नहीं खुल पाई।" }
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(Icons.Default.Wallpaper, null); Spacer(Modifier.width(8.dp)); Text("गोल्डन घड़ी को Live Wallpaper बनाएँ")
+            }
+            Text("Live Wallpaper होम स्क्रीन पर चलता है। फोन पूरी तरह बंद होने पर घड़ी नहीं चलती; लॉक स्क्रीन पर दिखना डिवाइस सपोर्ट पर निर्भर है।", color = Muted, fontSize = 11.sp)
         }
     }
 }
