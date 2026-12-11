@@ -298,6 +298,8 @@ private fun CalendarScreen() {
             Text("BS conversion is offline. Holiday information is informational and may not cover every local observance.", color = Muted, fontSize = 12.sp)
         }
     }
+    BirthdayEventsCard()
+
 }
 
 @Composable
