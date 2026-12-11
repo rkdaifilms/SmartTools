@@ -11,6 +11,7 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.hardware.GeomagneticField
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -246,7 +247,13 @@ fun DirectionFinderCard() {
     }
     val distanceKm = if (currentLocation != null && targetLocation != null) currentLocation!!.distanceTo(targetLocation!!) / 1000.0 else null
     val bearing = if (currentLocation != null && targetLocation != null) currentLocation!!.bearingTo(targetLocation!!).let { (it + 360f) % 360f } else null
-    val relativeArrow = if (bearing != null) bearing - azimuth else 0f
+    val magneticDeclination = currentLocation?.let { fix ->
+        runCatching {
+            GeomagneticField(fix.latitude.toFloat(), fix.longitude.toFloat(), fix.altitude.toFloat(), fix.time).declination
+        }.getOrDefault(0f)
+    } ?: 0f
+    val trueHeading = (azimuth + magneticDeclination + 360f) % 360f
+    val relativeArrow = if (bearing != null) bearing - trueHeading else 0f
     val directionName = bearing?.let { b ->
         when (((b + 22.5f) / 45f).toInt() % 8) {
             0 -> "उत्तर"; 1 -> "उत्तर-पूर्व"; 2 -> "पूर्व"; 3 -> "दक्षिण-पूर्व"
@@ -367,7 +374,7 @@ fun DirectionFinderCard() {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                         Text(directionName ?: "दिशा की प्रतीक्षा…", color = WorldGold, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                         Text(if (distanceKm != null) String.format(Locale.US, "%.2f km", distanceKm) else "दूरी के लिए GPS लोकेशन चाहिए", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                        Text(if (bearing != null) "कम्पास बेयरिंग: ${bearing.toInt()}°" else "कम्पास / GPS सिग्नल की प्रतीक्षा", color = WorldMuted, fontSize = 11.sp)
+                        Text(if (bearing != null) "सच्ची दिशा: ${bearing.toInt()}° · कम्पास सुधार लागू" else "कम्पास / GPS सिग्नल की प्रतीक्षा", color = WorldMuted, fontSize = 11.sp)
                     }
                 }
                 Text("यह सीधी दूरी और कम्पास दिशा है, सड़क का नेविगेशन मार्ग नहीं। सही दिशा के लिए फोन को समतल रखें और कम्पास को कैलिब्रेट करें।", color = WorldMuted, fontSize = 11.sp)
