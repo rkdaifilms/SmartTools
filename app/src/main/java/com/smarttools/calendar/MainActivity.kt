@@ -137,9 +137,22 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun SmartToolsApp(onSpeak: (String) -> Unit) {
     val context = LocalContext.current
-    var tab by rememberSaveable { mutableIntStateOf(0) }
-    var tabHistory by rememberSaveable { mutableStateOf("") }
+    val navigationPrefs = remember {
+        context.getSharedPreferences("smarttools_navigation", android.content.Context.MODE_PRIVATE)
+    }
+    var tab by rememberSaveable {
+        mutableIntStateOf(navigationPrefs.getInt("last_tab", 0).coerceIn(0, 3))
+    }
+    var tabHistory by rememberSaveable {
+        mutableStateOf(navigationPrefs.getString("tab_history", "") ?: "")
+    }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(tab, tabHistory) {
+        navigationPrefs.edit()
+            .putInt("last_tab", tab)
+            .putString("tab_history", tabHistory)
+            .apply()
+    }
     fun goBackOneTab() {
         val stack = tabHistory.split(",").filter { it.isNotBlank() }
         if (stack.isNotEmpty()) {
@@ -1406,12 +1419,6 @@ private fun ToolsScreen() {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         DirectionFinderCard()
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(appText("calendar_language", Locale.getDefault().language), color = Accent, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                Text(appText("calendar_language_note", Locale.getDefault().language), color = Muted, fontSize = 12.sp)
-            }
-        }
-        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(appText("currency", Locale.getDefault().language), color = Accent, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                 Text(appText("daily_rates", Locale.getDefault().language), color = Muted, fontSize = 12.sp)
@@ -1462,11 +1469,5 @@ private fun ToolsScreen() {
             }
         }
         TranslatorCard()
-        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
-            Column(Modifier.padding(16.dp)) {
-                Text(appText("regional_calendar", Locale.getDefault().language), color = Accent, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                Text(appText("regional_description", Locale.getDefault().language), color = Muted, fontSize = 13.sp)
-            }
-        }
     }
 }
