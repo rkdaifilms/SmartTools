@@ -1,0 +1,284 @@
+package com.smarttools.calendar
+
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.location.Geocoder
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Wifi
+import androidx.compose.material.icons.filled.WifiOff
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.Locale
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+
+private val WorldInk = Color(0xFF10172A)
+private val WorldPanel = Color(0xFF1B2740)
+private val WorldGold = Color(0xFFFFB84D)
+private val WorldMuted = Color(0xFF9EABC2)
+
+private data class ClockCity(val name: String, val country: String, val zone: String)
+private val clockCities = listOf(
+    ClockCity("Kathmandu", "Nepal", "Asia/Kathmandu"),
+    ClockCity("New Delhi", "India", "Asia/Kolkata"),
+    ClockCity("Dubai", "UAE", "Asia/Dubai"),
+    ClockCity("Singapore", "Singapore", "Asia/Singapore"),
+    ClockCity("Tokyo", "Japan", "Asia/Tokyo"),
+    ClockCity("London", "United Kingdom", "Europe/London"),
+    ClockCity("Paris", "France", "Europe/Paris"),
+    ClockCity("New York", "USA", "America/New_York"),
+    ClockCity("Los Angeles", "USA", "America/Los_Angeles"),
+    ClockCity("Sydney", "Australia", "Australia/Sydney")
+)
+
+@Composable
+fun WorldClockCard() {
+    var tick by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var expanded by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val online = remember(tick) {
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val network = cm.activeNetwork
+        network != null && cm.getNetworkCapabilities(network)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+    }
+    LaunchedEffect(Unit) {
+        while (true) {
+            tick = System.currentTimeMillis()
+            delay(1000)
+        }
+    }
+    Card(colors = CardDefaults.cardColors(containerColor = WorldPanel), shape = RoundedCornerShape(22.dp)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("WORLD CLOCK", color = WorldGold, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
+                    Text("दुनिया के शहरों का लाइव स्थानीय समय", color = WorldMuted, fontSize = 12.sp)
+                }
+                Icon(if (online) Icons.Default.Wifi else Icons.Default.WifiOff, null, tint = if (online) Color(0xFF75D69A) else WorldGold)
+                Text(if (online) "ONLINE" else "OFFLINE", color = if (online) Color(0xFF75D69A) else WorldGold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            }
+            val shown = if (expanded) clockCities else clockCities.take(5)
+            shown.forEach { city ->
+                val time = remember(tick, city.zone) { ZonedDateTime.now(ZoneId.of(city.zone)) }
+                Row(Modifier.fillMaxWidth().background(WorldInk, RoundedCornerShape(14.dp)).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(city.name, color = Color.White, fontWeight = FontWeight.SemiBold)
+                        Text(city.country + " · " + time.format(DateTimeFormatter.ofPattern("EEE, dd MMM", Locale.getDefault())), color = WorldMuted, fontSize = 11.sp)
+                    }
+                    Text(time.format(DateTimeFormatter.ofPattern("hh:mm:ss a", Locale.getDefault())), color = WorldGold, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+            TextButton(onClick = { expanded = !expanded }, modifier = Modifier.align(Alignment.End)) {
+                Text(if (expanded) "कम शहर दिखाएँ" else "सभी शहर दिखाएँ", color = WorldGold)
+            }
+            Text("समय फोन की घड़ी और timezone database से चलता है; World Clock ऑफलाइन भी काम करता है।", color = WorldMuted, fontSize = 11.sp)
+        }
+    }
+}
+
+private data class PlacePoint(val name: String, val country: String, val lat: Double, val lon: Double)
+private val offlinePlaces = listOf(
+    PlacePoint("Kathmandu", "Nepal", 27.7172, 85.3240),
+    PlacePoint("Pokhara", "Nepal", 28.2096, 83.9856),
+    PlacePoint("Butwal", "Nepal", 27.7006, 83.4484),
+    PlacePoint("Lumbini", "Nepal", 27.4833, 83.2767),
+    PlacePoint("Biratnagar", "Nepal", 26.4525, 87.2718),
+    PlacePoint("New Delhi", "India", 28.6139, 77.2090),
+    PlacePoint("Mumbai", "India", 19.0760, 72.8777),
+    PlacePoint("Dhaka", "Bangladesh", 23.8103, 90.4125),
+    PlacePoint("Islamabad", "Pakistan", 33.6844, 73.0479),
+    PlacePoint("Dubai", "UAE", 25.2048, 55.2708),
+    PlacePoint("Singapore", "Singapore", 1.3521, 103.8198),
+    PlacePoint("Tokyo", "Japan", 35.6762, 139.6503),
+    PlacePoint("London", "United Kingdom", 51.5072, -0.1276),
+    PlacePoint("New York", "USA", 40.7128, -74.0060),
+    PlacePoint("Sydney", "Australia", -33.8688, 151.2093)
+)
+
+@Composable
+fun DirectionFinderCard() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var hasLocationPermission by remember {
+        mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED)
+    }
+    var currentLocation by remember { mutableStateOf<Location?>(null) }
+    var destination by remember { mutableStateOf<PlacePoint?>(null) }
+    var query by remember { mutableStateOf("") }
+    var searchStatus by remember { mutableStateOf("ऑफलाइन शहर सूची से जगह चुनें या इंटरनेट पर खोजें।") }
+    var searching by remember { mutableStateOf(false) }
+    var azimuth by remember { mutableFloatStateOf(0f) }
+    var compassAvailable by remember { mutableStateOf(false) }
+
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
+        hasLocationPermission = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true || grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        if (!hasLocationPermission) searchStatus = "दिशा और दूरी के लिए Location permission जरूरी है।"
+    }
+
+    DisposableEffect(context, hasLocationPermission) {
+        val locationManager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        val listener = object : LocationListener {
+            override fun onLocationChanged(location: Location) { currentLocation = location }
+        }
+        if (hasLocationPermission) {
+            try {
+                if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+                    ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+                    val last = locationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER)
+                        ?: locationManager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
+                    if (last != null) currentLocation = last
+                    locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 4000L, 3f, listener)
+                    locationManager.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 5000L, 5f, listener)
+                }
+            } catch (_: SecurityException) { }
+        }
+        onDispose { runCatching { locationManager.removeUpdates(listener) } }
+    }
+
+    DisposableEffect(context) {
+        val manager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
+        val sensor = manager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
+        compassAvailable = sensor != null
+        val listener = object : SensorEventListener {
+            override fun onSensorChanged(event: SensorEvent) {
+                val matrix = FloatArray(9)
+                val orientation = FloatArray(3)
+                SensorManager.getRotationMatrixFromVector(matrix, event.values)
+                SensorManager.getOrientation(matrix, orientation)
+                azimuth = ((Math.toDegrees(orientation[0].toDouble()).toFloat() + 360f) % 360f)
+            }
+            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+        }
+        if (sensor != null) manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
+        onDispose { manager.unregisterListener(listener) }
+    }
+
+    val filtered = offlinePlaces.filter { it.name.contains(query, true) || it.country.contains(query, true) }
+    val targetLocation = destination?.let {
+        Location("destination").apply { latitude = it.lat; longitude = it.lon }
+    }
+    val distanceKm = if (currentLocation != null && targetLocation != null) currentLocation!!.distanceTo(targetLocation!!) / 1000.0 else null
+    val bearing = if (currentLocation != null && targetLocation != null) currentLocation!!.bearingTo(targetLocation!!).let { (it + 360f) % 360f } else null
+    val relativeArrow = if (bearing != null) bearing - azimuth else 0f
+    val directionName = bearing?.let { b ->
+        when (((b + 22.5f) / 45f).toInt() % 8) {
+            0 -> "उत्तर"; 1 -> "उत्तर-पूर्व"; 2 -> "पूर्व"; 3 -> "दक्षिण-पूर्व"
+            4 -> "दक्षिण"; 5 -> "दक्षिण-पश्चिम"; 6 -> "पश्चिम"; else -> "उत्तर-पश्चिम"
+        }
+    }
+
+    Card(colors = CardDefaults.cardColors(containerColor = WorldPanel), shape = RoundedCornerShape(22.dp)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Explore, null, tint = WorldGold, modifier = Modifier.size(28.dp))
+                Spacer(Modifier.width(8.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("DIRECTION FINDER", color = WorldGold, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+                    Text("मंज़िल चुनें · दिशा और दूरी देखें", color = WorldMuted, fontSize = 12.sp)
+                }
+            }
+            if (!hasLocationPermission) {
+                Text("आपकी वर्तमान जगह जानने के लिए GPS / Location permission चाहिए।", color = WorldMuted, fontSize = 12.sp)
+                Button(onClick = { permissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) }, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Default.LocationOn, null); Spacer(Modifier.width(6.dp)); Text("अपनी लोकेशन चालू करें")
+                }
+            } else {
+                Text(if (currentLocation == null) "आपकी लोकेशन खोजी जा रही है… GPS चालू रखें।" else "वर्तमान लोकेशन मिली · GPS अपडेट चालू", color = if (currentLocation == null) WorldGold else Color(0xFF75D69A), fontSize = 12.sp)
+            }
+            OutlinedTextField(
+                value = query, onValueChange = { query = it },
+                modifier = Modifier.fillMaxWidth(), singleLine = true,
+                label = { Text("कहाँ जाना है? शहर / जगह खोजें") },
+                trailingIcon = {
+                    IconButton(enabled = query.isNotBlank() && !searching, onClick = {
+                        searching = true
+                        scope.launch {
+                            try {
+                                val address = withContext(Dispatchers.IO) {
+                                    if (!Geocoder.isPresent()) null else {
+                                        @Suppress("DEPRECATION")
+                                        Geocoder(context, Locale.getDefault()).getFromLocationName(query, 1)?.firstOrNull()
+                                    }
+                                }
+                                if (address != null) {
+                                    destination = PlacePoint(address.featureName ?: query, address.countryName ?: "Search result", address.latitude, address.longitude)
+                                    searchStatus = "ऑनलाइन खोज से स्थान मिला।"
+                                } else searchStatus = "ऑनलाइन जगह नहीं मिली। नीचे ऑफलाइन सूची देखें।"
+                            } catch (_: Exception) { searchStatus = "ऑनलाइन खोज उपलब्ध नहीं। ऑफलाइन सूची इस्तेमाल करें।" }
+                            finally { searching = false }
+                        }
+                    }) { if (searching) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Icon(Icons.Default.Search, null) }
+                }
+            )
+            Text("ऑफलाइन उपलब्ध जगहें", color = WorldGold, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+            filtered.take(6).forEach { place ->
+                TextButton(onClick = { destination = place; searchStatus = "ऑफलाइन जगह चुनी गई: ${place.name}, ${place.country}" }, modifier = Modifier.fillMaxWidth()) {
+                    Text("${place.name}, ${place.country}", color = if (destination == place) WorldGold else Color.White)
+                    Spacer(Modifier.weight(1f))
+                    if (destination == place) Text("चुना गया", color = WorldGold, fontSize = 10.sp)
+                }
+            }
+            Text(searchStatus, color = WorldMuted, fontSize = 11.sp)
+            if (destination != null) {
+                Divider(color = Color(0xFF34435F))
+                Text("मंज़िल: ${destination!!.name}, ${destination!!.country}", color = Color.White, fontWeight = FontWeight.Bold)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                    Box(Modifier.size(116.dp).background(WorldInk, RoundedCornerShape(58.dp)), contentAlignment = Alignment.Center) {
+                        Text("N", color = WorldGold, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.TopCenter).padding(top = 8.dp))
+                        Text("S", color = WorldMuted, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp))
+                        Text("W", color = WorldMuted, modifier = Modifier.align(Alignment.CenterStart).padding(start = 8.dp))
+                        Text("E", color = WorldMuted, modifier = Modifier.align(Alignment.CenterEnd).padding(end = 8.dp))
+                        Icon(Icons.Default.Explore, null, tint = WorldGold, modifier = Modifier.size(48.dp).graphicsLayer(rotationZ = relativeArrow))
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Text(directionName ?: "दिशा की प्रतीक्षा…", color = WorldGold, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text(if (distanceKm != null) String.format(Locale.US, "%.2f km", distanceKm) else "दूरी के लिए GPS लोकेशन चाहिए", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        Text(if (bearing != null) "कम्पास बेयरिंग: ${bearing.toInt()}°" else "कम्पास / GPS सिग्नल की प्रतीक्षा", color = WorldMuted, fontSize = 11.sp)
+                    }
+                }
+                Text("यह सीधी दूरी और कम्पास दिशा है, सड़क का नेविगेशन मार्ग नहीं। सही दिशा के लिए फोन को समतल रखें और कम्पास को कैलिब्रेट करें।", color = WorldMuted, fontSize = 11.sp)
+                OutlinedButton(onClick = {
+                    val uri = android.net.Uri.parse("google.navigation:q=${destination!!.lat},${destination!!.lon}")
+                    val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, uri)
+                    runCatching { context.startActivity(intent) }
+                }, modifier = Modifier.fillMaxWidth()) { Text("मैप में रास्ता खोलें") }
+            }
+            if (!compassAvailable) Text("इस फोन में Rotation Vector कम्पास सेंसर उपलब्ध नहीं है; GPS दिशा और दूरी फिर भी दिख सकती है।", color = WorldGold, fontSize = 11.sp)
+        }
+    }
+}
