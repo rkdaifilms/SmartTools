@@ -2,10 +2,7 @@ package com.smarttools.calendar
 
 import kotlin.math.*
 
-/** Small offline expression evaluator. Supports +, -, ×, ÷, parentheses,
- * unary signs, postfix percent, sqrt(...), sin(...), cos(...), tan(...).
- * Trigonometric input is in degrees.
- */
+/** Offline scientific evaluator; trigonometric inputs are in degrees. */
 internal class ExpressionEvaluator(private val expressionText: String) {
     private var index = 0
 
@@ -30,40 +27,70 @@ internal class ExpressionEvaluator(private val expressionText: String) {
     }
 
     private fun term(): Double {
-        var value = factor()
+        var value = unary()
         while (true) {
             skipSpaces()
             value = when {
-                take('*') || take('×') -> value * factor()
-                take('/') || take('÷') -> value / factor()
+                take('*') || take('×') -> value * unary()
+                take('/') || take('÷') -> value / unary()
                 else -> return value
             }
         }
     }
 
-    private fun factor(): Double {
+    // Unary signs bind less tightly than powers: -2^2 is -(2^2).
+    private fun unary(): Double {
         skipSpaces()
-        if (take('+')) return factor()
-        if (take('-')) return -factor()
-        var value = when {
-            take('(') -> expression().also { skipSpaces(); require(take(')')) { "Missing )" } }
-            matchWord("sqrt") -> sqrt(functionArgument().also { require(it >= 0) { "Invalid square root" } })
+        return when {
+            take('+') -> unary()
+            take('-') -> -unary()
+            else -> power()
+        }
+    }
+
+    // Parsing the exponent as unary makes powers right-associative and
+    // permits negative exponents, e.g. 2^-2.
+    private fun power(): Double {
+        val base = postfix()
+        skipSpaces()
+        return if (take('^')) base.pow(unary()) else base
+    }
+
+    private fun postfix(): Double {
+        var value = primary()
+        skipSpaces()
+        while (take('%')) {
+            value /= 100.0
+            skipSpaces()
+        }
+        return value
+    }
+
+    private fun primary(): Double {
+        skipSpaces()
+        return when {
+            take('(') -> expression().also {
+                skipSpaces()
+                require(take(')')) { "Missing )" }
+            }
+            matchWord("sqrt") -> {
+                val argument = functionArgument()
+                require(argument >= 0.0) { "Invalid square root" }
+                sqrt(argument)
+            }
             matchWord("sin") -> sin(Math.toRadians(functionArgument()))
             matchWord("cos") -> cos(Math.toRadians(functionArgument()))
             matchWord("tan") -> tan(Math.toRadians(functionArgument()))
             else -> number()
         }
-        skipSpaces()
-        if (take('^')) value = value.pow(factor())
-        skipSpaces()
-        if (take('%')) value /= 100.0
-        return value
     }
 
     private fun functionArgument(): Double {
         skipSpaces()
-        return if (take('(')) expression().also { skipSpaces(); require(take(')')) { "Missing )" } }
-        else factor()
+        return if (take('(')) expression().also {
+            skipSpaces()
+            require(take(')')) { "Missing )" }
+        } else unary()
     }
 
     private fun number(): Double {
@@ -73,8 +100,10 @@ internal class ExpressionEvaluator(private val expressionText: String) {
         while (index < expressionText.length) {
             val c = expressionText[index]
             if (c.isDigit()) index++
-            else if (c == '.' && !dot) { dot = true; index++ }
-            else break
+            else if (c == '.' && !dot) {
+                dot = true
+                index++
+            } else break
         }
         require(index > start) { "Enter a valid expression" }
         return expressionText.substring(start, index).toDouble()
@@ -90,14 +119,16 @@ internal class ExpressionEvaluator(private val expressionText: String) {
     }
 
     private fun take(char: Char): Boolean {
-        if (index < expressionText.length && expressionText[index] == char) { index++; return true }
+        if (index < expressionText.length && expressionText[index] == char) {
+            index++
+            return true
+        }
         return false
     }
 
     private fun skipSpaces() {
-        while (index < expressionText.length) {
-            if (!expressionText[index].isWhitespace()) break
-            index += 1
+        while (index < expressionText.length && expressionText[index].isWhitespace()) {
+            index++
         }
     }
 }
