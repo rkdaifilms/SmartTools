@@ -143,6 +143,8 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
                     Icon(Icons.Default.AutoAwesome, null, tint = Accent, modifier = Modifier.size(26.dp))
                 }
                 Spacer(Modifier.height(18.dp))
+                SmartToolsHeroBanner()
+                Spacer(Modifier.height(16.dp))
                 when (tab) {
                     0 -> CalendarScreen()
                     1 -> CalculatorScreen()
