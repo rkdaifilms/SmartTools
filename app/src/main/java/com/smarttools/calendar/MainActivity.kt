@@ -141,7 +141,7 @@ private fun CalendarScreen() {
 private fun CalculatorScreen() {
     var expression by remember { mutableStateOf("") }
     var result by remember { mutableStateOf("0") }
-    val keys = listOf("7","8","9","÷","4","5","6","×","1","2","3","−","C","0",".","+","(",")","√","%","=")
+    val keys = listOf("sin","cos","tan","÷","7","8","9","×","4","5","6","−","1","2","3","+","C","0",".","=","(",")","√","%","^")
     fun calculate() {
         try {
             val normalized = expression.replace('−', '-').replace("√", "sqrt")
@@ -164,6 +164,7 @@ private fun CalculatorScreen() {
                                 "C" -> { expression = ""; result = "0" }
                                 "=" -> calculate()
                                 "√" -> expression += "sqrt("
+                                "sin", "cos", "tan" -> expression += "$key("
                                 else -> expression += key
                             }
                         }, modifier = Modifier.weight(1f).height(52.dp), contentPadding = PaddingValues(0.dp),
@@ -177,7 +178,7 @@ private fun CalculatorScreen() {
             }
         }
     }
-    Text("Offline calculator: +, −, ×, ÷, brackets, percent and square root.", color = Muted, fontSize = 12.sp)
+    Text("Scientific calculator: +, −, ×, ÷, powers, brackets, percent, square root, sin, cos and tan (degrees).", color = Muted, fontSize = 12.sp)
 }
 
 @Composable
