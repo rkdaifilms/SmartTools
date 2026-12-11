@@ -2,7 +2,7 @@ package com.smarttools.calendar
 
 import android.app.AlarmManager
 import android.app.PendingIntent
-import android.app.WallpaperService
+import android.service.wallpaper.WallpaperService
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
