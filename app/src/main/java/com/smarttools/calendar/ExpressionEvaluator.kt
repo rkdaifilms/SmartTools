@@ -59,8 +59,17 @@ internal class ExpressionEvaluator(private val expressionText: String) {
     private fun postfix(): Double {
         var value = primary()
         skipSpaces()
-        while (take('%')) {
-            value /= 100.0
+        while (true) {
+            when {
+                take('%') -> value /= 100.0
+                take('!') -> {
+                    require(value >= 0.0 && value == floor(value) && value <= 170.0) { "Factorial requires an integer from 0 to 170" }
+                    var product = 1.0
+                    for (n in 2..value.toInt()) product *= n
+                    value = product
+                }
+                else -> return value
+            }
             skipSpaces()
         }
         return value
@@ -73,11 +82,23 @@ internal class ExpressionEvaluator(private val expressionText: String) {
                 skipSpaces()
                 require(take(')')) { "Missing )" }
             }
+            matchWord("pi") -> Math.PI
+            matchWord("e") -> Math.E
             matchWord("sqrt") -> {
                 val argument = functionArgument()
                 require(argument >= 0.0) { "Invalid square root" }
                 sqrt(argument)
             }
+            matchWord("log") -> log10(functionArgument())
+            matchWord("ln") -> ln(functionArgument())
+            matchWord("exp") -> exp(functionArgument())
+            matchWord("abs") -> abs(functionArgument())
+            matchWord("asin") -> Math.toDegrees(asin(functionArgument()))
+            matchWord("acos") -> Math.toDegrees(acos(functionArgument()))
+            matchWord("atan") -> Math.toDegrees(atan(functionArgument()))
+            matchWord("sinh") -> sinh(functionArgument())
+            matchWord("cosh") -> cosh(functionArgument())
+            matchWord("tanh") -> tanh(functionArgument())
             matchWord("sin") -> sin(Math.toRadians(functionArgument()))
             matchWord("cos") -> cos(Math.toRadians(functionArgument()))
             matchWord("tan") -> tan(Math.toRadians(functionArgument()))
