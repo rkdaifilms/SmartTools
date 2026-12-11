@@ -314,7 +314,7 @@ fun DirectionFinderCard() {
                     }
                 }
             }
-            Text(locationStatus, color = if (currentLocation == null || !trackingEnabled) WorldGold else Color(0xFF75D69A), fontSize = 12.sp)
+            Text(locationStatus, color = if (currentLocation == null || !trackingEnabled) WorldGold else Color(0xFF75D69A), fontSize = 12.sp, softWrap = true)
             OutlinedTextField(
                 value = query, onValueChange = { query = it },
                 modifier = Modifier.fillMaxWidth(), singleLine = true,
@@ -348,10 +348,10 @@ fun DirectionFinderCard() {
                     if (destination == place) Text("चुना गया", color = WorldGold, fontSize = 10.sp)
                 }
             }
-            Text(searchStatus, color = WorldMuted, fontSize = 11.sp)
+            Text(searchStatus, color = WorldMuted, fontSize = 11.sp, softWrap = true)
             if (destination != null) {
                 Divider(color = Color(0xFF34435F))
-                Text("मंज़िल: ${destination!!.name}, ${destination!!.country}", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("मंज़िल: ${destination!!.name}, ${destination!!.country}", color = Color.White, fontWeight = FontWeight.Bold, softWrap = true)
                 OutlinedButton(
                     onClick = {
                         val place = destination!!
@@ -363,18 +363,18 @@ fun DirectionFinderCard() {
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("इस जगह को फोन में सेव करें") }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                    Box(Modifier.size(116.dp).background(WorldInk, RoundedCornerShape(58.dp)), contentAlignment = Alignment.Center) {
-                        Text("N", color = WorldGold, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.TopCenter).padding(top = 8.dp))
-                        Text("S", color = WorldMuted, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp))
-                        Text("W", color = WorldMuted, modifier = Modifier.align(Alignment.CenterStart).padding(start = 8.dp))
-                        Text("E", color = WorldMuted, modifier = Modifier.align(Alignment.CenterEnd).padding(end = 8.dp))
-                        Icon(Icons.Default.Explore, null, tint = WorldGold, modifier = Modifier.size(48.dp).graphicsLayer(rotationZ = relativeArrow))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(Modifier.size(96.dp).background(WorldInk, RoundedCornerShape(48.dp)), contentAlignment = Alignment.Center) {
+                        Text("N", color = WorldGold, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.TopCenter).padding(top = 6.dp), fontSize = 12.sp)
+                        Text("S", color = WorldMuted, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp), fontSize = 12.sp)
+                        Text("W", color = WorldMuted, modifier = Modifier.align(Alignment.CenterStart).padding(start = 6.dp), fontSize = 12.sp)
+                        Text("E", color = WorldMuted, modifier = Modifier.align(Alignment.CenterEnd).padding(end = 6.dp), fontSize = 12.sp)
+                        Icon(Icons.Default.Explore, null, tint = WorldGold, modifier = Modifier.size(42.dp).graphicsLayer(rotationZ = relativeArrow))
                     }
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Text(directionName ?: "दिशा की प्रतीक्षा…", color = WorldGold, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                        Text(if (distanceKm != null) String.format(Locale.US, "%.2f km", distanceKm) else "दूरी के लिए GPS लोकेशन चाहिए", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                        Text(if (bearing != null) "सच्ची दिशा: ${bearing.toInt()}° · कम्पास सुधार लागू" else "कम्पास / GPS सिग्नल की प्रतीक्षा", color = WorldMuted, fontSize = 11.sp)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(directionName ?: "दिशा की प्रतीक्षा…", color = WorldGold, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 2, softWrap = true)
+                        Text(if (distanceKm != null) String.format(Locale.US, "%.2f km", distanceKm) else "दूरी के लिए GPS लोकेशन चाहिए", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 2, softWrap = true)
+                        Text(if (bearing != null) "सच्ची दिशा: ${bearing.toInt()}° · कम्पास सुधार लागू" else "कम्पास / GPS सिग्नल की प्रतीक्षा", color = WorldMuted, fontSize = 11.sp, softWrap = true)
                     }
                 }
                 Text("यह सीधी दूरी और कम्पास दिशा है, सड़क का नेविगेशन मार्ग नहीं। सही दिशा के लिए फोन को समतल रखें और कम्पास को कैलिब्रेट करें।", color = WorldMuted, fontSize = 11.sp)
