@@ -24,6 +24,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -31,6 +32,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.core.content.ContextCompat
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.draw.clip
@@ -118,8 +120,18 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun SmartToolsApp(onSpeak: (String) -> Unit) {
+    val context = LocalContext.current
     var tab by remember { mutableStateOf(0) }
+    var settingsOpen by remember { mutableStateOf(false) }
+    var appLanguage by remember {
+        mutableStateOf(context.getSharedPreferences("smarttools_settings", android.content.Context.MODE_PRIVATE).getString("app_language", "en") ?: "en")
+    }
+    var appFontScale by remember {
+        mutableFloatStateOf(context.getSharedPreferences("smarttools_settings", android.content.Context.MODE_PRIVATE).getFloat("font_scale", 1f).coerceIn(0.85f, 1.3f))
+    }
+    val density = LocalDensity.current
     val tabs = listOf("Calendar", "Calculator", "Smart Clock", "Tools")
+    CompositionLocalProvider(LocalDensity provides androidx.compose.ui.unit.Density(density.density, density.fontScale * appFontScale)) {
     MaterialTheme(colorScheme = darkColorScheme(
         primary = Accent, background = Ink, surface = Panel,
         onPrimary = Ink, onBackground = Color.White, onSurface = Color.White
@@ -147,20 +159,89 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
                         Text("SMART TOOLS", color = Accent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                         Text(tabs[tab], color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                     }
-                    Icon(Icons.Default.AutoAwesome, null, tint = Accent, modifier = Modifier.size(26.dp))
+                    IconButton(onClick = { settingsOpen = true }) {
+                        Icon(Icons.Default.Settings, contentDescription = "Settings & Privacy", tint = Accent, modifier = Modifier.size(27.dp))
+                    }
                 }
                 Spacer(Modifier.height(18.dp))
                 SmartToolsHeroBanner()
                 Spacer(Modifier.height(16.dp))
                 when (tab) {
-                    0 -> CalendarScreen()
+                    0 -> CalendarScreen(appLanguage)
                     1 -> CalculatorScreen()
                     2 -> ClockScreen(onSpeak)
                     else -> ToolsScreen()
                 }
             }
         }
+        if (settingsOpen) {
+            SettingsDialog(
+                language = appLanguage,
+                fontScale = appFontScale,
+                onLanguageChange = { code ->
+                    appLanguage = code
+                    context.getSharedPreferences("smarttools_settings", android.content.Context.MODE_PRIVATE)
+                        .edit().putString("app_language", code).putString("calendar_language", code).apply()
+                    Locale.setDefault(Locale.forLanguageTag(code))
+                },
+                onFontScaleChange = { scale ->
+                    appFontScale = scale
+                    context.getSharedPreferences("smarttools_settings", android.content.Context.MODE_PRIVATE)
+                        .edit().putFloat("font_scale", scale).apply()
+                },
+                onDismiss = { settingsOpen = false }
+            )
+        }
     }
+    }
+}
+
+@Composable
+private fun SettingsDialog(
+    language: String,
+    fontScale: Float,
+    onLanguageChange: (String) -> Unit,
+    onFontScaleChange: (Float) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var languageMenu by remember { mutableStateOf(false) }
+    val languages = listOf("en" to "English", "hi" to "हिन्दी", "ne" to "नेपाली", "bn" to "বাংলা", "ur" to "اردو")
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Settings & Privacy", color = Accent, fontWeight = FontWeight.Bold) },
+        text = {
+            Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("App language", color = Color.White, fontWeight = FontWeight.SemiBold)
+                Box {
+                    OutlinedButton(onClick = { languageMenu = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text(languages.firstOrNull { it.first == language }?.second ?: "English")
+                        Spacer(Modifier.weight(1f))
+                        Icon(Icons.Default.ArrowDropDown, null)
+                    }
+                    DropdownMenu(expanded = languageMenu, onDismissRequest = { languageMenu = false }) {
+                        languages.forEach { (code, label) ->
+                            DropdownMenuItem(text = { Text(label) }, onClick = { onLanguageChange(code); languageMenu = false })
+                        }
+                    }
+                }
+                Text("Text size · ${(fontScale * 100).toInt()}%", color = Color.White, fontWeight = FontWeight.SemiBold)
+                Slider(value = fontScale, onValueChange = onFontScaleChange, valueRange = 0.85f..1.3f)
+                Text("यह सेटिंग पूरे ऐप के Compose टेक्स्ट का आकार बदलती है। भाषा चुनने से कैलेंडर की तारीख़/दिन और डिवाइस की भाषा-आधारित आवाज़ बदलती है; बाकी स्क्रीन के सभी वाक्यों का अनुवाद अभी पूरा नहीं है।", color = Muted, fontSize = 12.sp)
+                Divider(color = Color(0xFF34435F))
+                Text("Privacy", color = Accent, fontWeight = FontWeight.Bold)
+                Text("• GPS दिशा खोजने के लिए आपकी अनुमति से डिवाइस की लोकेशन पढ़ता है।\n• चुनी हुई फोटो, सेव की गई जगहें, रिमाइंडर और कैलकुलेटर हिस्ट्री इसी फोन में रखे जाते हैं।\n• छुट्टियाँ, मुद्रा दरें और ऑनलाइन जगह खोजने के लिए इंटरनेट सेवा इस्तेमाल होती है।\n• अनुवाद के लिए ML Kit भाषा मॉडल डाउनलोड हो सकता है।\n• SmartTools आपका अकाउंट या क्लाउड प्रोफाइल नहीं बनाता।", color = Muted, fontSize = 12.sp)
+                Divider(color = Color(0xFF34435F))
+                Text("About SmartTools", color = Accent, fontWeight = FontWeight.Bold)
+                Text("कैलेंडर (Gregorian और Nepali BS), सार्वजनिक छुट्टियाँ, कैलकुलेटर, डिजिटल/एनालॉग घड़ी, फोटो डायल, कम्पास दिशा और दूरी, वर्ल्ड क्लॉक, मुद्रा कन्वर्टर और अनुवाद।", color = Muted, fontSize = 12.sp)
+                Text("Airplane mode: ऑफलाइन कैलेंडर, कैलकुलेटर, घड़ी, सेव की गई जगहें और उपलब्ध सेंसर चलते रहेंगे। ऑनलाइन छुट्टियाँ, मुद्रा दरें, ऑनलाइन जियोकोडिंग और नए अनुवाद मॉडल डाउनलोड के लिए इंटरनेट चाहिए। GPS/कम्पास डिवाइस सेटिंग और सेंसर पर निर्भर हैं।", color = Muted, fontSize = 12.sp)
+                Text("Version 1.0 · SmartTools", color = Muted, fontSize = 11.sp)
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Done", color = Accent) } },
+        containerColor = Panel,
+        titleContentColor = Color.White,
+        textContentColor = Color.White
+    )
 }
 
 @Composable
@@ -265,7 +346,7 @@ private val fallbackHolidayCountries = listOf(
 private val countryHolidayCache = mutableMapOf<String, Map<String, List<String>>>()
 
 private suspend fun fetchAvailableHolidayCountries(): List<HolidayCountry> = withContext(Dispatchers.IO) {
-    val connection = URL("https://nagerholidays.com/api/v4/AvailableCountries").openConnection() as HttpURLConnection
+    val connection = URL("https://date.nager.at/api/v3/AvailableCountries").openConnection() as HttpURLConnection
     try {
         connection.requestMethod = "GET"
         connection.connectTimeout = 10000
@@ -284,7 +365,7 @@ private suspend fun fetchAvailableHolidayCountries(): List<HolidayCountry> = wit
 private suspend fun fetchCountryHolidays(year: Int, countryCode: String): Map<String, List<String>> = withContext(Dispatchers.IO) {
     val cacheKey = countryCode + "-" + year
     synchronized(countryHolidayCache) { countryHolidayCache[cacheKey] } ?: run {
-        val connection = URL("https://nagerholidays.com/api/v4/Holidays/" + countryCode + "/" + year).openConnection() as HttpURLConnection
+        val connection = URL("https://date.nager.at/api/v3/PublicHolidays/" + countryCode + "/" + year).openConnection() as HttpURLConnection
         try {
             connection.requestMethod = "GET"
             connection.connectTimeout = 10000
@@ -296,14 +377,14 @@ private suspend fun fetchCountryHolidays(year: Int, countryCode: String): Map<St
                 val item = array.getJSONObject(index)
                 val date = item.optString("date")
                 val name = item.optString("localName").ifBlank { item.optString("name") }
-                val types = item.optJSONArray("holidayTypes")
+                val types = item.optJSONArray("types")
                 val typeLabel = if (types != null && types.length() > 0) {
                     (0 until types.length()).joinToString(", ") { types.optString(it) }
                 } else "Holiday"
-                val national = item.optBoolean("nationalHoliday", false)
-                val subdivisions = item.optJSONArray("subdivisionCodes")
-                val scope = if (national) "National" else if (subdivisions != null && subdivisions.length() > 0) {
-                    (0 until subdivisions.length()).joinToString(", ") { subdivisions.optString(it) }
+                val global = item.optBoolean("global", false)
+                val counties = item.optJSONArray("counties")
+                val scope = if (global) "National" else if (counties != null && counties.length() > 0) {
+                    (0 until counties.length()).joinToString(", ") { counties.optString(it) }
                 } else "Regional / scope not specified"
                 if (date.isNotBlank() && name.isNotBlank()) {
                     holidays.getOrPut(date) { mutableListOf() }.add("$name · $typeLabel · $scope")
@@ -317,23 +398,18 @@ private suspend fun fetchCountryHolidays(year: Int, countryCode: String): Map<St
 }
 
 @Composable
-private fun CalendarScreen() {
+private fun CalendarScreen(appLanguage: String) {
     var month by remember { mutableStateOf(YearMonth.now()) }
     val today = LocalDate.now()
     var selectedDate by remember { mutableStateOf(today) }
-    var countryCode by remember { mutableStateOf("NP") }
+    var countryCode by remember { mutableStateOf(Locale.getDefault().country.takeIf { it.length == 2 } ?: "NP") }
     var countryMenu by remember { mutableStateOf(false) }
     var countrySearch by remember { mutableStateOf("") }
     var countries by remember { mutableStateOf(fallbackHolidayCountries) }
     var publicHolidays by remember { mutableStateOf<Map<String, List<String>>>(emptyMap()) }
     var holidayStatus by remember { mutableStateOf("Loading public holidays…") }
     val context = LocalContext.current
-    val calendarLanguages = listOf("en" to "English", "hi" to "हिन्दी", "ne" to "नेपाली", "bn" to "বাংলা", "ur" to "اردو")
-    var calendarLanguage by remember {
-        mutableStateOf(context.getSharedPreferences("smarttools_settings", android.content.Context.MODE_PRIVATE).getString("calendar_language", "en") ?: "en")
-    }
-    var languageMenu by remember { mutableStateOf(false) }
-    val calendarLocale = remember(calendarLanguage) { Locale.forLanguageTag(calendarLanguage) }
+    val calendarLocale = remember(appLanguage) { Locale.forLanguageTag(appLanguage) }
     LaunchedEffect(Unit) {
         runCatching { fetchAvailableHolidayCountries() }.onSuccess { available ->
             if (available.isNotEmpty()) countries = available
@@ -349,27 +425,12 @@ private fun CalendarScreen() {
             holidayStatus = "Holiday data unavailable offline. Connect to the internet and retry."
         }
     }
-    val bsToday = runCatching { NepaliDate.ofGregorian(today.year, today.monthValue, today.dayOfMonth) }.getOrNull()
     val first = month.atDay(1)
     val offset = first.dayOfWeek.value % 7
     val days = (List(offset) { null } + (1..month.lengthOfMonth()).map { it })
     Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(24.dp)) {
         Column(Modifier.padding(16.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Box(Modifier.weight(1f)) {
-                    TextButton(onClick = { languageMenu = true }, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)) {
-                        Text("भाषा: " + (calendarLanguages.firstOrNull { it.first == calendarLanguage }?.second ?: "English"), color = Accent, maxLines = 1, softWrap = false)
-                    }
-                    DropdownMenu(expanded = languageMenu, onDismissRequest = { languageMenu = false }) {
-                        calendarLanguages.forEach { (code, label) ->
-                            DropdownMenuItem(text = { Text(label) }, onClick = {
-                                calendarLanguage = code
-                                context.getSharedPreferences("smarttools_settings", android.content.Context.MODE_PRIVATE).edit().putString("calendar_language", code).apply()
-                                languageMenu = false
-                            })
-                        }
-                    }
-                }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
                     TextButton(onClick = { countryMenu = true }, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)) {
                         Text(countries.firstOrNull { it.code == countryCode }?.name ?: countryCode, color = Accent, maxLines = 1, softWrap = false)
@@ -450,26 +511,6 @@ private fun CalendarScreen() {
         }
     }
     Spacer(Modifier.height(14.dp))
-    Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
-        Column(Modifier.padding(16.dp)) {
-            Text("TODAY", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-            Text(today.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            Text(today.format(java.time.format.DateTimeFormatter.ofPattern("dd MMMM yyyy")), color = Muted)
-            Spacer(Modifier.height(8.dp))
-            if (bsToday != null) {
-                Text("विक्रम संवत", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                Text(bsToday.toLongString(lang = Lang.NEPALI), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-                val patroInfo = Patro.info(bsToday)
-                patroInfo.tithi?.nepali?.let { Text("तिथि: $it", color = Muted, fontSize = 12.sp) }
-                if (patroInfo.isPublicHoliday) Text("आज सार्वजनिक बिदा हो", color = Accent, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                patroInfo.events.map { it.nepali }.take(2).forEach { Text("• $it", color = Muted, fontSize = 12.sp) }
-            } else {
-                Text("Bikram Sambat date is outside the supported conversion range.", color = Muted, fontSize = 12.sp)
-            }
-            Spacer(Modifier.height(6.dp))
-            Text("BS conversion is offline. Holiday information is informational and may not cover every local observance.", color = Muted, fontSize = 12.sp)
-        }
-    }
     CalendarReminderCard(selectedDate)
     Spacer(Modifier.height(12.dp))
     BirthdayEventsCard()
@@ -735,11 +776,11 @@ private fun ClockScreen(onSpeak: (String) -> Unit) {
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text("अपनी फोटो वाली घड़ी", color = Accent, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                    Text("Gallery से फोटो चुनें। चयन इस फोन में सेव रहेगा और ऐप दोबारा खोलने पर भी उपलब्ध होगा।", color = Muted, fontSize = 12.sp)
+                    Text("फोटो सिर्फ घड़ी के गोल डायल के अंदर दिखेगी। फोन का बाकी वॉलपेपर नहीं बदलेगा।", color = Muted, fontSize = 12.sp)
                     if (clockPhotoUri != null) {
                         Box(
-                            Modifier.fillMaxWidth().height(210.dp)
-                                .clip(RoundedCornerShape(12.dp))
+                            Modifier.size(250.dp)
+                                .clip(CircleShape)
                                 .background(Color(0xFF101827))
                                 .pointerInput(clockPhotoUri) {
                                     detectTransformGestures { _, pan, zoomChange, _ ->
@@ -789,8 +830,8 @@ private fun ClockScreen(onSpeak: (String) -> Unit) {
                         ) { Text("फोटो का zoom / position reset करें") }
                     } else {
                         Box(
-                            Modifier.fillMaxWidth().height(110.dp)
-                                .background(Color(0xFF101827), RoundedCornerShape(12.dp)),
+                            Modifier.size(180.dp)
+                                .clip(CircleShape).background(Color(0xFF101827), CircleShape),
                             contentAlignment = Alignment.Center
                         ) { Text("अभी कोई फोटो नहीं चुनी गई", color = Muted, fontSize = 12.sp) }
                     }
@@ -823,7 +864,7 @@ private fun ClockScreen(onSpeak: (String) -> Unit) {
                             modifier = Modifier.align(Alignment.End)
                         ) { Text("फोटो हटाएँ", color = Muted) }
                     }
-                    Text("चुनी हुई फोटो Live Wallpaper में घड़ी के पीछे दिखाई देगी। फोटो चुनने और zoom/position बदलने के बाद “चुनी हुई 3D घड़ी को Live Wallpaper बनाएँ” दबाएँ और Android की स्क्रीन पर Apply चुनें।", color = Muted, fontSize = 10.sp)
+                    Text("फोटो केवल गोल घड़ी के डायल में रहेगी; डायल के बाहर सिस्टम वॉलपेपर जस का तस रहेगा।", color = Muted, fontSize = 10.sp)
                 }
             }
             Text("अपनी 3D वॉच थीम चुनें", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
