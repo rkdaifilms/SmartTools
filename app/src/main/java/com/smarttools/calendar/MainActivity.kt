@@ -823,7 +823,7 @@ private fun ClockScreen(onSpeak: (String) -> Unit) {
                             modifier = Modifier.align(Alignment.End)
                         ) { Text("फोटो हटाएँ", color = Muted) }
                     }
-                    Text("नोट: यह फोटो अभी ऐप के Smart Clock स्क्रीन में सेव/प्रीव्यू होती है; Live Wallpaper पर फोटो लगाने का हिस्सा अलग से जोड़ना बाकी है।", color = Muted, fontSize = 10.sp)
+                    Text("चुनी हुई फोटो Live Wallpaper में घड़ी के पीछे दिखाई देगी। फोटो चुनने और zoom/position बदलने के बाद “चुनी हुई 3D घड़ी को Live Wallpaper बनाएँ” दबाएँ और Android की स्क्रीन पर Apply चुनें।", color = Muted, fontSize = 10.sp)
                 }
             }
             Text("अपनी 3D वॉच थीम चुनें", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
