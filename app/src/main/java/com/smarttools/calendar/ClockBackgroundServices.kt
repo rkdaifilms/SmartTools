@@ -103,8 +103,11 @@ class GoldenClockWallpaperService : WallpaperService() {
             }
             val decoded = runCatching {
                 val uri = Uri.parse(uriText)
+                fun openPhotoStream(): java.io.InputStream? =
+                    if (uri.scheme == "file") uri.path?.let { java.io.FileInputStream(it) }
+                    else contentResolver.openInputStream(uri)
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+                openPhotoStream()?.use { BitmapFactory.decodeStream(it, null, bounds) }
                 require(bounds.outWidth > 0 && bounds.outHeight > 0) { "Invalid image dimensions" }
 
                 // Keep wallpaper decoding bounded on phones with limited memory.
@@ -119,7 +122,7 @@ class GoldenClockWallpaperService : WallpaperService() {
                 }
 
                 val orientation = runCatching {
-                    contentResolver.openInputStream(uri)?.use { input ->
+                    openPhotoStream()?.use { input ->
                         ExifInterface(input).getAttributeInt(
                             ExifInterface.TAG_ORIENTATION,
                             ExifInterface.ORIENTATION_NORMAL
@@ -131,7 +134,7 @@ class GoldenClockWallpaperService : WallpaperService() {
                     inSampleSize = sample
                     inPreferredConfig = Bitmap.Config.RGB_565
                 }
-                val raw = contentResolver.openInputStream(uri)?.use { input ->
+                val raw = openPhotoStream()?.use { input ->
                     BitmapFactory.decodeStream(input, null, options)
                 } ?: error("Image could not be decoded")
 
