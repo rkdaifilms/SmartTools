@@ -535,6 +535,8 @@ private fun ClockScreen(onSpeak: (String) -> Unit) {
             Text("Live Wallpaper होम स्क्रीन पर चलता है। फोन पूरी तरह बंद होने पर घड़ी नहीं चलती; लॉक स्क्रीन पर दिखना डिवाइस सपोर्ट पर निर्भर है।", color = Muted, fontSize = 11.sp)
         }
     }
+    Spacer(Modifier.height(16.dp))
+    WorldClockCard()
 }
 
 private data class FxQuote(val rate: Double, val date: String)
@@ -883,6 +885,7 @@ private fun ToolsScreen() {
     val scope = rememberCoroutineScope()
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        DirectionFinderCard()
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Currency Converter", color = Accent, fontWeight = FontWeight.Bold, fontSize = 18.sp)
