@@ -29,6 +29,5 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("io.github.sanamhub:nepdate:1.0.0")
-    implementation("io.github.sanamhub:nepdate-patro:1.0.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
