@@ -26,6 +26,7 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.TextStyle
 import java.util.Locale
+import io.github.sanamhub.nepdate.NepaliDate
 
 private val Ink = Color(0xFF10172A)
 private val Panel = Color(0xFF1B2740)
@@ -89,6 +90,8 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
 private fun CalendarScreen() {
     var month by remember { mutableStateOf(YearMonth.now()) }
     val today = LocalDate.now()
+    val bsToday = runCatching { NepaliDate.ofGregorian(today.year, today.monthValue, today.dayOfMonth) }.getOrNull()
+    val bsMonths = listOf("बैशाख", "जेठ", "असार", "साउन", "भदौ", "असोज", "कार्तिक", "मंसिर", "पुष", "माघ", "फागुन", "चैत")
     val first = month.atDay(1)
     val offset = first.dayOfWeek.value % 7
     val days = (List(offset) { null } + (1..month.lengthOfMonth()).map { it })
@@ -121,8 +124,15 @@ private fun CalendarScreen() {
             Text("TODAY", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
             Text(today.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Text(today.format(java.time.format.DateTimeFormatter.ofPattern("dd MMMM yyyy")), color = Muted)
+            Spacer(Modifier.height(8.dp))
+            if (bsToday != null) {
+                Text("विक्रम संवत", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text("${bsToday.dayOfMonth} ${bsMonths[bsToday.monthValue - 1]} ${bsToday.year}", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+            } else {
+                Text("Bikram Sambat date is outside the supported conversion range.", color = Muted, fontSize = 12.sp)
+            }
             Spacer(Modifier.height(6.dp))
-            Text("Regional Bikram Sambat dates and verified holiday packs are planned for the next data release.", color = Muted, fontSize = 12.sp)
+            Text("BS conversion is offline. Holiday information is informational and may not cover every local observance.", color = Muted, fontSize = 12.sp)
         }
     }
 }
