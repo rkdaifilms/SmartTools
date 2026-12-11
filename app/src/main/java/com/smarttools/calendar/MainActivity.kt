@@ -27,6 +27,8 @@ import java.time.YearMonth
 import java.time.format.TextStyle
 import java.util.Locale
 import io.github.sanamhub.nepdate.NepaliDate
+import io.github.sanamhub.nepdate.Lang
+import io.github.sanamhub.nepdate.patro.Patro
 
 private val Ink = Color(0xFF10172A)
 private val Panel = Color(0xFF1B2740)
@@ -91,7 +93,6 @@ private fun CalendarScreen() {
     var month by remember { mutableStateOf(YearMonth.now()) }
     val today = LocalDate.now()
     val bsToday = runCatching { NepaliDate.ofGregorian(today.year, today.monthValue, today.dayOfMonth) }.getOrNull()
-    val bsMonths = listOf("बैशाख", "जेठ", "असार", "साउन", "भदौ", "असोज", "कार्तिक", "मंसिर", "पुष", "माघ", "फागुन", "चैत")
     val first = month.atDay(1)
     val offset = first.dayOfWeek.value % 7
     val days = (List(offset) { null } + (1..month.lengthOfMonth()).map { it })
@@ -127,7 +128,11 @@ private fun CalendarScreen() {
             Spacer(Modifier.height(8.dp))
             if (bsToday != null) {
                 Text("विक्रम संवत", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                Text("${bsToday.dayOfMonth} ${bsMonths[bsToday.monthValue - 1]} ${bsToday.year}", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                Text(bsToday.toLongString(lang = Lang.NEPALI), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                val patroInfo = Patro.info(bsToday)
+                patroInfo.tithi?.nepali?.let { Text("तिथि: $it", color = Muted, fontSize = 12.sp) }
+                if (patroInfo.isPublicHoliday) Text("आज सार्वजनिक बिदा हो", color = Accent, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                patroInfo.events.map { it.nepali }.take(2).forEach { Text("• $it", color = Muted, fontSize = 12.sp) }
             } else {
                 Text("Bikram Sambat date is outside the supported conversion range.", color = Muted, fontSize = 12.sp)
             }
