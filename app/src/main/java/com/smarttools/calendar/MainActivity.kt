@@ -30,6 +30,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import com.google.mlkit.nl.translate.DownloadConditions
+import com.google.mlkit.nl.translate.Translation
+import com.google.mlkit.nl.translate.TranslatorOptions
 import java.net.HttpURLConnection
 import java.net.URL
 import io.github.sanamhub.nepdate.NepaliDate
@@ -290,6 +293,105 @@ private suspend fun fetchFxQuote(from: String, to: String): FxQuote = withContex
     FxQuote(rates.getDouble(target), json.optString("time_last_update_utc", "Latest available"))
 }
 
+
+private data class TranslationLanguage(val name: String, val code: String)
+private val translationLanguages = listOf(
+    TranslationLanguage("English", "en"), TranslationLanguage("Hindi", "hi"),
+    TranslationLanguage("Bengali", "bn"), TranslationLanguage("Urdu", "ur"),
+    TranslationLanguage("Arabic", "ar"), TranslationLanguage("Spanish", "es"),
+    TranslationLanguage("French", "fr"), TranslationLanguage("German", "de"),
+    TranslationLanguage("Chinese", "zh"), TranslationLanguage("Japanese", "ja"),
+    TranslationLanguage("Portuguese", "pt"), TranslationLanguage("Russian", "ru"),
+    TranslationLanguage("Tamil", "ta"), TranslationLanguage("Telugu", "te"),
+    TranslationLanguage("Gujarati", "gu"), TranslationLanguage("Marathi", "mr")
+)
+
+@Composable
+private fun TranslatorCard() {
+    var sourceCode by remember { mutableStateOf("en") }
+    var targetCode by remember { mutableStateOf("hi") }
+    var sourceText by remember { mutableStateOf("") }
+    var translatedText by remember { mutableStateOf("") }
+    var status by remember { mutableStateOf("Language models download over Wi-Fi when first needed.") }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf(false) }
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Offline Translator", color = Accent, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+            Text("On-device translation · First model download needs Wi-Fi", color = Muted, fontSize = 12.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text("From", color = Muted, fontSize = 12.sp)
+                    var expanded by remember { mutableStateOf(false) }
+                    Box {
+                        OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
+                            Text(translationLanguages.first { it.code == sourceCode }.name, maxLines = 1)
+                        }
+                        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                            translationLanguages.forEach { language ->
+                                DropdownMenuItem(text = { Text(language.name) }, onClick = { sourceCode = language.code; expanded = false; translatedText = "" })
+                            }
+                        }
+                    }
+                }
+                Column(Modifier.weight(1f)) {
+                    Text("To", color = Muted, fontSize = 12.sp)
+                    var expanded by remember { mutableStateOf(false) }
+                    Box {
+                        OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
+                            Text(translationLanguages.first { it.code == targetCode }.name, maxLines = 1)
+                        }
+                        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                            translationLanguages.forEach { language ->
+                                DropdownMenuItem(text = { Text(language.name) }, onClick = { targetCode = language.code; expanded = false; translatedText = "" })
+                            }
+                        }
+                    }
+                }
+            }
+            OutlinedTextField(value = sourceText, onValueChange = { sourceText = it }, label = { Text("Text to translate") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
+            Button(onClick = {
+                if (sourceText.isBlank()) {
+                    status = "Enter some text first."; error = true
+                } else if (sourceCode == targetCode) {
+                    translatedText = sourceText; status = "Source and target languages are the same."; error = false
+                } else {
+                    busy = true; error = false; translatedText = ""; status = "Preparing language model…"
+                    val options = TranslatorOptions.Builder().setSourceLanguage(sourceCode).setTargetLanguage(targetCode).build()
+                    val translator = Translation.getClient(options)
+                    val wifiConditions = DownloadConditions.Builder().requireWifi().build()
+                    translator.downloadModelIfNeeded(wifiConditions)
+                        .addOnSuccessListener {
+                            status = "Translating…"
+                            translator.translate(sourceText)
+                                .addOnSuccessListener { output ->
+                                    translatedText = output; status = "Translation complete. Processed on this device."
+                                    busy = false; translator.close()
+                                }
+                                .addOnFailureListener {
+                                    status = "Translation failed. Please try again."; error = true
+                                    busy = false; translator.close()
+                                }
+                        }
+                        .addOnFailureListener {
+                            status = "Could not download the language model. Connect to Wi-Fi and retry."
+                            error = true; busy = false; translator.close()
+                        }
+                }
+            }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("Translate")
+            }
+            Text(status, color = if (error) Color(0xFFFF8A80) else Muted, fontSize = 12.sp)
+            if (translatedText.isNotBlank()) {
+                Divider(color = Muted.copy(alpha = 0.25f))
+                Text("Translation", color = Accent, fontWeight = FontWeight.Bold)
+                Text(translatedText, color = Color.White, fontSize = 17.sp)
+            }
+            Text("Nepali is not currently in this ML Kit translation language list. Translation quality can vary.", color = Muted, fontSize = 11.sp)
+        }
+    }
+}
+
 @Composable
 private fun ToolsScreen() {
     var amount by remember { mutableStateOf("1") }
@@ -352,12 +454,7 @@ private fun ToolsScreen() {
                 error?.let { Text(it, color = Color(0xFFFF8A80), fontSize = 12.sp) }
             }
         }
-        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
-            Column(Modifier.padding(16.dp)) {
-                Text("Translator", color = Accent, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                Text("Translation provider is not connected yet.", color = Muted, fontSize = 13.sp)
-            }
-        }
+        TranslatorCard()
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(16.dp)) {
                 Text("Regional Calendar", color = Accent, fontWeight = FontWeight.Bold, fontSize = 17.sp)
