@@ -375,6 +375,45 @@ private fun TranslatorCard() {
     var status by remember { mutableStateOf("Language models download over Wi-Fi when first needed.") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val speechIntent = remember(sourceCode) {
+        Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, sourceCode)
+            putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak text to translate")
+        }
+    }
+    val speechLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { activityResult ->
+        val spoken = activityResult.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+        if (!spoken.isNullOrBlank()) { sourceText = spoken; translatedText = ""; status = "Voice input added. Tap send to translate."; error = false }
+    }
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) runCatching { speechLauncher.launch(speechIntent) }.onFailure { status = "Speech input is unavailable on this device."; error = true }
+        else { status = "Microphone permission is needed for voice input."; error = true }
+    }
+    fun startVoiceInput() {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            runCatching { speechLauncher.launch(speechIntent) }.onFailure { status = "Speech input is unavailable on this device."; error = true }
+        } else permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+    }
+    fun doTranslate() {
+        if (sourceText.isBlank()) { status = "Enter or speak some text first."; error = true }
+        else if (sourceCode == targetCode) { translatedText = sourceText; status = "Source and target languages are the same."; error = false }
+        else {
+            busy = true; error = false; translatedText = ""; status = "Preparing language model…"
+            val options = TranslatorOptions.Builder().setSourceLanguage(sourceCode).setTargetLanguage(targetCode).build()
+            val translator = Translation.getClient(options)
+            val wifiConditions = DownloadConditions.Builder().requireWifi().build()
+            translator.downloadModelIfNeeded(wifiConditions)
+                .addOnSuccessListener {
+                    status = "Translating…"
+                    translator.translate(sourceText)
+                        .addOnSuccessListener { output -> translatedText = output; status = "Translation complete. Processed on this device."; busy = false; translator.close() }
+                        .addOnFailureListener { status = "Translation failed. Please try again."; error = true; busy = false; translator.close() }
+                }
+                .addOnFailureListener { status = "Could not download the language model. Connect to Wi-Fi and retry."; error = true; busy = false; translator.close() }
+        }
+    }
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Offline Translator", color = Accent, fontWeight = FontWeight.Bold, fontSize = 18.sp)
@@ -409,36 +448,17 @@ private fun TranslatorCard() {
                     }
                 }
             }
-            OutlinedTextField(value = sourceText, onValueChange = { sourceText = it }, label = { Text("Text to translate") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
-            Button(onClick = {
-                if (sourceText.isBlank()) {
-                    status = "Enter some text first."; error = true
-                } else if (sourceCode == targetCode) {
-                    translatedText = sourceText; status = "Source and target languages are the same."; error = false
-                } else {
-                    busy = true; error = false; translatedText = ""; status = "Preparing language model…"
-                    val options = TranslatorOptions.Builder().setSourceLanguage(sourceCode).setTargetLanguage(targetCode).build()
-                    val translator = Translation.getClient(options)
-                    val wifiConditions = DownloadConditions.Builder().requireWifi().build()
-                    translator.downloadModelIfNeeded(wifiConditions)
-                        .addOnSuccessListener {
-                            status = "Translating…"
-                            translator.translate(sourceText)
-                                .addOnSuccessListener { output ->
-                                    translatedText = output; status = "Translation complete. Processed on this device."
-                                    busy = false; translator.close()
-                                }
-                                .addOnFailureListener {
-                                    status = "Translation failed. Please try again."; error = true
-                                    busy = false; translator.close()
-                                }
-                        }
-                        .addOnFailureListener {
-                            status = "Could not download the language model. Connect to Wi-Fi and retry."
-                            error = true; busy = false; translator.close()
-                        }
+            OutlinedTextField(
+                value = sourceText, onValueChange = { sourceText = it; translatedText = "" },
+                label = { Text("Text to translate") }, modifier = Modifier.fillMaxWidth(), minLines = 3,
+                trailingIcon = {
+                    Row {
+                        IconButton(onClick = { startVoiceInput() }, enabled = !busy) { Icon(Icons.Default.Mic, contentDescription = "Speak text", tint = Accent) }
+                        IconButton(onClick = { doTranslate() }, enabled = !busy && sourceText.isNotBlank()) { Icon(Icons.Default.Send, contentDescription = "Send and translate", tint = Accent) }
+                    }
                 }
-            }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+            )
+            Button(onClick = { doTranslate() }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
                 if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("Translate")
             }
             Text(status, color = if (error) Color(0xFFFF8A80) else Muted, fontSize = 12.sp)
