@@ -633,7 +633,7 @@ private fun ToolsScreen() {
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(16.dp)) {
                 Text("Regional Calendar", color = Accent, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                Text("Nepal holiday and tithi data is available through the current Nepali calendar dataset. India, Pakistan and Bangladesh holiday packs still need verified regional sources.", color = Muted, fontSize = 13.sp)
+                Text("Choose from the countries supported by the global holiday directory (200+ countries). Public, bank, school and regional entries are shown when supplied by the source. National and first-level subdivision coverage only; city-level closures and moon-sighting holidays may differ. Nepali Bikram Sambat and tithi are shown where the Nepali Patro dataset supports the date.", color = Muted, fontSize = 13.sp)
             }
         }
     }
