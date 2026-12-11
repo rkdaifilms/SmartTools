@@ -145,6 +145,21 @@ private fun CalendarScreen() {
     var month by remember { mutableStateOf(YearMonth.now()) }
     val today = LocalDate.now()
     var selectedDate by remember { mutableStateOf(today) }
+    var countryCode by remember { mutableStateOf("NP") }
+    var countryMenu by remember { mutableStateOf(false) }
+    var publicHolidays by remember { mutableStateOf<Map<String, List<String>>>(emptyMap()) }
+    var holidayStatus by remember { mutableStateOf("Loading public holidays…") }
+    val countries = listOf("NP" to "Nepal", "IN" to "India", "PK" to "Pakistan", "BD" to "Bangladesh")
+    LaunchedEffect(month.year, countryCode) {
+        holidayStatus = "Loading " + countries.first { it.first == countryCode }.second + " holidays…"
+        try {
+            publicHolidays = fetchCountryHolidays(month.year, countryCode)
+            holidayStatus = "Public holiday data · Nager.Date"
+        } catch (_: Exception) {
+            publicHolidays = emptyMap()
+            holidayStatus = "Holiday data unavailable offline. Connect to the internet and retry."
+        }
+    }
     val bsToday = runCatching { NepaliDate.ofGregorian(today.year, today.monthValue, today.dayOfMonth) }.getOrNull()
     val first = month.atDay(1)
     val offset = first.dayOfWeek.value % 7
@@ -155,6 +170,12 @@ private fun CalendarScreen() {
                 IconButton(onClick = { month = month.minusMonths(1) }) { Icon(Icons.Default.ChevronLeft, "Previous month", tint = Color.White) }
                 Text(month.month.getDisplayName(TextStyle.FULL, Locale.ENGLISH) + " " + month.year,
                     Modifier.weight(1f), color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                Box {
+                    TextButton(onClick = { countryMenu = true }) { Text(countries.first { it.first == countryCode }.second, color = Accent) }
+                    DropdownMenu(expanded = countryMenu, onDismissRequest = { countryMenu = false }) {
+                        countries.forEach { country -> DropdownMenuItem(text = { Text(country.second) }, onClick = { countryCode = country.first; countryMenu = false }) }
+                    }
+                }
                 TextButton(onClick = { month = YearMonth.from(today); selectedDate = today }) { Text("Today", color = Accent) }
                 IconButton(onClick = { month = month.plusMonths(1) }) { Icon(Icons.Default.ChevronRight, "Next month", tint = Color.White) }
             }
@@ -183,6 +204,7 @@ private fun CalendarScreen() {
                                     fontWeight = if (gregorianDate == today) FontWeight.Bold else FontWeight.Normal,
                                     fontSize = 13.sp)
                                 if (nepaliDay != null) Text("$nepaliDay", color = if (gregorianDate == today) Ink else Muted, fontSize = 8.sp)
+                                if (!publicHolidays[gregorianDate.toString()].isNullOrEmpty()) Text("•", color = Color(0xFFFF8A80), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -200,6 +222,7 @@ private fun CalendarScreen() {
             Text("SELECTED DATE", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
             Text(selectedDate.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH), color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
             Text(selectedDate.format(java.time.format.DateTimeFormatter.ofPattern("dd MMMM yyyy")), color = Muted)
+            publicHolidays[selectedDate.toString()].orEmpty().forEach { Text("• " + it, color = Accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
             if (selectedBs != null) {
                 Text("विक्रम संवत: " + selectedBs.toLongString(lang = Lang.NEPALI), color = Color.White, fontSize = 16.sp)
                 selectedPatro?.tithi?.nepali?.let { Text("तिथि: " + it, color = Muted, fontSize = 12.sp) }
@@ -207,7 +230,7 @@ private fun CalendarScreen() {
                 selectedPatro?.events?.map { it.nepali }?.take(5)?.forEach { Text("• " + it, color = Muted, fontSize = 12.sp) }
                 if (selectedPatro?.isPublicHoliday != true && selectedPatro?.events.isNullOrEmpty()) Text("इस तारीख के लिए उपलब्ध Patro डेटा में सार्वजनिक छुट्टी दर्ज नहीं है।", color = Muted, fontSize = 12.sp)
             } else Text("इस तारीख के लिए Bikram Sambat डेटा उपलब्ध नहीं है।", color = Muted, fontSize = 12.sp)
-            Text("Nepal Patro dataset · India, Pakistan और Bangladesh की verified छुट्टियों का data अभी शामिल नहीं है।", color = Muted, fontSize = 11.sp)
+            Text(holidayStatus + " · Islamic lunar dates and local/state-specific closures may need official confirmation.", color = Muted, fontSize = 11.sp)
         }
     }
     Spacer(Modifier.height(14.dp))
