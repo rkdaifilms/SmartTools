@@ -172,20 +172,27 @@ private fun CalculatorScreen() {
 
 @Composable
 private fun ClockScreen(onSpeak: (String) -> Unit) {
-    val now = remember { java.time.format.DateTimeFormatter.ofPattern("hh:mm:ss a", Locale.getDefault()) }
+    val formatter = remember { java.time.format.DateTimeFormatter.ofPattern("hh:mm:ss a", Locale.getDefault()) }
+    var currentTime by remember { mutableStateOf(java.time.LocalTime.now().format(formatter)) }
+    var currentDate by remember { mutableStateOf(LocalDate.now()) }
     var announced by remember { mutableStateOf(false) }
-    val time = remember { mutableStateOf(LocalDate.now()) }
-    LaunchedEffect(Unit) { while (true) { time.value = LocalDate.now(); kotlinx.coroutines.delay(1000) } }
+    LaunchedEffect(Unit) {
+        while (true) {
+            val now = java.time.LocalDateTime.now()
+            currentTime = now.toLocalTime().format(formatter)
+            currentDate = now.toLocalDate()
+            kotlinx.coroutines.delay(1000)
+        }
+    }
     Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(24.dp)) {
         Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(Icons.Default.Schedule, null, tint = Accent, modifier = Modifier.size(42.dp))
             Spacer(Modifier.height(14.dp))
-            Text(java.time.LocalTime.now().format(now), color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold)
-            Text(LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("EEEE, dd MMMM yyyy")), color = Muted)
+            Text(currentTime, color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold)
+            Text(currentDate.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, dd MMMM yyyy")), color = Muted)
             Spacer(Modifier.height(20.dp))
             Button(onClick = {
-                val msg = "The time is " + java.time.LocalTime.now().format(now)
-                onSpeak(msg)
+                onSpeak("The time is $currentTime")
                 announced = true
             }) { Icon(Icons.Default.VolumeUp, null); Spacer(Modifier.width(8.dp)); Text("Speak current time") }
             if (announced) Text("Announcement sent to Android speech engine", color = Accent, fontSize = 12.sp)
