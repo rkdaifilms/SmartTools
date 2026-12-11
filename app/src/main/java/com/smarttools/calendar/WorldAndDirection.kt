@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Wifi
@@ -133,6 +134,8 @@ private val offlinePlaces = listOf(
 fun DirectionFinderCard() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val placesStore = remember(context) { LocalPlacesStore(context) }
+    var savedPlaces by remember { mutableStateOf(placesStore.getAll()) }
     var hasLocationPermission by remember {
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED)
@@ -156,7 +159,12 @@ fun DirectionFinderCard() {
         val listener = object : LocationListener {
             override fun onLocationChanged(location: Location) {
                 currentLocation = location
-                locationStatus = if (location.provider == LocationManager.GPS_PROVIDER) "GPS से लोकेशन मिली" else "नेटवर्क लोकेशन मिली"
+                val source = if (location.provider == LocationManager.GPS_PROVIDER) "GPS" else "अन्य Location provider"
+                locationStatus = when {
+                    location.accuracy > 50f -> "$source कमजोर · सटीकता लगभग ±${location.accuracy.toInt()} मीटर"
+                    location.accuracy > 20f -> "$source मध्यम · सटीकता लगभग ±${location.accuracy.toInt()} मीटर"
+                    else -> "$source अच्छा · सटीकता लगभग ±${location.accuracy.toInt()} मीटर"
+                }
             }
         }
         if (hasLocationPermission) {
@@ -165,21 +173,23 @@ fun DirectionFinderCard() {
             if (fineGranted || coarseGranted) {
                 try {
                     val enabledProviders = locationManager.getProviders(true)
-                    val allowedProviders = enabledProviders.filter { provider ->
-                        provider != LocationManager.GPS_PROVIDER || fineGranted
+                    val allowedProviders = when {
+                        fineGranted && LocationManager.GPS_PROVIDER in enabledProviders -> listOf(LocationManager.GPS_PROVIDER)
+                        coarseGranted && LocationManager.NETWORK_PROVIDER in enabledProviders -> listOf(LocationManager.NETWORK_PROVIDER)
+                        else -> emptyList()
                     }
                     allowedProviders.forEach { provider ->
                         runCatching {
                             locationManager.getLastKnownLocation(provider)?.let { cached ->
                                 if (currentLocation == null || cached.time > currentLocation!!.time) currentLocation = cached
                             }
-                            locationManager.requestLocationUpdates(provider, 4000L, 3f, listener)
+                            locationManager.requestLocationUpdates(provider, 10000L, 10f, listener)
                         }
                     }
                     locationStatus = when {
-                        allowedProviders.isEmpty() -> "फोन की Location चालू करें; कोई location provider सक्रिय नहीं है।"
-                        currentLocation != null -> "पिछली ज्ञात लोकेशन मिली · नए GPS अपडेट की प्रतीक्षा…"
-                        else -> "लोकेशन खोजी जा रही है… GPS के लिए खुले आसमान में जाएँ।"
+                        allowedProviders.isEmpty() -> "फोन की Location चालू करें; सटीक ऑफलाइन GPS के लिए Precise Location दें।"
+                        currentLocation != null -> "पिछली ज्ञात लोकेशन मिली · नए GPS Fix की प्रतीक्षा…"
+                        else -> "GPS Fix खोज रहे हैं… बेहतर सिग्नल के लिए खुले आसमान में जाएँ।"
                     }
                 } catch (_: SecurityException) {
                     locationStatus = "Location permission नहीं मिली।"
@@ -211,7 +221,17 @@ fun DirectionFinderCard() {
         onDispose { manager.unregisterListener(listener) }
     }
 
-    val filtered = offlinePlaces.filter { it.name.contains(query, true) || it.country.contains(query, true) }
+    LaunchedEffect(currentLocation?.time) {
+        while (currentLocation != null) {
+            delay(5000)
+            val fix = currentLocation ?: break
+            if (System.currentTimeMillis() - fix.time > 30000L) {
+                locationStatus = "GPS अपडेट 30 सेकंड से नहीं मिला · दिखाई गई लोकेशन पुरानी हो सकती है।"
+            }
+        }
+    }
+
+        val filtered = offlinePlaces.filter { it.name.contains(query, true) || it.country.contains(query, true) }
     val targetLocation = destination?.let {
         Location("destination").apply { latitude = it.lat; longitude = it.lon }
     }
@@ -233,6 +253,25 @@ fun DirectionFinderCard() {
                 Column(Modifier.weight(1f)) {
                     Text("DIRECTION FINDER", color = WorldGold, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
                     Text("मंज़िल चुनें · दिशा और दूरी देखें", color = WorldMuted, fontSize = 12.sp)
+                }
+            }
+            if (savedPlaces.isNotEmpty()) {
+                Text("फोन में सेव की गई जगहें", color = WorldGold, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                savedPlaces.forEach { saved ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(
+                            onClick = {
+                                destination = PlacePoint(saved.name, saved.country, saved.latitude, saved.longitude)
+                                searchStatus = "फोन में सेव की गई जगह चुनी गई।"
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) { Text(saved.name + ", " + saved.country, color = Color.White) }
+                        IconButton(onClick = {
+                            placesStore.delete(saved)
+                            savedPlaces = placesStore.getAll()
+                            if (destination?.lat == saved.latitude && destination?.lon == saved.longitude) destination = null
+                        }) { Icon(Icons.Default.Delete, contentDescription = "सेव की गई जगह हटाएँ", tint = WorldMuted) }
+                    }
                 }
             }
             if (!hasLocationPermission) {
@@ -280,6 +319,17 @@ fun DirectionFinderCard() {
             if (destination != null) {
                 Divider(color = Color(0xFF34435F))
                 Text("मंज़िल: ${destination!!.name}, ${destination!!.country}", color = Color.White, fontWeight = FontWeight.Bold)
+                OutlinedButton(
+                    onClick = {
+                        val place = destination!!
+                        val saved = SavedPlace(place.name, place.country, place.lat, place.lon)
+                        if (placesStore.save(saved)) {
+                            savedPlaces = placesStore.getAll()
+                            searchStatus = "जगह इस फोन में सेव हो गई।"
+                        } else searchStatus = "जगह सेव नहीं हो पाई।"
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("इस जगह को फोन में सेव करें") }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                     Box(Modifier.size(116.dp).background(WorldInk, RoundedCornerShape(58.dp)), contentAlignment = Alignment.Center) {
                         Text("N", color = WorldGold, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.TopCenter).padding(top = 8.dp))
