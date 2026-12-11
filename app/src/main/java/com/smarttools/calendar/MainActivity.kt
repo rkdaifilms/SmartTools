@@ -14,6 +14,7 @@ import android.net.Uri
 import coil.compose.AsyncImage
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
@@ -33,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.core.content.ContextCompat
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.draw.clip
@@ -149,12 +151,11 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
         }) { padding ->
             Column(Modifier.fillMaxSize().padding(padding).imePadding().background(Brush.verticalGradient(listOf(Color(0xFF17233B), Ink))).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Box(
-                        modifier = Modifier.size(48.dp).background(Accent, RoundedCornerShape(16.dp)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text("ST", color = Ink, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
-                    }
+                    Image(
+                        painter = painterResource(id = R.drawable.ic_launcher_foreground),
+                        contentDescription = "SmartTools compass and utility logo",
+                        modifier = Modifier.size(54.dp)
+                    )
                     Column(Modifier.weight(1f)) {
                         Text("SMART TOOLS", color = Accent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                         Text(tabs[tab], color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold, maxLines = 1)
@@ -626,6 +627,9 @@ private fun ClockScreen(onSpeak: (String) -> Unit) {
     var selectedWallpaperStyle by remember {
         mutableStateOf(context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE).getString("wallpaper_style", "GOLD") ?: "GOLD")
     }
+    var selectedClockMode by remember {
+        mutableStateOf(context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE).getString("clock_mode", "ANALOG") ?: "ANALOG")
+    }
     val wallpaperManager = remember(context) { android.app.WallpaperManager.getInstance(context) }
     var wallpaperApplied by remember {
         mutableStateOf(runCatching { wallpaperManager.wallpaperInfo?.serviceName?.endsWith("GoldenClockWallpaperService") == true }.getOrDefault(false))
@@ -713,35 +717,70 @@ private fun ClockScreen(onSpeak: (String) -> Unit) {
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text("GOLDEN TIMEPIECE", color = Accent, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 3.sp)
-            Canvas(modifier = Modifier.fillMaxWidth().aspectRatio(1f).padding(8.dp)) {
-                val cx = size.width / 2f
-                val cy = size.height / 2f
-                val radius = minOf(cx, cy) * 0.91f
-                drawCircle(brush = Brush.radialGradient(listOf(Color(0xFF4B3A1D), Color(0xFF171D2A), Color(0xFF080D16)), center = androidx.compose.ui.geometry.Offset(cx, cy), radius = radius), radius = radius, center = androidx.compose.ui.geometry.Offset(cx, cy))
-                drawCircle(color = Color(0xFFFFD778), radius = radius, center = androidx.compose.ui.geometry.Offset(cx, cy), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 5.dp.toPx()))
-                drawCircle(color = Color(0xFF9D762D), radius = radius * 0.94f, center = androidx.compose.ui.geometry.Offset(cx, cy), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5.dp.toPx()))
-                for (i in 0 until 60) {
-                    val angle = Math.PI * i / 30.0 - Math.PI / 2.0
-                    val outer = radius * 0.86f
-                    val inner = radius * if (i % 5 == 0) 0.74f else 0.81f
-                    val color = if (i % 5 == 0) Color(0xFFFFD778) else Color(0xFFB58A3B)
-                    drawLine(color, androidx.compose.ui.geometry.Offset(cx + kotlin.math.cos(angle).toFloat() * inner, cy + kotlin.math.sin(angle).toFloat() * inner), androidx.compose.ui.geometry.Offset(cx + kotlin.math.cos(angle).toFloat() * outer, cy + kotlin.math.sin(angle).toFloat() * outer), strokeWidth = if (i % 5 == 0) 3.dp.toPx() else 1.dp.toPx())
-                }
-                val hour = now.hour % 12 + now.minute / 60f
-                val minute = now.minute + now.second / 60f
-                val second = now.second + now.nano / 1_000_000_000f
-                fun hand(value: Float, max: Float, length: Float, width: Float, color: Color) {
-                    val angle = (value / max * (2.0 * Math.PI)) - Math.PI / 2.0
-                    drawLine(color, androidx.compose.ui.geometry.Offset(cx, cy), androidx.compose.ui.geometry.Offset(cx + kotlin.math.cos(angle).toFloat() * radius * length, cy + kotlin.math.sin(angle).toFloat() * radius * length), strokeWidth = width.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
-                }
-                hand(hour, 12f, 0.48f, 7f, Color(0xFFFFD778))
-                hand(minute, 60f, 0.68f, 4f, Color(0xFFFFE6A6))
-                hand(second, 60f, 0.77f, 1.6f, Color(0xFFFF654F))
-                drawCircle(Color(0xFFFFD778), radius = 8.dp.toPx(), center = androidx.compose.ui.geometry.Offset(cx, cy))
-                drawCircle(Color(0xFF402D12), radius = 3.dp.toPx(), center = androidx.compose.ui.geometry.Offset(cx, cy))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected = selectedClockMode == "ANALOG", onClick = {
+                    selectedClockMode = "ANALOG"
+                    context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE).edit().putString("clock_mode", "ANALOG").apply()
+                }, label = { Text("एनालॉग") })
+                FilterChip(selected = selectedClockMode == "DIGITAL", onClick = {
+                    selectedClockMode = "DIGITAL"
+                    context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE).edit().putString("clock_mode", "DIGITAL").apply()
+                }, label = { Text("डिजिटल") })
             }
-            Text(now.format(formatter), color = Color(0xFFFFD778), fontSize = 27.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, maxLines = 1, softWrap = false)
-            Text(now.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, dd MMMM yyyy", Locale.getDefault())), color = Muted, fontSize = 13.sp, maxLines = 2, softWrap = true, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            if (selectedClockMode == "ANALOG") {
+                Canvas(modifier = Modifier.fillMaxWidth().aspectRatio(1f).padding(8.dp)) {
+                    val cx = size.width / 2f
+                    val cy = size.height / 2f
+                    val radius = minOf(cx, cy) * 0.91f
+                    drawCircle(brush = Brush.radialGradient(listOf(Color(0xFF4B3A1D), Color(0xFF171D2A), Color(0xFF080D16)), center = androidx.compose.ui.geometry.Offset(cx, cy), radius = radius), radius = radius, center = androidx.compose.ui.geometry.Offset(cx, cy))
+                    drawCircle(color = Color(0xFFFFD778), radius = radius, center = androidx.compose.ui.geometry.Offset(cx, cy), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 5.dp.toPx()))
+                    drawCircle(color = Color(0xFF9D762D), radius = radius * 0.94f, center = androidx.compose.ui.geometry.Offset(cx, cy), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5.dp.toPx()))
+                    for (i in 0 until 60) {
+                        val angle = Math.PI * i / 30.0 - Math.PI / 2.0
+                        val outer = radius * 0.86f
+                        val inner = radius * if (i % 5 == 0) 0.74f else 0.81f
+                        val color = if (i % 5 == 0) Color(0xFFFFD778) else Color(0xFFB58A3B)
+                        drawLine(color, androidx.compose.ui.geometry.Offset(cx + kotlin.math.cos(angle).toFloat() * inner, cy + kotlin.math.sin(angle).toFloat() * inner), androidx.compose.ui.geometry.Offset(cx + kotlin.math.cos(angle).toFloat() * outer, cy + kotlin.math.sin(angle).toFloat() * outer), strokeWidth = if (i % 5 == 0) 3.dp.toPx() else 1.dp.toPx())
+                    }
+                    val hour = now.hour % 12 + now.minute / 60f
+                    val minute = now.minute + now.second / 60f
+                    val second = now.second + now.nano / 1_000_000_000f
+                    fun hand(value: Float, max: Float, length: Float, width: Float, color: Color) {
+                        val angle = (value / max * (2.0 * Math.PI)) - Math.PI / 2.0
+                        drawLine(color, androidx.compose.ui.geometry.Offset(cx, cy), androidx.compose.ui.geometry.Offset(cx + kotlin.math.cos(angle).toFloat() * radius * length, cy + kotlin.math.sin(angle).toFloat() * radius * length), strokeWidth = width.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                    }
+                    hand(hour, 12f, 0.48f, 7f, Color(0xFFFFD778))
+                    hand(minute, 60f, 0.68f, 4f, Color(0xFFFFE6A6))
+                    hand(second, 60f, 0.77f, 1.6f, Color(0xFFFF654F))
+                    drawCircle(Color(0xFFFFD778), radius = 8.dp.toPx(), center = androidx.compose.ui.geometry.Offset(cx, cy))
+                    drawCircle(Color(0xFF402D12), radius = 3.dp.toPx(), center = androidx.compose.ui.geometry.Offset(cx, cy))
+                }
+                Text(now.format(formatter), color = Color(0xFFFFD778), fontSize = 27.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, maxLines = 1, softWrap = false)
+                Text(now.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, dd MMMM yyyy", Locale.getDefault())), color = Muted, fontSize = 13.sp, maxLines = 2, softWrap = true, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+    
+            } else {
+                Box(
+                    Modifier.size(250.dp).background(
+                        Brush.radialGradient(listOf(Color(0xFF314D70), Color(0xFF101827), Color(0xFF080D16))),
+                        RoundedCornerShape(34.dp)
+                    ).border(2.dp, Color(0xFFFFD778), RoundedCornerShape(34.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("SMART DIGITAL", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                        Text(now.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm", Locale.getDefault())),
+                            color = Color(0xFFFFD778), fontSize = 52.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp, maxLines = 1)
+                        Text(now.format(java.time.format.DateTimeFormatter.ofPattern("ss", Locale.getDefault())),
+                            color = Color(0xFFFF806C), fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                        Text(now.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, dd MMM yyyy", Locale.getDefault())),
+                            color = Color.White, fontSize = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    }
+                }
+            }
+            if (selectedClockMode == "ANALOG") {
+                Text(now.format(formatter), color = Color(0xFFFFD778), fontSize = 27.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, maxLines = 1, softWrap = false)
+                Text(now.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, dd MMMM yyyy", Locale.getDefault())), color = Muted, fontSize = 13.sp, maxLines = 2, softWrap = true, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("%02d".format(now.hour), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
