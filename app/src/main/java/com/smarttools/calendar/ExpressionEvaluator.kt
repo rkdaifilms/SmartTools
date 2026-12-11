@@ -6,13 +6,13 @@ import kotlin.math.*
  * unary signs, postfix percent, sqrt(...), sin(...), cos(...), tan(...).
  * Trigonometric input is in degrees.
  */
-internal class ExpressionEvaluator(private val source: String) {
+internal class ExpressionEvaluator(private val expressionText: String) {
     private var index = 0
 
     fun evaluate(): Double {
         val value = expression()
         skipSpaces()
-        require(index == source.length) { "Unexpected input" }
+        require(index == expressionText.length) { "Unexpected input" }
         require(value.isFinite()) { "Result is not finite" }
         return value
     }
@@ -70,19 +70,19 @@ internal class ExpressionEvaluator(private val source: String) {
         skipSpaces()
         val start = index
         var dot = false
-        while (index < source.length) {
-            val c = source[index]
+        while (index < expressionText.length) {
+            val c = expressionText[index]
             if (c.isDigit()) index++
             else if (c == '.' && !dot) { dot = true; index++ }
             else break
         }
         require(index > start) { "Enter a valid expression" }
-        return source.substring(start, index).toDouble()
+        return expressionText.substring(start, index).toDouble()
     }
 
     private fun matchWord(word: String): Boolean {
         skipSpaces()
-        if (source.regionMatches(index, word, 0, word.length, ignoreCase = true)) {
+        if (expressionText.regionMatches(index, word, 0, word.length, ignoreCase = true)) {
             index += word.length
             return true
         }
@@ -90,9 +90,14 @@ internal class ExpressionEvaluator(private val source: String) {
     }
 
     private fun take(char: Char): Boolean {
-        if (index < source.length && source[index] == char) { index++; return true }
+        if (index < expressionText.length && expressionText[index] == char) { index++; return true }
         return false
     }
 
-    private fun skipSpaces() { while (index < source.length && source[index].isWhitespace()) index++ }
+    private fun skipSpaces() {
+        while (index < expressionText.length) {
+            if (!expressionText[index].isWhitespace()) break
+            index += 1
+        }
+    }
 }
