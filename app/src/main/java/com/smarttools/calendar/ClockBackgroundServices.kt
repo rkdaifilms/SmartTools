@@ -67,7 +67,8 @@ class GoldenClockWallpaperService : WallpaperService() {
                 if (canvas != null) render(canvas)
             } catch (_: Exception) {
             } finally {
-                if (canvas != null) runCatching { holder.unlockCanvasAndPost(canvas) }
+                val lockedCanvas = canvas
+                if (lockedCanvas != null) runCatching { holder.unlockCanvasAndPost(lockedCanvas) }
             }
         }
 
