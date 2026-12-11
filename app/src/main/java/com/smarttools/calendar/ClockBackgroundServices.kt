@@ -9,6 +9,8 @@ import android.content.Intent
 import android.graphics.Canvas
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import androidx.exifinterface.media.ExifInterface
 import android.graphics.RectF
 import android.net.Uri
 import android.graphics.Color
@@ -89,26 +91,74 @@ class GoldenClockWallpaperService : WallpaperService() {
         }
 
         private fun loadClockPhoto(targetWidth: Int, targetHeight: Int) {
-            photoBitmap?.recycle()
-            photoBitmap = null
             val prefs = this@GoldenClockWallpaperService.getSharedPreferences("smarttools_clock", Context.MODE_PRIVATE)
             val uriText = prefs.getString("clock_photo_uri", null)
+            if (uriText == loadedPhotoUri && photoBitmap != null) return
             loadedPhotoUri = uriText
-            if (uriText == null) return
-            runCatching {
+            if (uriText == null) {
+                photoBitmap?.recycle()
+                photoBitmap = null
+                return
+            }
+            val decoded = runCatching {
                 val uri = Uri.parse(uriText)
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-                if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return
+                require(bounds.outWidth > 0 && bounds.outHeight > 0) { "Invalid image dimensions" }
+
+                // Keep wallpaper decoding bounded on phones with limited memory.
+                val safeWidth = targetWidth.coerceIn(1, 2048)
+                val safeHeight = targetHeight.coerceIn(1, 2048)
                 var sample = 1
-                while (bounds.outWidth / sample > targetWidth * 2 || bounds.outHeight / sample > targetHeight * 2) {
+                while (bounds.outWidth / sample > safeWidth * 2 ||
+                    bounds.outHeight / sample > safeHeight * 2 ||
+                    (bounds.outWidth.toLong() / sample) * (bounds.outHeight.toLong() / sample) > 8_000_000L
+                ) {
                     sample *= 2
                 }
-                val options = BitmapFactory.Options().apply { inSampleSize = sample; inPreferredConfig = Bitmap.Config.RGB_565 }
-                photoBitmap = contentResolver.openInputStream(uri)?.use {
-                    BitmapFactory.decodeStream(it, null, options)
+
+                val orientation = contentResolver.openInputStream(uri)?.use { input ->
+                    ExifInterface(input).getAttributeInt(
+                        ExifInterface.TAG_ORIENTATION,
+                        ExifInterface.ORIENTATION_NORMAL
+                    )
+                } ?: ExifInterface.ORIENTATION_NORMAL
+
+                val options = BitmapFactory.Options().apply {
+                    inSampleSize = sample
+                    inPreferredConfig = Bitmap.Config.RGB_565
                 }
-            }
+                val raw = contentResolver.openInputStream(uri)?.use { input ->
+                    BitmapFactory.decodeStream(input, null, options)
+                } ?: error("Image could not be decoded")
+
+                val matrix = Matrix()
+                when (orientation) {
+                    ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.setScale(-1f, 1f)
+                    ExifInterface.ORIENTATION_ROTATE_180 -> matrix.setRotate(180f)
+                    ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.setScale(1f, -1f)
+                    ExifInterface.ORIENTATION_TRANSPOSE -> {
+                        matrix.setRotate(90f)
+                        matrix.postScale(-1f, 1f)
+                    }
+                    ExifInterface.ORIENTATION_ROTATE_90 -> matrix.setRotate(90f)
+                    ExifInterface.ORIENTATION_TRANSVERSE -> {
+                        matrix.setRotate(-90f)
+                        matrix.postScale(-1f, 1f)
+                    }
+                    ExifInterface.ORIENTATION_ROTATE_270 -> matrix.setRotate(-90f)
+                }
+                if (orientation == ExifInterface.ORIENTATION_NORMAL ||
+                    orientation == ExifInterface.ORIENTATION_UNDEFINED
+                ) raw else {
+                    val corrected = Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, matrix, true)
+                    if (corrected !== raw) raw.recycle()
+                    corrected
+                }
+            }.getOrNull()
+
+            photoBitmap?.recycle()
+            photoBitmap = decoded
         }
 
         private fun render(canvas: Canvas) {
