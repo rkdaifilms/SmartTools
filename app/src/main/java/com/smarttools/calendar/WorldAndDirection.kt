@@ -96,7 +96,7 @@ fun WorldClockCard() {
                     Text(appText("world_sub", Locale.getDefault().language), color = WorldMuted, fontSize = 12.sp)
                 }
                 Icon(if (online) Icons.Default.Wifi else Icons.Default.WifiOff, null, tint = if (online) Color(0xFF75D69A) else WorldGold)
-                Text(if (online) "ONLINE" else "OFFLINE", color = if (online) Color(0xFF75D69A) else WorldGold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text(if (online) appText("online", Locale.getDefault().language) else appText("offline", Locale.getDefault().language), color = if (online) Color(0xFF75D69A) else WorldGold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }
             val shown = if (expanded) clockCities else clockCities.take(5)
             shown.forEach { city ->
@@ -148,10 +148,10 @@ fun DirectionFinderCard() {
     }
     var currentLocation by remember { mutableStateOf<Location?>(null) }
     var trackingEnabled by remember { mutableStateOf(false) }
-    var locationStatus by remember { mutableStateOf("लोकेशन की प्रतीक्षा…") }
+    var locationStatus by remember { mutableStateOf(appText("location_wait", Locale.getDefault().language)) }
     var destination by remember { mutableStateOf<PlacePoint?>(null) }
     var query by remember { mutableStateOf("") }
-    var searchStatus by remember { mutableStateOf("ऑफलाइन शहर सूची से जगह चुनें या इंटरनेट पर खोजें।") }
+    var searchStatus by remember { mutableStateOf(appText("offline_search_hint", Locale.getDefault().language)) }
     var searching by remember { mutableStateOf(false) }
     var azimuth by remember { mutableFloatStateOf(0f) }
     var compassAvailable by remember { mutableStateOf(false) }
@@ -160,10 +160,10 @@ fun DirectionFinderCard() {
         hasLocationPermission = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true || grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
         if (hasLocationPermission) {
             trackingEnabled = true
-            searchStatus = "लोकेशन अनुमति मिल गई। GPS शुरू किया जा रहा है।"
+            searchStatus = appText("location_granted", Locale.getDefault().language)
         } else {
             trackingEnabled = false
-            searchStatus = "दिशा और दूरी के लिए Location permission जरूरी है।"
+            searchStatus = appText("location_denied", Locale.getDefault().language)
         }
     }
 
@@ -174,9 +174,9 @@ fun DirectionFinderCard() {
                 currentLocation = location
                 val source = if (location.provider == LocationManager.GPS_PROVIDER) "GPS" else "अन्य Location provider"
                 locationStatus = when {
-                    location.accuracy > 50f -> "$source कमजोर · सटीकता लगभग ±${location.accuracy.toInt()} मीटर"
-                    location.accuracy > 20f -> "$source मध्यम · सटीकता लगभग ±${location.accuracy.toInt()} मीटर"
-                    else -> "$source अच्छा · सटीकता लगभग ±${location.accuracy.toInt()} मीटर"
+                    location.accuracy > 50f -> appText("gps_source_weak", Locale.getDefault().language).replace("{source}", source).replace("{accuracy}", location.accuracy.toInt().toString())
+                    location.accuracy > 20f -> appText("gps_source_medium", Locale.getDefault().language).replace("{source}", source).replace("{accuracy}", location.accuracy.toInt().toString())
+                    else -> appText("gps_source_good", Locale.getDefault().language).replace("{source}", source).replace("{accuracy}", location.accuracy.toInt().toString())
                 }
             }
         }
@@ -200,20 +200,20 @@ fun DirectionFinderCard() {
                         }
                     }
                     locationStatus = when {
-                        allowedProviders.isEmpty() -> "फोन की Location चालू करें; सटीक ऑफलाइन GPS के लिए Precise Location दें।"
-                        currentLocation != null -> "पिछली ज्ञात लोकेशन मिली · नए GPS Fix की प्रतीक्षा…"
-                        else -> "GPS Fix खोज रहे हैं… बेहतर सिग्नल के लिए खुले आसमान में जाएँ।"
+                        allowedProviders.isEmpty() -> appText("location_enable_phone", Locale.getDefault().language)
+                        currentLocation != null -> appText("last_location", Locale.getDefault().language)
+                        else -> appText("gps_fix", Locale.getDefault().language)
                     }
                 } catch (_: SecurityException) {
-                    locationStatus = "Location permission नहीं मिली।"
+                    locationStatus = appText("location_permission_missing", Locale.getDefault().language)
                 } catch (_: Exception) {
-                    locationStatus = "इस डिवाइस पर Location service अभी उपलब्ध नहीं है।"
+                    locationStatus = appText("location_service_missing", Locale.getDefault().language)
                 }
             }
         } else if (!hasLocationPermission) {
-            locationStatus = "दिशा और दूरी के लिए Location permission दें।"
+            locationStatus = appText("location_denied", Locale.getDefault().language)
         } else {
-            locationStatus = "GPS बंद है · बैटरी बचाने के लिए लोकेशन अपडेट नहीं चल रहे।"
+            locationStatus = appText("gps_disabled", Locale.getDefault().language)
         }
         onDispose { runCatching { locationManager.removeUpdates(listener) } }
     }
@@ -251,7 +251,7 @@ fun DirectionFinderCard() {
             delay(5000)
             val fix = currentLocation ?: break
             if (System.currentTimeMillis() - fix.time > 30000L) {
-                locationStatus = "GPS अपडेट 30 सेकंड से नहीं मिला · दिखाई गई लोकेशन पुरानी हो सकती है।"
+                locationStatus = appText("gps_stale", Locale.getDefault().language)
             }
         }
     }
@@ -300,7 +300,7 @@ fun DirectionFinderCard() {
                         TextButton(
                             onClick = {
                                 destination = PlacePoint(saved.name, saved.country, saved.latitude, saved.longitude)
-                                searchStatus = "फोन में सेव की गई जगह चुनी गई।"
+                                searchStatus = appText("saved_place_selected", Locale.getDefault().language)
                             },
                             modifier = Modifier.weight(1f)
                         ) { Text(saved.name + ", " + saved.country, color = Color.White) }
@@ -331,7 +331,7 @@ fun DirectionFinderCard() {
                     Text(if (trackingEnabled) appText("stop_gps", Locale.getDefault().language) else appText("start_gps", Locale.getDefault().language))
                 }
                 if (trackingEnabled) {
-                    OutlinedButton(onClick = { currentLocation = null; locationStatus = "नई GPS लोकेशन खोजी जा रही है…" }) {
+                    OutlinedButton(onClick = { currentLocation = null; locationStatus = appText("searching_location", Locale.getDefault().language) }) {
                         Text(appText("refresh", Locale.getDefault().language))
                     }
                 }
@@ -345,7 +345,7 @@ fun DirectionFinderCard() {
                 }
                 if (exactOffline != null) {
                     destination = exactOffline
-                    searchStatus = "मंज़िल चुनी गई: ${exactOffline.name}, ${exactOffline.country}"
+                    searchStatus = appText("destination_selected", Locale.getDefault().language).replace("{place}", "${exactOffline.name}, ${exactOffline.country}")
                     return
                 }
                 searching = true
@@ -363,10 +363,10 @@ fun DirectionFinderCard() {
                                 address.countryName ?: "Search result",
                                 address.latitude, address.longitude
                             )
-                            searchStatus = "मंज़िल चुनी गई · कम्पास अब उसी दिशा का संकेत देगा।"
-                        } else searchStatus = "यह जगह नहीं मिली। नाम जाँचें या इंटरनेट चालू करें।"
+                            searchStatus = appText("destination_compass", Locale.getDefault().language)
+                        } else searchStatus = appText("place_not_found", Locale.getDefault().language)
                     } catch (_: Exception) {
-                        searchStatus = "ऑनलाइन खोज उपलब्ध नहीं। इंटरनेट जाँचें या ऑफलाइन जगह चुनें।"
+                        searchStatus = appText("online_search_unavailable", Locale.getDefault().language)
                     } finally { searching = false }
                 }
             }
@@ -385,7 +385,7 @@ fun DirectionFinderCard() {
             )
             Text(appText("offline_places", Locale.getDefault().language), color = WorldGold, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
             filtered.take(6).forEach { place ->
-                TextButton(onClick = { destination = place; searchStatus = "ऑफलाइन जगह चुनी गई: ${place.name}, ${place.country}" }, modifier = Modifier.fillMaxWidth()) {
+                TextButton(onClick = { destination = place; searchStatus = appText("offline_place_selected", Locale.getDefault().language).replace("{place}", "${place.name}, ${place.country}") }, modifier = Modifier.fillMaxWidth()) {
                     Text("${place.name}, ${place.country}", color = if (destination == place) WorldGold else Color.White)
                     Spacer(Modifier.weight(1f))
                     if (destination == place) Text(appText("selected", Locale.getDefault().language), color = WorldGold, fontSize = 10.sp)
@@ -394,15 +394,15 @@ fun DirectionFinderCard() {
             Text(searchStatus, color = WorldMuted, fontSize = 11.sp, softWrap = true)
             if (destination != null) {
                 Divider(color = Color(0xFF34435F))
-                Text("मंज़िल: ${destination!!.name}, ${destination!!.country}", color = Color.White, fontWeight = FontWeight.Bold, softWrap = true)
+                Text("${appText("destination_label", Locale.getDefault().language)} ${destination!!.name}, ${destination!!.country}", color = Color.White, fontWeight = FontWeight.Bold, softWrap = true)
                 OutlinedButton(
                     onClick = {
                         val place = destination!!
                         val saved = SavedPlace(place.name, place.country, place.lat, place.lon)
                         if (placesStore.save(saved)) {
                             savedPlaces = placesStore.getAll()
-                            searchStatus = "जगह इस फोन में सेव हो गई।"
-                        } else searchStatus = "जगह सेव नहीं हो पाई।"
+                            searchStatus = appText("place_saved", Locale.getDefault().language)
+                        } else searchStatus = appText("place_save_failed", Locale.getDefault().language)
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) { Text(appText("save_place", Locale.getDefault().language)) }
