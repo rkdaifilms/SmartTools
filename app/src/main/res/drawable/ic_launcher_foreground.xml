@@ -4,7 +4,23 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path android:fillColor="#FFFFB84D" android:pathData="M54,15 L64,43 L93,54 L64,65 L54,93 L44,65 L15,54 L44,43 Z"/>
-    <path android:fillColor="#FFFFFFFF" android:pathData="M54,34 L60,49 L75,54 L60,59 L54,74 L48,59 L33,54 L48,49 Z"/>
-    <path android:fillColor="#FFFFB84D" android:pathData="M82,16 L85,25 L94,28 L85,31 L82,40 L79,31 L70,28 L79,25 Z"/>
+    <!-- Gold clock: the central SmartTools symbol -->
+    <path android:fillColor="#FFFFC65A" android:pathData="M54,22a32,32 0,1 0,0.1 0z"/>
+    <path android:fillColor="#10203A" android:pathData="M54,28a26,26 0,1 0,0.1 0z"/>
+    <path android:fillColor="#FFFFC65A" android:pathData="M52,34h4v20h-4zM54,52l15,10 -2.5,3.5 -16.5,-11z"/>
+    <path android:fillColor="#FFFFC65A" android:pathData="M54,31a2.5,2.5 0,1 0,0.1 0z"/>
+    <!-- Calendar tile -->
+    <path android:fillColor="#FFFFC65A" android:pathData="M10,13h25a4,4 0,0 1,4 4v22a4,4 0,0 1,-4 4h-25a4,4 0,0 1,-4 -4v-22a4,4 0,0 1,4 -4z"/>
+    <path android:fillColor="#10203A" android:pathData="M10,21h25v18h-25zM15,10h3v9h-3zM27,10h3v9h-3z"/>
+    <path android:fillColor="#FFFFC65A" android:pathData="M15,26h5v4h-5zM23,26h5v4h-5zM15,33h5v4h-5z"/>
+    <!-- Calculator tile -->
+    <path android:fillColor="#FFFFC65A" android:pathData="M73,13h25a4,4 0,0 1,4 4v22a4,4 0,0 1,-4 4h-25a4,4 0,0 1,-4 -4v-22a4,4 0,0 1,4 -4z"/>
+    <path android:fillColor="#10203A" android:pathData="M76,18h19v7h-19zM76,29h5v5h-5zM84,29h5v5h-5zM92,29h3v5h-3zM76,37h5v5h-5zM84,37h5v5h-5zM92,37h3v5h-3z"/>
+    <!-- Compass tile -->
+    <path android:fillColor="#FFFFC65A" android:pathData="M10,66h27a4,4 0,0 1,4 4v24a4,4 0,0 1,-4 4h-27a4,4 0,0 1,-4 -4v-24a4,4 0,0 1,4 -4z"/>
+    <path android:fillColor="#10203A" android:pathData="M23.5,70a12,12 0,1 0,0.1 0z"/>
+    <path android:fillColor="#FFFFC65A" android:pathData="M27,73 L23,84 L19,91 L29,85z"/>
+    <!-- Translator: two overlapping speech cards with language marks -->
+    <path android:fillColor="#FFFFC65A" android:pathData="M72,66h26a4,4 0,0 1,4 4v18a4,4 0,0 1,-4 4h-9l-7,7v-7h-10a4,4 0,0 1,-4 -4v-18a4,4 0,0 1,4 -4z"/>
+    <path android:fillColor="#10203A" android:pathData="M75,72h18v3h-18zM75,79h8v3h-8zM87,79h8v3h-8zM75,86h18v3h-18z"/>
 </vector>
