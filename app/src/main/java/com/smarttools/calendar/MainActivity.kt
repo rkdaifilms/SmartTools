@@ -163,6 +163,26 @@ private fun CalendarScreen() {
             }
         }
     }
+    val selectedBs = runCatching {
+        NepaliDate.ofGregorian(selectedDate.year, selectedDate.monthValue, selectedDate.dayOfMonth)
+    }.getOrNull()
+    val selectedPatro = selectedBs?.let { runCatching { Patro.info(it) }.getOrNull() }
+    Spacer(Modifier.height(12.dp))
+    Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text("SELECTED DATE", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+            Text(selectedDate.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH), color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+            Text(selectedDate.format(java.time.format.DateTimeFormatter.ofPattern("dd MMMM yyyy")), color = Muted)
+            if (selectedBs != null) {
+                Text("विक्रम संवत: " + selectedBs.toLongString(lang = Lang.NEPALI), color = Color.White, fontSize = 16.sp)
+                selectedPatro?.tithi?.nepali?.let { Text("तिथि: " + it, color = Muted, fontSize = 12.sp) }
+                if (selectedPatro?.isPublicHoliday == true) Text("आज सार्वजनिक बिदा हो", color = Accent, fontWeight = FontWeight.Bold)
+                selectedPatro?.events?.map { it.nepali }?.take(5)?.forEach { Text("• " + it, color = Muted, fontSize = 12.sp) }
+                if (selectedPatro?.isPublicHoliday != true && selectedPatro?.events.isNullOrEmpty()) Text("इस तारीख के लिए उपलब्ध Patro डेटा में सार्वजनिक छुट्टी दर्ज नहीं है।", color = Muted, fontSize = 12.sp)
+            } else Text("इस तारीख के लिए Bikram Sambat डेटा उपलब्ध नहीं है।", color = Muted, fontSize = 12.sp)
+            Text("Nepal Patro dataset · India, Pakistan और Bangladesh की verified छुट्टियों का data अभी शामिल नहीं है।", color = Muted, fontSize = 11.sp)
+        }
+    }
     Spacer(Modifier.height(14.dp))
     Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
         Column(Modifier.padding(16.dp)) {
