@@ -607,7 +607,7 @@ private val translationLanguages = listOf(
 
 
 // Keep the picker limited to languages supported by the installed ML Kit SDK.
-private val supportedTranslationLanguages = supportedTranslationLanguages.filter {
+private val supportedTranslationLanguages = translationLanguages.filter {
     it.code in TranslateLanguage.getAllLanguages()
 }
 @Composable
