@@ -128,6 +128,7 @@ private fun CalendarScreen() {
                 IconButton(onClick = { month = month.minusMonths(1) }) { Icon(Icons.Default.ChevronLeft, "Previous month", tint = Color.White) }
                 Text(month.month.getDisplayName(TextStyle.FULL, Locale.ENGLISH) + " " + month.year,
                     Modifier.weight(1f), color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                TextButton(onClick = { month = YearMonth.from(today); selectedDate = today }) { Text("Today", color = Accent) }
                 IconButton(onClick = { month = month.plusMonths(1) }) { Icon(Icons.Default.ChevronRight, "Next month", tint = Color.White) }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -137,7 +138,13 @@ private fun CalendarScreen() {
             LazyVerticalGrid(columns = GridCells.Fixed(7), modifier = Modifier.height(300.dp), userScrollEnabled = false) {
                 items(days) { day ->
                     Box(Modifier.padding(3.dp).aspectRatio(1f).background(
-                        if (day != null && month.atDay(day) == today) Accent else Color.Transparent, RoundedCornerShape(12.dp)),
+                        when {
+                            day != null && month.atDay(day) == selectedDate -> Accent
+                            day != null && month.atDay(day) == today -> Color(0xFF52627D)
+                            else -> Color.Transparent
+                        }, RoundedCornerShape(12.dp)).clickable(enabled = day != null) {
+                            day?.let { selectedDate = month.atDay(it) }
+                        },
                         contentAlignment = Alignment.Center) {
                         if (day != null) {
                             val gregorianDate = month.atDay(day)
