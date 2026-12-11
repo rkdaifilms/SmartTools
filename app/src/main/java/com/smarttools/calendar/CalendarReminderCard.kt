@@ -65,13 +65,13 @@ internal fun CalendarReminderCard(selectedDate: LocalDate) {
             status = if (Build.VERSION.SDK_INT >= 33 &&
                 ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
             ) {
-                "Reminder सेव हो गया, लेकिन notification permission बंद है। Settings में अनुमति दें।"
+                appText("reminder_permission_note", Locale.getDefault().language)
             } else {
-                "Reminder इस फोन में सेव और शेड्यूल हो गया।"
+                appText("reminder_saved_status", Locale.getDefault().language)
             }
             title = ""
         } else {
-            status = "समय बीत चुका है या reminder सेव नहीं हो पाया।"
+            status = appText("reminder_failed_status", Locale.getDefault().language)
         }
         pendingTitle = null
         pendingDateTime = null
@@ -94,7 +94,7 @@ internal fun CalendarReminderCard(selectedDate: LocalDate) {
                 Spacer(Modifier.height(2.dp))
                 Text(appText("calendar_reminders", Locale.getDefault().language), color = ReminderAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                 Text(appText("reminder_hint", Locale.getDefault().language), color = ReminderMuted, fontSize = 12.sp)
-                Text("तारीख: " + selectedDate.format(DateTimeFormatter.ofPattern("dd MMM yyyy")), color = Color.White, fontWeight = FontWeight.SemiBold)
+                Text(appText("reminder_date_label", Locale.getDefault().language) + " " + selectedDate.format(DateTimeFormatter.ofPattern("dd MMM yyyy")), color = Color.White, fontWeight = FontWeight.SemiBold)
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it; status = null },
@@ -114,12 +114,12 @@ internal fun CalendarReminderCard(selectedDate: LocalDate) {
                     onClick = {
                         val parsedTime = runCatching { LocalTime.parse(time.trim(), DateTimeFormatter.ofPattern("HH:mm")) }.getOrNull()
                         when {
-                            title.isBlank() -> status = "Reminder का नाम लिखें।"
-                            parsedTime == null -> status = "समय HH:mm में लिखें, जैसे 09:30।"
+                            title.isBlank() -> status = appText("reminder_name_required", Locale.getDefault().language)
+                            parsedTime == null -> status = appText("reminder_time_format", Locale.getDefault().language)
                             else -> {
                                 val dateTime = LocalDateTime.of(selectedDate, parsedTime)
                                 if (!dateTime.isAfter(LocalDateTime.now())) {
-                                    status = "भविष्य की तारीख और समय चुनें।"
+                                    status = appText("reminder_future_required", Locale.getDefault().language)
                                 } else {
                                     pendingTitle = title.trim()
                                     pendingDateTime = dateTime
@@ -155,14 +155,14 @@ internal fun CalendarReminderCard(selectedDate: LocalDate) {
                         IconButton(onClick = {
                             store.delete(reminder)
                             reminders.remove(reminder)
-                            status = "Reminder हटा दिया गया।"
+                            status = appText("reminder_deleted_status", Locale.getDefault().language)
                         }) {
-                            Icon(Icons.Default.Delete, contentDescription = "Reminder हटाएँ", tint = ReminderMuted)
+                            Icon(Icons.Default.Delete, contentDescription = appText("reminder_delete_action", Locale.getDefault().language), tint = ReminderMuted)
                         }
                     }
                 }
             }
-            Text("Reminders फोन में लोकल सेव होते हैं। फोन बंद होने पर अलार्म नहीं बजेगा; फोन दोबारा चालू होने पर बाकी reminders फिर शेड्यूल होंगे।", color = ReminderMuted, fontSize = 11.sp)
+            Text(appText("reminder_device_note", Locale.getDefault().language), color = ReminderMuted, fontSize = 11.sp)
         }
     }
 }
