@@ -792,6 +792,7 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String) {
                     Text("%02d".format(now.second), color = Color(0xFFFF806C), fontSize = 24.sp, fontWeight = FontWeight.Bold)
                     Text("SECOND", color = Muted, fontSize = 10.sp)
                 }
+                }
             }
             Button(onClick = { onSpeak("The time is " + now.format(formatter)) }, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Default.VolumeUp, null); Spacer(Modifier.width(8.dp)); Text("अभी का समय बोलें")
