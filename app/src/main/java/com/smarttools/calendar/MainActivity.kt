@@ -506,10 +506,20 @@ private fun TranslatorCard() {
     }
 
     fun speakTranslated(text: String, languageCode: String) {
-        if (text.isNotBlank() && ttsReady.value) {
-            tts.language = Locale.forLanguageTag(languageCode)
-            tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "smarttools-interpreter")
+        if (text.isBlank()) return
+        if (!ttsReady.value) {
+            status = "आवाज़ सेवा अभी तैयार नहीं है। कुछ देर बाद फिर सुनें।"
+            error = true
+            return
         }
+        val languageResult = tts.setLanguage(Locale.forLanguageTag(languageCode))
+        if (languageResult == TextToSpeech.LANG_MISSING_DATA ||
+            languageResult == TextToSpeech.LANG_NOT_SUPPORTED) {
+            status = "इस भाषा की आवाज़ इस डिवाइस में उपलब्ध नहीं है। फोन की Text-to-Speech भाषा सेटिंग जाँचें।"
+            error = true
+            return
+        }
+        tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "smarttools-interpreter")
     }
 
     fun translateTurn(text: String, from: String, to: String, onResult: (String) -> Unit) {
@@ -554,15 +564,7 @@ private fun TranslatorCard() {
             }
     }
 
-    val speechIntent = remember(sourceCode, targetCode, activeSide) {
-        val spokenLanguage = if (activeSide == "A") sourceCode else targetCode
-        Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, spokenLanguage)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, spokenLanguage)
-            putExtra(RecognizerIntent.EXTRA_PROMPT, if (activeSide == "A") "Person A बोलें" else "Person B बोलें")
-        }
-    }
+    var pendingSpeechIntent by remember { mutableStateOf<Intent?>(null) }
     val speechLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
         if (!spoken.isNullOrBlank()) {
@@ -582,9 +584,15 @@ private fun TranslatorCard() {
         }
     }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) runCatching { speechLauncher.launch(speechIntent) }
-            .onFailure { status = "इस डिवाइस पर Speech Recognition उपलब्ध नहीं है।"; error = true }
-        else { status = "माइक इस्तेमाल करने के लिए अनुमति दें।"; error = true }
+        val intent = pendingSpeechIntent
+        if (granted && intent != null) {
+            runCatching { speechLauncher.launch(intent) }
+                .onFailure { status = "इस डिवाइस पर Speech Recognition उपलब्ध नहीं है।"; error = true }
+        } else {
+            status = if (granted) "माइक शुरू नहीं हो पाया। दोबारा कोशिश करें।" else "माइक इस्तेमाल करने के लिए अनुमति दें।"
+            error = true
+        }
+        pendingSpeechIntent = null
     }
     fun startVoiceInput(side: String) {
         activeSide = side
@@ -598,7 +606,10 @@ private fun TranslatorCard() {
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
             runCatching { speechLauncher.launch(intent) }
                 .onFailure { status = "इस डिवाइस पर Speech Recognition उपलब्ध नहीं है।"; error = true }
-        } else permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        } else {
+            pendingSpeechIntent = intent
+            permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        }
     }
 
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(24.dp), elevation = CardDefaults.cardElevation(defaultElevation = 10.dp)) {
@@ -606,7 +617,7 @@ private fun TranslatorCard() {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("LIVE CONVERSATION", color = Accent, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, letterSpacing = 1.sp)
-                    Text("दो भाषाओं में आमने-सामने बातचीत", color = Muted, fontSize = 12.sp)
+                    Text("अपनी भाषा में बोलें · अनुवाद दूसरी तरफ़ आवाज़ में सुनें", color = Muted, fontSize = 12.sp)
                 }
                 Icon(Icons.Default.Translate, contentDescription = null, tint = Accent, modifier = Modifier.size(30.dp))
             }
@@ -727,7 +738,7 @@ private fun ConversationSideCard(
                 }
             )
             if (output.isNotBlank()) {
-                Text("दूसरी भाषा में", color = Muted, fontSize = 11.sp)
+                Text("अनुवाद · दूसरी भाषा", color = Muted, fontSize = 11.sp)
                 Text(output, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Medium)
                 TextButton(onClick = onSpeak) { Icon(Icons.Default.VolumeUp, null); Text(" आवाज़ में सुनें") }
             }
