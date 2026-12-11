@@ -778,10 +778,7 @@ private fun ClockScreen(onSpeak: (String) -> Unit) {
                 }
             }
             if (selectedClockMode == "ANALOG") {
-                Text(now.format(formatter), color = Color(0xFFFFD778), fontSize = 27.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, maxLines = 1, softWrap = false)
-                Text(now.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, dd MMMM yyyy", Locale.getDefault())), color = Muted, fontSize = 13.sp, maxLines = 2, softWrap = true, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("%02d".format(now.hour), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                     Text("HOUR", color = Muted, fontSize = 10.sp)
