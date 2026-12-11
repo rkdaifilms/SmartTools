@@ -402,6 +402,7 @@ private fun CalculatorScreen() {
     ProfessionalCalculatorTools()
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun ClockScreen(onSpeak: (String) -> Unit) {
     val context = LocalContext.current
