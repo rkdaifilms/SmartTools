@@ -66,10 +66,10 @@ internal fun BirthdayEventsCard() {
     }
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = BirthdayPanel), shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-            Text("BIRTHDAYS & PERSONAL EVENTS", color = BirthdayAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-            Text("Save birthdays on this device and see the next upcoming date.", color = BirthdayMuted, fontSize = 12.sp)
+            Text(appText("birthday_events", Locale.getDefault().language), color = BirthdayAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Text(appText("birthday_sub", Locale.getDefault().language), color = BirthdayMuted, fontSize = 12.sp)
             OutlinedTextField(value = name, onValueChange = { name = it; error = null }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Person's name") })
-            OutlinedTextField(value = dateText, onValueChange = { dateText = it; error = null }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Birth date (YYYY-MM-DD)") }, placeholder = { Text("2000-04-15") })
+            OutlinedTextField(value = dateText, onValueChange = { dateText = it; error = null }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text(appText("birth_date_format", Locale.getDefault().language)) }, placeholder = { Text("2000-04-15") })
             Button(onClick = {
                 val parsed = runCatching { LocalDate.parse(dateText.trim(), DateTimeFormatter.ISO_LOCAL_DATE) }.getOrNull()
                 when {
@@ -81,10 +81,10 @@ internal fun BirthdayEventsCard() {
                         persist(); name = ""; dateText = ""; error = null
                     }
                 }
-            }, modifier = Modifier.fillMaxWidth()) { Text("Save birthday") }
+            }, modifier = Modifier.fillMaxWidth()) { Text(appText("save_birthday", Locale.getDefault().language)) }
             error?.let { Text(it, color = Color(0xFFFF8A80), fontSize = 12.sp) }
             if (birthdays.isEmpty()) {
-                Text("No birthdays saved yet.", color = BirthdayMuted, fontSize = 13.sp)
+                Text(appText("no_birthdays", Locale.getDefault().language), color = BirthdayMuted, fontSize = 13.sp)
             } else {
                 val ordered = birthdays.sortedBy { ChronoUnit.DAYS.between(today, nextDate(it)) }
                 ordered.forEach { birthday ->
@@ -94,7 +94,7 @@ internal fun BirthdayEventsCard() {
                         Column(Modifier.weight(1f)) {
                             Text(birthday.name, color = Color.White, fontWeight = FontWeight.SemiBold)
                             Text("Born: ${birthday.date.format(DateTimeFormatter.ofPattern("dd MMM yyyy", Locale.getDefault()))} · Next: ${next.format(DateTimeFormatter.ofPattern("dd MMM yyyy", Locale.getDefault()))}", color = BirthdayMuted, fontSize = 11.sp)
-                            Text(if (days == 0L) "Birthday today!" else "In $days days", color = BirthdayAccent, fontSize = 12.sp)
+                            Text(if (days == 0L) appText("birthday_today", Locale.getDefault().language) else "In $days days", color = BirthdayAccent, fontSize = 12.sp)
                         }
                         IconButton(onClick = { birthdays.remove(birthday); persist() }) {
                             Icon(Icons.Default.Delete, contentDescription = "Delete birthday", tint = BirthdayMuted)
