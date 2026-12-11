@@ -141,6 +141,7 @@ fun DirectionFinderCard() {
             ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED)
     }
     var currentLocation by remember { mutableStateOf<Location?>(null) }
+    var trackingEnabled by remember { mutableStateOf(false) }
     var locationStatus by remember { mutableStateOf("लोकेशन की प्रतीक्षा…") }
     var destination by remember { mutableStateOf<PlacePoint?>(null) }
     var query by remember { mutableStateOf("") }
@@ -151,10 +152,16 @@ fun DirectionFinderCard() {
 
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
         hasLocationPermission = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true || grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
-        if (!hasLocationPermission) searchStatus = "दिशा और दूरी के लिए Location permission जरूरी है।"
+        if (hasLocationPermission) {
+            trackingEnabled = true
+            searchStatus = "लोकेशन अनुमति मिल गई। GPS शुरू किया जा रहा है।"
+        } else {
+            trackingEnabled = false
+            searchStatus = "दिशा और दूरी के लिए Location permission जरूरी है।"
+        }
     }
 
-    DisposableEffect(context, hasLocationPermission) {
+    DisposableEffect(context, hasLocationPermission, trackingEnabled) {
         val locationManager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
         val listener = object : LocationListener {
             override fun onLocationChanged(location: Location) {
@@ -167,7 +174,7 @@ fun DirectionFinderCard() {
                 }
             }
         }
-        if (hasLocationPermission) {
+        if (hasLocationPermission && trackingEnabled) {
             val fineGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
             val coarseGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
             if (fineGranted || coarseGranted) {
@@ -197,13 +204,15 @@ fun DirectionFinderCard() {
                     locationStatus = "इस डिवाइस पर Location service अभी उपलब्ध नहीं है।"
                 }
             }
-        } else {
+        } else if (!hasLocationPermission) {
             locationStatus = "दिशा और दूरी के लिए Location permission दें।"
+        } else {
+            locationStatus = "GPS बंद है · बैटरी बचाने के लिए लोकेशन अपडेट नहीं चल रहे।"
         }
         onDispose { runCatching { locationManager.removeUpdates(listener) } }
     }
 
-    DisposableEffect(context) {
+    DisposableEffect(context, trackingEnabled) {
         val manager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
         val sensor = manager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
         compassAvailable = sensor != null
@@ -217,12 +226,12 @@ fun DirectionFinderCard() {
             }
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
         }
-        if (sensor != null) manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
+        if (sensor != null && trackingEnabled) manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
         onDispose { manager.unregisterListener(listener) }
     }
 
-    LaunchedEffect(currentLocation?.time) {
-        while (currentLocation != null) {
+    LaunchedEffect(currentLocation?.time, trackingEnabled) {
+        while (trackingEnabled && currentLocation != null) {
             delay(5000)
             val fix = currentLocation ?: break
             if (System.currentTimeMillis() - fix.time > 30000L) {
@@ -275,13 +284,30 @@ fun DirectionFinderCard() {
                 }
             }
             if (!hasLocationPermission) {
-                Text("आपकी वर्तमान जगह जानने के लिए GPS / Location permission चाहिए।", color = WorldMuted, fontSize = 12.sp)
-                Button(onClick = { permissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) }, modifier = Modifier.fillMaxWidth()) {
-                    Icon(Icons.Default.LocationOn, null); Spacer(Modifier.width(6.dp)); Text("अपनी लोकेशन चालू करें")
-                }
-            } else {
-                Text(locationStatus, color = if (currentLocation == null) WorldGold else Color(0xFF75D69A), fontSize = 12.sp)
+                Text("अपनी वर्तमान जगह, दिशा और दूरी के लिए Location permission दें।", color = WorldMuted, fontSize = 12.sp)
             }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = {
+                        if (!hasLocationPermission) {
+                            permissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+                        } else {
+                            trackingEnabled = !trackingEnabled
+                        }
+                    },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(Icons.Default.LocationOn, null)
+                    Spacer(Modifier.width(6.dp))
+                    Text(if (trackingEnabled) "Stop GPS" else "Start GPS")
+                }
+                if (trackingEnabled) {
+                    OutlinedButton(onClick = { currentLocation = null; locationStatus = "नई GPS लोकेशन खोजी जा रही है…" }) {
+                        Text("Refresh")
+                    }
+                }
+            }
+            Text(locationStatus, color = if (currentLocation == null || !trackingEnabled) WorldGold else Color(0xFF75D69A), fontSize = 12.sp)
             OutlinedTextField(
                 value = query, onValueChange = { query = it },
                 modifier = Modifier.fillMaxWidth(), singleLine = true,
