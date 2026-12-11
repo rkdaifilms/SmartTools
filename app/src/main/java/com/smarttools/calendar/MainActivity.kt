@@ -113,6 +113,33 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
     }
 }
 
+private val countryHolidayCache = mutableMapOf<String, Map<String, List<String>>>()
+
+private suspend fun fetchCountryHolidays(year: Int, countryCode: String): Map<String, List<String>> = withContext(Dispatchers.IO) {
+    val cacheKey = countryCode + "-" + year
+    synchronized(countryHolidayCache) { countryHolidayCache[cacheKey] } ?: run {
+        val connection = URL("https://nagerholidays.com/api/v4/Holidays/" + countryCode + "/" + year).openConnection() as HttpURLConnection
+        try {
+            connection.requestMethod = "GET"
+            connection.connectTimeout = 10000
+            connection.readTimeout = 10000
+            val status = connection.responseCode
+            if (status !in 200..299) throw IllegalStateException("Holiday service returned HTTP " + status)
+            val array = org.json.JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
+            val holidays = mutableMapOf<String, MutableList<String>>()
+            for (index in 0 until array.length()) {
+                val item = array.getJSONObject(index)
+                val date = item.optString("date")
+                val name = item.optString("localName").ifBlank { item.optString("name") }
+                if (date.isNotBlank() && name.isNotBlank()) holidays.getOrPut(date) { mutableListOf() }.add(name)
+            }
+            val result = holidays.mapValues { it.value.toList() }
+            synchronized(countryHolidayCache) { countryHolidayCache[cacheKey] = result }
+            result
+        } finally { connection.disconnect() }
+    }
+}
+
 @Composable
 private fun CalendarScreen() {
     var month by remember { mutableStateOf(YearMonth.now()) }
