@@ -10,6 +10,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import android.net.Uri
+import coil.compose.AsyncImage
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
@@ -583,6 +586,24 @@ private fun ClockScreen(onSpeak: (String) -> Unit) {
         mutableStateOf(runCatching { wallpaperManager.wallpaperInfo?.serviceName?.endsWith("GoldenClockWallpaperService") == true }.getOrDefault(false))
     }
     var wallpaperActionStatus by remember { mutableStateOf("") }
+    var clockPhotoUri by remember {
+        mutableStateOf(context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE)
+            .getString("clock_photo_uri", null)?.let { Uri.parse(it) })
+    }
+    val photoPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
+            clockPhotoUri = uri
+            context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE)
+                .edit().putString("clock_photo_uri", uri.toString()).apply()
+        }
+    }
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -690,6 +711,63 @@ private fun ClockScreen(onSpeak: (String) -> Unit) {
                     Text(chimeStatus, color = Muted, fontSize = 11.sp)
                 }
                 Switch(checked = hourlyChime, onCheckedChange = { setHourlyChime(it) })
+            }
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = Panel),
+                shape = RoundedCornerShape(18.dp)
+            ) {
+                Column(
+                    Modifier.fillMaxWidth().padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text("अपनी फोटो वाली घड़ी", color = Accent, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text("Gallery से फोटो चुनें। चयन इस फोन में सेव रहेगा और ऐप दोबारा खोलने पर भी उपलब्ध होगा।", color = Muted, fontSize = 12.sp)
+                    if (clockPhotoUri != null) {
+                        AsyncImage(
+                            model = clockPhotoUri,
+                            contentDescription = "Selected clock background photo",
+                            modifier = Modifier.fillMaxWidth().height(190.dp),
+                            contentScale = ContentScale.Crop
+                        )
+                    } else {
+                        Box(
+                            Modifier.fillMaxWidth().height(110.dp)
+                                .background(Color(0xFF101827), RoundedCornerShape(12.dp)),
+                            contentAlignment = Alignment.Center
+                        ) { Text("अभी कोई फोटो नहीं चुनी गई", color = Muted, fontSize = 12.sp) }
+                    }
+                    Button(
+                        onClick = {
+                            photoPicker.launch(
+                                androidx.activity.result.PickVisualMediaRequest(
+                                    ActivityResultContracts.PickVisualMedia.ImageOnly
+                                )
+                            )
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Default.PhotoLibrary, null)
+                        Spacer(Modifier.width(8.dp))
+                        Text(if (clockPhotoUri == null) "Gallery से फोटो चुनें" else "फोटो बदलें")
+                    }
+                    if (clockPhotoUri != null) {
+                        TextButton(
+                            onClick = {
+                                runCatching {
+                                    context.contentResolver.releasePersistableUriPermission(
+                                        clockPhotoUri!!, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                                    )
+                                }
+                                clockPhotoUri = null
+                                context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE)
+                                    .edit().remove("clock_photo_uri").apply()
+                            },
+                            modifier = Modifier.align(Alignment.End)
+                        ) { Text("फोटो हटाएँ", color = Muted) }
+                    }
+                    Text("नोट: यह फोटो अभी ऐप के Smart Clock स्क्रीन में सेव/प्रीव्यू होती है; Live Wallpaper पर फोटो लगाने का हिस्सा अलग से जोड़ना बाकी है।", color = Muted, fontSize = 10.sp)
+                }
             }
             Text("अपनी 3D वॉच थीम चुनें", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
             Text("हर थीम में 1–12 अंक, तीनों सुइयाँ, डिजिटल समय और तारीख दिखेगी।", color = Muted, fontSize = 12.sp)
