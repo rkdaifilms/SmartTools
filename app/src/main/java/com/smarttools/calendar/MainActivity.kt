@@ -493,7 +493,7 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (tabHistory.isNotBlank()) {
                         IconButton(onClick = { goBackOneTab() }) {
-                            Icon(Icons.Default.ArrowBack, contentDescription = appText("ui_back", language), tint = Accent)
+                            Icon(Icons.Default.ArrowBack, contentDescription = appText("ui_back", appLanguage), tint = Accent)
                         }
                     }
                     Image(
