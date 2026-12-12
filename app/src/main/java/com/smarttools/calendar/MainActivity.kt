@@ -1046,15 +1046,11 @@ private fun CalendarScreen(appLanguage: String) {
             Text(appText("selected_date", Locale.getDefault().language), color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
             Text(selectedDate.dayOfWeek.getDisplayName(TextStyle.FULL, calendarLocale), color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
             Text(selectedDate.format(java.time.format.DateTimeFormatter.ofPattern("dd MMMM yyyy", calendarLocale)), color = Muted)
-            if (calendarSystem != "auto") {
-                val alternateDate = remember(selectedDate, calendarSystem, appLanguage) {
-                    formatAlternateCalendarDate(selectedDate, calendarSystem, calendarLocale)
-                }
-                if (alternateDate != null) {
-                    Text(alternateDate, color = Color(0xFF9FE3FF), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                } else {
-                    Text("This calendar system needs Android 7.0 or newer.", color = Muted, fontSize = 11.sp)
-                }
+            val alternateDate = remember(selectedDate, calendarSystem, appLanguage, countryCode) {
+                formatAlternateCalendarDate(selectedDate, calendarSystem, calendarLocale, countryCode)
+            }
+            if (alternateDate != null) {
+                Text(alternateDate, color = Color(0xFF9FE3FF), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             }
             publicHolidays[selectedDate.toString()].orEmpty().forEach { Text("• " + it.substringBefore(" · "), color = Accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
             if (selectedBs != null) {
