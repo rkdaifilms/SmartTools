@@ -21,11 +21,11 @@ import kotlin.math.sin
  * gear teeth and tapered hands); this is independent of the 2D wallpaper renderer.
  */
 @Composable
-internal fun MechanicalClock3DPreview(style: String, modifier: Modifier = Modifier) {
+internal fun MechanicalClock3DPreview(style: String, paletteKey: String, modifier: Modifier = Modifier) {
     AndroidView(
         modifier = modifier,
-        factory = { context -> Clock3DGlSurface(context).apply { clockStyle = style } },
-        update = { it.clockStyle = style }
+        factory = { context -> Clock3DGlSurface(context).apply { clockStyle = paletteKey } },
+        update = { it.clockStyle = paletteKey }
     )
 }
 
