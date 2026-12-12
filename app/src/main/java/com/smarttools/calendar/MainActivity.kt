@@ -319,10 +319,26 @@ private fun SettingsDialog(
                     Icon(if (privacyExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, contentDescription = null, tint = Muted)
                 }
                 if (privacyExpanded) {
-                    Text(
-                        "GPS लोकेशन अनुमति से दिशा और दूरी दिखाता है। फोटो, सेव जगहें, रिमाइंडर और हिस्ट्री इसी फोन में रखे जाते हैं। ऑनलाइन छुट्टियों, मुद्रा दरों और जगह खोजने के लिए इंटरनेट चाहिए।",
-                        color = Muted, fontSize = 12.sp
-                    )
+                    val context = LocalContext.current
+                    val privacyCopy = when (language) {
+                        "hi" -> "• लोकेशन केवल दिशा और दूरी दिखाने के लिए उपयोग होती है।\\n• फोटो, सेव जगहें, रिमाइंडर और कैलकुलेटर हिस्ट्री फोन में लोकल रहती हैं।\\n• मुद्रा दर, ऑनलाइन जगह खोज और छुट्टियों के लिए इंटरनेट कनेक्शन चाहिए।\\n• ऐप की अनुमति आप Android सेटिंग में कभी भी बदल सकते हैं।"
+                        "ne" -> "• स्थान अनुमति दिशा र दूरीका लागि मात्र प्रयोग हुन्छ।\\n• फोटो, सुरक्षित स्थान, रिमाइन्डर र हिस्ट्री फोनमै रहन्छन्।\\n• मुद्रा दर, अनलाइन खोज र बिदाका लागि इन्टरनेट चाहिन्छ।"
+                        "bn" -> "• অবস্থান শুধু দিক ও দূরত্ব দেখাতে ব্যবহৃত হয়।\\n• ছবি, সংরক্ষিত স্থান, রিমাইন্ডার ও হিস্ট্রি ফোনেই থাকে।\\n• মুদ্রার হার ও অনলাইন অনুসন্ধানে ইন্টারনেট লাগে।"
+                        "ur" -> "• مقام صرف سمت اور فاصلے کے لیے استعمال ہوتا ہے۔\\n• تصاویر، محفوظ مقامات، یاددہانیاں اور ہسٹری فون میں رہتی ہیں۔\\n• کرنسی ریٹ اور آن لائن تلاش کے لیے انٹرنیٹ درکار ہے۔"
+                        else -> "• Location is used for direction and distance when you use Direction Finder.\\n• Photos, saved places, reminders and calculator history are stored locally on this phone.\\n• Currency rates, online place search and holiday data need internet access.\\n• You can review or change app permissions in Android settings."
+                    }
+                    Text(privacyCopy, color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                    OutlinedButton(
+                        onClick = {
+                            val intent = Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
+                            runCatching { context.startActivity(intent) }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Default.Security, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text(if (language == "hi") "ऐप की अनुमतियाँ खोलें" else "Manage app permissions")
+                    }
                 }
                 Divider(color = Color(0xFF34435F))
                 Row(
@@ -335,10 +351,16 @@ private fun SettingsDialog(
                     Icon(if (aboutExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, contentDescription = null, tint = Muted)
                 }
                 if (aboutExpanded) {
-                    Text(
-                        "कैलेंडर, कैलकुलेटर, स्मार्ट घड़ी, कम्पास, वर्ल्ड क्लॉक, मुद्रा कन्वर्टर और अनुवाद। Version 1.0 · SmartTools",
-                        color = Muted, fontSize = 12.sp
-                    )
+                    val context = LocalContext.current
+                    val versionName = runCatching {
+                        context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "1.0"
+                    }.getOrDefault("1.0")
+                    val aboutCopy = when (language) {
+                        "hi" -> "SmartTools एक ऑल-इन-वन उपयोगिता ऐप है। इसमें कैलेंडर, रिमाइंडर, जन्मदिन, वैज्ञानिक कैलकुलेटर, स्मार्ट घड़ी, लाइव वॉलपेपर घड़ी, विश्व समय, दिशा खोजक, मुद्रा कन्वर्टर और वॉइस ट्रांसलेटर शामिल हैं।\\n\\nकुछ सुविधाएँ ऑफलाइन चलती हैं; ऑनलाइन खोज और मुद्रा दरों के लिए इंटरनेट चाहिए।\\n\\nसंस्करण $versionName"
+                        "ne" -> "SmartTools मा पात्रो, रिमाइन्डर, क्यालकुलेटर, स्मार्ट घडी, विश्व समय, दिशा खोजक, मुद्रा रूपान्तरण र आवाज अनुवाद समावेश छन्।\\n\\nसंस्करण $versionName"
+                        else -> "SmartTools brings together a calendar, reminders, birthdays, scientific calculator, smart clock, live clock wallpaper, global time zones, direction finder, currency converter and voice translator.\\n\\nOffline tools work without a connection. Online search and currency rates require internet.\\n\\nVersion $versionName"
+                    }
+                    Text(aboutCopy, color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
                 }
             }
         },
