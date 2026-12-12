@@ -58,24 +58,15 @@ private val WorldPanel = Color(0xFF1B2740)
 private val WorldGold = Color(0xFFFFB84D)
 private val WorldMuted = Color(0xFF9EABC2)
 
-private data class ClockCity(val name: String, val country: String, val zone: String)
-private val clockCities = listOf(
-    ClockCity("Kathmandu", "Nepal", "Asia/Kathmandu"),
-    ClockCity("New Delhi", "India", "Asia/Kolkata"),
-    ClockCity("Dubai", "UAE", "Asia/Dubai"),
-    ClockCity("Singapore", "Singapore", "Asia/Singapore"),
-    ClockCity("Tokyo", "Japan", "Asia/Tokyo"),
-    ClockCity("London", "United Kingdom", "Europe/London"),
-    ClockCity("Paris", "France", "Europe/Paris"),
-    ClockCity("New York", "USA", "America/New_York"),
-    ClockCity("Los Angeles", "USA", "America/Los_Angeles"),
-    ClockCity("Sydney", "Australia", "Australia/Sydney")
-)
+private val worldTimeZones: List<String> by lazy {
+    ZoneId.getAvailableZoneIds().sorted()
+}
 
 @Composable
 fun WorldClockCard() {
     var tick by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var expanded by remember { mutableStateOf(false) }
+    var search by remember { mutableStateOf("") }
     val context = LocalContext.current
     val online = remember(tick) {
         val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
@@ -88,6 +79,13 @@ fun WorldClockCard() {
             delay(1000)
         }
     }
+    val matchingZones = remember(search) {
+        if (search.isBlank()) worldTimeZones else worldTimeZones.filter { zone ->
+            zone.contains(search.trim(), ignoreCase = true) ||
+                zone.substringAfterLast('/').replace('_', ' ').contains(search.trim(), ignoreCase = true)
+        }
+    }
+    val shownZones = if (expanded || search.isNotBlank()) matchingZones.take(200) else matchingZones.take(5)
     Card(colors = CardDefaults.cardColors(containerColor = WorldPanel), shape = RoundedCornerShape(22.dp)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -98,19 +96,37 @@ fun WorldClockCard() {
                 Icon(if (online) Icons.Default.Wifi else Icons.Default.WifiOff, null, tint = if (online) Color(0xFF75D69A) else WorldGold)
                 Text(if (online) appText("online", Locale.getDefault().language) else appText("offline", Locale.getDefault().language), color = if (online) Color(0xFF75D69A) else WorldGold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }
-            val shown = if (expanded) clockCities else clockCities.take(5)
-            shown.forEach { city ->
-                val time = remember(tick, city.zone) { ZonedDateTime.now(ZoneId.of(city.zone)) }
+            OutlinedTextField(
+                value = search,
+                onValueChange = { search = it },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                label = { Text("Search city or time zone") },
+                placeholder = { Text("e.g. Kathmandu, Tokyo, America") },
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+                    focusedBorderColor = WorldGold, unfocusedBorderColor = WorldMuted,
+                    focusedLabelColor = WorldGold, unfocusedLabelColor = WorldMuted,
+                    cursorColor = WorldGold
+                )
+            )
+            Text("${worldTimeZones.size} available time zones · device time-zone database", color = WorldMuted, fontSize = 11.sp)
+            shownZones.forEach { zoneId ->
+                val time = remember(tick, zoneId) { ZonedDateTime.now(ZoneId.of(zoneId)) }
+                val cityName = zoneId.substringAfterLast('/').replace('_', ' ')
                 Row(Modifier.fillMaxWidth().background(WorldInk, RoundedCornerShape(14.dp)).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(city.name, color = Color.White, fontWeight = FontWeight.SemiBold)
-                        Text(city.country + " · " + time.format(DateTimeFormatter.ofPattern("EEE, dd MMM", Locale.getDefault())), color = WorldMuted, fontSize = 11.sp)
+                        Text(cityName, color = Color.White, fontWeight = FontWeight.SemiBold)
+                        Text(zoneId + " · " + time.format(DateTimeFormatter.ofPattern("EEE, dd MMM", Locale.getDefault())), color = WorldMuted, fontSize = 11.sp)
                     }
-                    Text(time.format(DateTimeFormatter.ofPattern("hh:mm:ss a", Locale.getDefault())), color = WorldGold, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text(time.format(DateTimeFormatter.ofPattern("HH:mm:ss", Locale.getDefault())), color = WorldGold, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 }
             }
+            if (matchingZones.isEmpty()) {
+                Text("No matching time zone. Try a city or region name.", color = WorldMuted, fontSize = 12.sp)
+            }
             TextButton(onClick = { expanded = !expanded }, modifier = Modifier.align(Alignment.End)) {
-                Text(if (expanded) appText("show_less", Locale.getDefault().language) else appText("show_all", Locale.getDefault().language), color = WorldGold)
+                Text(if (expanded) "Show fewer time zones" else "Show all time zones", color = WorldGold)
             }
             Text(appText("world_note", Locale.getDefault().language), color = WorldMuted, fontSize = 11.sp)
         }
