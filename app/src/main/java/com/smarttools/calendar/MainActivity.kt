@@ -1341,9 +1341,12 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String) {
     }
     val wallpaperManager = remember(context) { android.app.WallpaperManager.getInstance(context) }
     var wallpaperApplied by remember {
-        mutableStateOf(runCatching { wallpaperManager.wallpaperInfo?.serviceName?.endsWith("GoldenClockWallpaperService") == true }.getOrDefault(false))
+        mutableStateOf(runCatching { wallpaperManager.wallpaperInfo?.serviceName?.let { it.endsWith("VideoClockWallpaperService") || it.endsWith("GoldenClockWallpaperService") } == true }.getOrDefault(false))
     }
     var wallpaperActionStatus by remember { mutableStateOf("") }
+    var videoGenerating by remember { mutableStateOf(false) }
+    var videoWallpaperStatus by remember { mutableStateOf("") }
+    val wallpaperScope = rememberCoroutineScope()
     var showWallpaperSetupHelp by remember { mutableStateOf(false) }
     var wallpaperTarget by remember {
         mutableStateOf(context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE).getString("wallpaper_target", "BOTH") ?: "BOTH")
@@ -1669,6 +1672,40 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String) {
                     }
                 }
             }
+            OutlinedButton(
+                onClick = {
+                    if (!videoGenerating) {
+                        videoGenerating = true
+                        videoWallpaperStatus = if (appLanguage == "hi") "फोन पर वीडियो तैयार हो रहा है…" else "Generating video on this phone…"
+                        wallpaperScope.launch {
+                            val result = runCatching {
+                                withContext(Dispatchers.IO) {
+                                    ClockVideoGenerator.generate(context.applicationContext, selectedWallpaperStyle)
+                                }
+                            }
+                            videoGenerating = false
+                            videoWallpaperStatus = result.fold(
+                                { file -> if (appLanguage == "hi") "वीडियो सेव हो गया (${file.length() / 1024} KB)। अब वॉलपेपर लागू करें।" else "Video saved (${file.length() / 1024} KB). Apply it as wallpaper." },
+                                { error -> if (appLanguage == "hi") "वीडियो नहीं बन सका: ${error.message ?: "त्रुटि"}" else "Video generation failed: ${error.message ?: "error"}" }
+                            )
+                        }
+                    }
+                },
+                enabled = !videoGenerating,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                if (videoGenerating) {
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                    Spacer(Modifier.width(8.dp))
+                } else {
+                    Icon(Icons.Default.Movie, null)
+                    Spacer(Modifier.width(8.dp))
+                }
+                Text(if (appLanguage == "hi") "वीडियो वॉलपेपर बनाएँ" else "Create video wallpaper")
+            }
+            if (videoWallpaperStatus.isNotBlank()) {
+                Text(videoWallpaperStatus, color = if (videoWallpaperStatus.contains("failed", true) || videoWallpaperStatus.contains("नहीं", true)) Color(0xFFFF8A80) else Accent, fontSize = 12.sp)
+            }
             if (showWallpaperSetupHelp) {
                 androidx.compose.material3.AlertDialog(
                     onDismissRequest = { showWallpaperSetupHelp = false },
@@ -1703,7 +1740,7 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String) {
                             showWallpaperSetupHelp = false
                             val wallpaperIntent = Intent(android.app.WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).apply {
                                 putExtra(android.app.WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT,
-                                    android.content.ComponentName(context, GoldenClockWallpaperService::class.java))
+                                    android.content.ComponentName(context, VideoClockWallpaperService::class.java))
                             }
                             runCatching { context.startActivity(wallpaperIntent) }
                                 .onFailure { chimeStatus = appText("wallpaper_open_failed", appLanguage) }
