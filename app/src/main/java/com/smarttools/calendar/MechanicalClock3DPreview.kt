@@ -53,6 +53,7 @@ private class Clock3DRenderer(private val styleProvider: () -> String) : GLSurfa
     private val vp = FloatArray(16)
     private val mvp = FloatArray(16)
     private val accent = floatArrayOf(0.95f, 0.66f, 0.25f, 1f)
+    private var lastStyle = ""
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         GLES20.glClearColor(0.025f, 0.035f, 0.055f, 1f)
@@ -99,7 +100,11 @@ private class Clock3DRenderer(private val styleProvider: () -> String) : GLSurfa
             style.contains("SILVER", true) || style.contains("PLATINUM", true) -> floatArrayOf(.72f,.82f,.91f,1f)
             else -> floatArrayOf(.96f,.68f,.28f,1f)
         }
-        System.arraycopy(palette, 0, accent, 0, 4)
+        if (style != lastStyle) {
+            System.arraycopy(palette, 0, accent, 0, 4)
+            buildMeshes()
+            lastStyle = style
+        }
         Matrix.multiplyMM(vp, 0, projection, 0, view, 0)
         GLES20.glUseProgram(program)
         draw("shadow", 0f, 0f, 0f, 0f, 1f)
