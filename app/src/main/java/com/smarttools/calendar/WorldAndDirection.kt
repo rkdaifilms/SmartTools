@@ -180,7 +180,7 @@ private val offlinePlaces = listOf(
 )
 
 @Composable
-fun DirectionFinderCard(language: String = language) {
+fun DirectionFinderCard(language: String = Locale.getDefault().language) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val placesStore = remember(context) { LocalPlacesStore(context) }
