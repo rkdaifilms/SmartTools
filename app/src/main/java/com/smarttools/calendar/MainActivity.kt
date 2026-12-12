@@ -1326,14 +1326,6 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String) {
     }
     var chimeStatus by remember { mutableStateOf(appText("chime_off", appLanguage)) }
     val wallpaperStyles = listOf(
-        "GOLD" to "01 · Royal Gold", "SILVER" to "02 · Silver", "NEON" to "03 · Neon",
-        "CLASSIC" to "04 · Classic", "MIDNIGHT" to "05 · Midnight", "SPORT" to "06 · Sport",
-        "SAPPHIRE" to "07 · Sapphire", "ROSE" to "08 · Rose Gold", "EMERALD" to "09 · Emerald",
-        "COPPER" to "10 · Copper", "PLATINUM" to "11 · Platinum", "RUBY" to "12 · Ruby",
-        "AMETHYST" to "13 · Amethyst", "ICE" to "14 · Ice Crystal", "CARBON" to "15 · Carbon",
-        "BRONZE" to "16 · Bronze", "OCEAN" to "17 · Ocean", "FOREST" to "18 · Forest",
-        "SUNSET" to "19 · Sunset", "ARCTIC" to "20 · Arctic", "ROYAL" to "21 · Royal",
-        "ONYX" to "22 · Onyx", "PEARL" to "23 · Pearl", "LAVA" to "24 · Lava",
         "GOLD" to "001 · Royal Gold",
         "SILVER" to "002 · Silver",
         "NEON" to "003 · Neon",
@@ -1438,6 +1430,7 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String) {
     var selectedWallpaperStyle by remember {
         mutableStateOf(context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE).getString("wallpaper_style", "GOLD") ?: "GOLD")
     }
+    var wallpaperThemeSearch by remember { mutableStateOf("") }
     var selectedClockMode by remember {
         mutableStateOf(context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE).getString("clock_mode", "ANALOG") ?: "ANALOG")
     }
@@ -1748,12 +1741,21 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String) {
                     if (photoStatus.isNotBlank()) Text(photoStatus, color = if (photoStatus == appText("photo_save_failed", appLanguage)) Color(0xFFFF8A80) else Accent, fontSize = 12.sp)
                     Divider(color = Color(0xFF52627D).copy(alpha = .55f))
                     Text(appText("choose_theme", appLanguage), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    OutlinedTextField(
+                        value = wallpaperThemeSearch,
+                        onValueChange = { wallpaperThemeSearch = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        placeholder = { Text("Search 100 clock themes", color = Muted) },
+                        colors = smartInputColors()
+                    )
+                    Text("Selected: " + (wallpaperStyles.firstOrNull { it.first == selectedWallpaperStyle }?.second ?: selectedWallpaperStyle), color = Accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     androidx.compose.foundation.layout.FlowRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        wallpaperStyles.forEach { (key, label) ->
+                        wallpaperStyles.filter { it.second.contains(wallpaperThemeSearch, ignoreCase = true) }.forEach { (key, label) ->
                             FilterChip(
                                 selected = selectedWallpaperStyle == key,
                                 onClick = {
