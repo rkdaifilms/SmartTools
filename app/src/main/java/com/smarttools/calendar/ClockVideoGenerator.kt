@@ -37,6 +37,7 @@ object ClockVideoGenerator {
         val output = File(context.filesDir, "clock_wallpaper_${safeName(styleId)}.mp4")
         val temporary = File(context.filesDir, output.name + ".partial")
         runCatching { temporary.delete() }
+        activeTrack = -1
 
         val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, WIDTH, HEIGHT).apply {
             setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
@@ -120,6 +121,7 @@ object ClockVideoGenerator {
                 MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
                     val track = muxer.addTrack(codec.outputFormat)
                     muxer.start()
+                    activeTrack = track
                     onFormat(track, true)
                 }
                 MediaCodec.INFO_OUTPUT_BUFFERS_CHANGED -> Unit
