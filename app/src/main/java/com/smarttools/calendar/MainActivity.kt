@@ -1428,7 +1428,17 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String) {
         "GRAPHITE_5" to "098 · Graphite Edition",
         "MINT_5" to "099 · Mint Edition",
         "BURGUNDY_5" to "100 · Burgundy Edition"
-    )
+    ).map { item ->
+        val modelCode = item.first.hashCode().ushr(1)
+        val modelFamilies = listOf(
+            "Imperial Ornament", "Compass Royale", "Skeleton Gear", "Diamond Sovereign",
+            "Guilloche Master", "Celestial Astrolabe", "Floral Empress", "Turbo Chronograph",
+            "Art Deco Prestige", "Cyber Orbit"
+        )
+        val family = modelFamilies[modelCode % modelFamilies.size]
+        val edition = modelCode / modelFamilies.size % 10 + 1
+        item.first to "$family · Edition $edition"
+    }
     var selectedWallpaperStyle by remember {
         mutableStateOf(context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE).getString("wallpaper_style", "GOLD") ?: "GOLD")
     }
