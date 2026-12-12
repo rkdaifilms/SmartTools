@@ -854,6 +854,10 @@ private fun CalendarScreen(appLanguage: String) {
     }
     var countryMenu by remember { mutableStateOf(false) }
     var countrySearch by remember { mutableStateOf("") }
+    var calendarSystem by remember {
+        mutableStateOf(calendarPreferences.getString("calendar_system", "auto") ?: "auto")
+    }
+    var calendarSystemMenu by remember { mutableStateOf(false) }
     var countries by remember {
         mutableStateOf(Locale.getISOCountries().mapNotNull { code ->
             val name = Locale("", code).getDisplayCountry(calendarLocale)
@@ -923,6 +927,44 @@ private fun CalendarScreen(appLanguage: String) {
                                         }
                                     )
                                 }
+                        }
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("Calendar system", color = Muted, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                Box {
+                    TextButton(onClick = { calendarSystemMenu = true }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) {
+                        Text(
+                            when (calendarSystem) {
+                                "islamic" -> "Islamic"
+                                "hebrew" -> "Hebrew"
+                                "chinese" -> "Chinese"
+                                "buddhist" -> "Buddhist"
+                                "indian" -> "Indian National"
+                                else -> "Auto / Gregorian"
+                            },
+                            color = Accent,
+                            fontSize = 12.sp
+                        )
+                    }
+                    DropdownMenu(expanded = calendarSystemMenu, onDismissRequest = { calendarSystemMenu = false }) {
+                        listOf(
+                            "auto" to "Auto / Gregorian",
+                            "islamic" to "Islamic (Hijri)",
+                            "hebrew" to "Hebrew",
+                            "chinese" to "Chinese",
+                            "buddhist" to "Buddhist",
+                            "indian" to "Indian National"
+                        ).forEach { (code, label) ->
+                            DropdownMenuItem(
+                                text = { Text(label) },
+                                onClick = {
+                                    calendarSystem = code
+                                    calendarPreferences.edit().putString("calendar_system", code).apply()
+                                    calendarSystemMenu = false
+                                }
+                            )
                         }
                     }
                 }
@@ -1004,6 +1046,16 @@ private fun CalendarScreen(appLanguage: String) {
             Text(appText("selected_date", Locale.getDefault().language), color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
             Text(selectedDate.dayOfWeek.getDisplayName(TextStyle.FULL, calendarLocale), color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
             Text(selectedDate.format(java.time.format.DateTimeFormatter.ofPattern("dd MMMM yyyy", calendarLocale)), color = Muted)
+            if (calendarSystem != "auto") {
+                val alternateDate = remember(selectedDate, calendarSystem, appLanguage) {
+                    formatAlternateCalendarDate(selectedDate, calendarSystem, calendarLocale)
+                }
+                if (alternateDate != null) {
+                    Text(alternateDate, color = Color(0xFF9FE3FF), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                } else {
+                    Text("This calendar system needs Android 7.0 or newer.", color = Muted, fontSize = 11.sp)
+                }
+            }
             publicHolidays[selectedDate.toString()].orEmpty().forEach { Text("• " + it.substringBefore(" · "), color = Accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
             if (selectedBs != null) {
                 Text("विक्रम संवत: " + selectedBs.toLongString(lang = Lang.NEPALI), color = Color.White, fontSize = 16.sp)
