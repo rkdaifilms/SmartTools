@@ -435,7 +435,7 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
             if (settingsOpen) settingsOpen = false else goBackOneTab()
         }
         Scaffold(containerColor = Ink, bottomBar = {
-            NavigationBar(containerColor = Panel) {
+            NavigationBar(containerColor = Color(0xFF111B2D), tonalElevation = 0.dp) {
                 val icons = listOf(Icons.Default.CalendarMonth, Icons.Default.Calculate, Icons.Default.AccessTime, Icons.Default.Apps)
                 tabs.forEachIndexed { i, label ->
                     NavigationBarItem(selected = tab == i, onClick = {
@@ -449,11 +449,11 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
                     },
                         icon = { Icon(icons[i], contentDescription = label) },
                         label = { Text(label, fontSize = 10.sp) },
-                        colors = NavigationBarItemDefaults.colors(selectedIconColor = Accent, indicatorColor = Ink, selectedTextColor = Accent, unselectedTextColor = Muted))
+                        colors = NavigationBarItemDefaults.colors(selectedIconColor = Accent, indicatorColor = Color(0xFF263650), selectedTextColor = Accent, unselectedTextColor = Muted))
                 }
             }
         }) { padding ->
-            Column(Modifier.fillMaxSize().padding(padding).imePadding().background(Brush.verticalGradient(listOf(Color(0xFF17233B), Ink))).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 14.dp)) {
+            Column(Modifier.fillMaxSize().padding(padding).imePadding().background(Ink).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (tabHistory.isNotBlank()) {
                         IconButton(onClick = { goBackOneTab() }) {
@@ -463,17 +463,17 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
                     Image(
                         painter = painterResource(id = R.drawable.ic_launcher_foreground),
                         contentDescription = "SmartTools compass and utility logo",
-                        modifier = Modifier.size(54.dp)
+                        modifier = Modifier.size(42.dp)
                     )
-                    Column(Modifier.weight(1f)) {
-                        Text("SMART TOOLS", color = Accent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-                        Text(tabs[tab], color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("SMARTTOOLS", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                        Text(tabs[tab], color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                     }
                     IconButton(onClick = { settingsOpen = true }) {
                         Icon(Icons.Default.Settings, contentDescription = "Settings & Privacy", tint = Accent, modifier = Modifier.size(27.dp))
                     }
                 }
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.height(10.dp))
                 when (tab) {
                     0 -> CalendarScreen(appLanguage)
                     1 -> CalculatorScreen()
