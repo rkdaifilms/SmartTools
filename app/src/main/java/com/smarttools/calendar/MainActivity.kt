@@ -235,7 +235,7 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
                     0 -> CalendarScreen(appLanguage)
                     1 -> CalculatorScreen()
                     2 -> ClockScreen(onSpeak, appLanguage)
-                    else -> ToolsScreen()
+                    else -> ToolsScreen(appLanguage)
                 }
             }
         }
@@ -1540,7 +1540,7 @@ private fun ConversationSideCard(
 }
 
 @Composable
-private fun ToolsScreen() {
+private fun ToolsScreen(language: String) {
     val context = LocalContext.current
     var amount by remember { mutableStateOf("1") }
     var from by remember { mutableStateOf("USD") }
@@ -1552,7 +1552,7 @@ private fun ToolsScreen() {
     val scope = rememberCoroutineScope()
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        DirectionFinderCard(appLanguage)
+        DirectionFinderCard(language)
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(appText("currency", Locale.getDefault().language), color = Accent, fontWeight = FontWeight.Bold, fontSize = 18.sp)
