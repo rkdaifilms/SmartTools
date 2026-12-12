@@ -5,12 +5,12 @@ import android.opengl.GLES20
 import android.opengl.GLSurfaceView
 import android.opengl.Matrix
 import androidx.compose.runtime.Composable
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
-import androidx.lifecycle.ViewTreeLifecycleOwner
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
@@ -26,10 +26,19 @@ import kotlin.math.sin
  */
 @Composable
 internal fun MechanicalClock3DPreview(spec: ClockModelSpec, modifier: Modifier = Modifier) {
+    val lifecycleOwner = LocalLifecycleOwner.current
     AndroidView(
         modifier = modifier,
-        factory = { context -> Clock3DGlSurface(context).apply { clockModel = spec } },
-        update = { it.clockModel = spec }
+        factory = { context ->
+            Clock3DGlSurface(context).apply {
+                clockModel = spec
+                bindLifecycle(lifecycleOwner)
+            }
+        },
+        update = {
+            it.clockModel = spec
+            it.bindLifecycle(lifecycleOwner)
+        }
     )
 }
 
@@ -54,15 +63,26 @@ private class Clock3DGlSurface(context: Context) : GLSurfaceView(context) {
         preserveEGLContextOnPause = true
     }
 
-    override fun onAttachedToWindow() {
-        super.onAttachedToWindow()
-        val owner = ViewTreeLifecycleOwner.get(this) ?: return
+    fun bindLifecycle(owner: LifecycleOwner) {
+        if (attachedLifecycleOwner === owner) return
+        attachedLifecycleOwner?.lifecycle?.removeObserver(lifecycleObserver)
         attachedLifecycleOwner = owner
         owner.lifecycle.addObserver(lifecycleObserver)
         if (owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
             resumeGlSafely()
         } else {
             pauseGlSafely()
+        }
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        attachedLifecycleOwner?.let { owner ->
+            if (owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                resumeGlSafely()
+            } else {
+                pauseGlSafely()
+            }
         }
     }
 
