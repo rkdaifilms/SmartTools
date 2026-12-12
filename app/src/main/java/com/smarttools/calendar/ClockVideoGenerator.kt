@@ -20,8 +20,6 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
 import java.time.LocalDateTime
-import kotlin.math.cos
-import kotlin.math.sin
 
 /**
  * Creates a short, silent AVC loop entirely on-device.
@@ -75,19 +73,20 @@ object ClockVideoGenerator {
             renderer.exportOffsetY = (0.5f - clockY) * 1.75f
             val frameCount = FPS * DURATION_SECONDS
             val capturedTime = LocalDateTime.now()
-            for (frame in 0 until frameCount) {
-                val frameTime = capturedTime.plusNanos(frame * 1_000_000_000L / FPS)
-                val bitmap = renderBackdrop(styleId, background)
-                try {
+            // The backdrop is static for this clip. Reuse one bitmap for every encoded frame.
+            val backdropBitmap = renderBackdrop(styleId, background)
+            try {
+                for (frame in 0 until frameCount) {
+                    val frameTime = capturedTime.plusNanos(frame * 1_000_000_000L / FPS)
                     GLES20.glClear(GLES20.GL_DEPTH_BUFFER_BIT)
-                    eglWindow.draw(bitmap)
-                } finally {
-                    bitmap.recycle()
+                    eglWindow.draw(backdropBitmap)
+                    renderer.exportTime = frameTime
+                    renderer.onDrawFrame(null)
+                    eglWindow.swap(frame * 1_000_000_000L / FPS)
+                    drain(encoder, outputMuxer, muxerState, false)
                 }
-                renderer.exportTime = frameTime
-                renderer.onDrawFrame(null)
-                eglWindow.swap(frame * 1_000_000_000L / FPS)
-                drain(encoder, outputMuxer, muxerState, false)
+            } finally {
+                backdropBitmap.recycle()
             }
             encoder.signalEndOfInputStream()
             val deadline = System.nanoTime() + 15_000_000_000L
@@ -194,105 +193,6 @@ object ClockVideoGenerator {
         return bitmap
     }
 
-    private fun renderFrame(styleId: String, frame: Int, total: Int, background: Bitmap?, clockX: Float, clockY: Float, clockScale: Float, capturedTime: LocalDateTime): Bitmap {
-        val bitmap = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        val palette = palette(styleId)
-        if (background != null && !background.isRecycled) {
-            drawCenterCrop(canvas, background)
-            canvas.drawRect(0f, 0f, WIDTH.toFloat(), HEIGHT.toFloat(), Paint().apply { color = Color.argb(75, 0, 0, 0) })
-        } else canvas.drawColor(palette.first)
-        val cx = WIDTH * clockX
-        val cy = HEIGHT * clockY
-        val radius = 275f * clockScale
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 8f }
-        paint.color = palette.second
-        canvas.drawCircle(cx, cy, radius + 24f, paint)
-        paint.strokeWidth = 3f
-        canvas.drawCircle(cx, cy, radius + 10f, paint)
-        paint.color = Color.argb(110, 255, 255, 255)
-        canvas.drawCircle(cx, cy, radius - 12f, paint)
-        paint.style = Paint.Style.FILL
-        paint.color = palette.third
-        canvas.drawCircle(cx, cy, radius - 20f, paint)
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = 2f
-        for (i in 0 until 60) {
-            val a = Math.PI * i / 30.0
-            val inner = radius - if (i % 5 == 0) 48f else 30f
-            val outer = radius - 12f
-            paint.color = if (i % 5 == 0) palette.second else Color.argb(150, 220, 220, 220)
-            paint.strokeWidth = if (i % 5 == 0) 5f else 2f
-            canvas.drawLine(
-                cx + cos(a).toFloat() * inner, cy + sin(a).toFloat() * inner,
-                cx + cos(a).toFloat() * outer, cy + sin(a).toFloat() * outer, paint
-            )
-        }
-        // Fine inner guilloche rings and raised hour numerals add dial depth.
-        paint.color = Color.argb(90, 255, 255, 255)
-        paint.strokeWidth = 1.5f
-        for (ring in 1..5) {
-            canvas.drawCircle(cx, cy, radius * (0.22f + ring * 0.075f), paint)
-        }
-        val numeralPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE
-            textAlign = Paint.Align.CENTER
-            textSize = radius * 0.105f
-            typeface = android.graphics.Typeface.create("serif", android.graphics.Typeface.BOLD)
-            setShadowLayer(5f, 1f, 2f, Color.BLACK)
-        }
-        for (number in 1..12) {
-            val a = Math.PI * number / 6.0 - Math.PI / 2.0
-            val nx = cx + cos(a).toFloat() * radius * 0.66f
-            val ny = cy + sin(a).toFloat() * radius * 0.66f + numeralPaint.textSize * 0.34f
-            canvas.drawText(number.toString(), nx, ny, numeralPaint)
-        }
-        // A small date aperture at six o'clock.
-        val dateRect = RectF(cx - radius * 0.17f, cy + radius * 0.69f, cx + radius * 0.17f, cy + radius * 0.79f)
-        paint.style = Paint.Style.FILL
-        paint.color = Color.rgb(5, 10, 18)
-        canvas.drawRoundRect(dateRect, 8f, 8f, paint)
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = 2f
-        paint.color = palette.second
-        canvas.drawRoundRect(dateRect, 8f, 8f, paint)
-        paint.style = Paint.Style.FILL
-        paint.color = Color.WHITE
-        paint.textAlign = Paint.Align.CENTER
-        paint.textSize = radius * 0.045f
-        canvas.drawText(capturedTime.format(java.time.format.DateTimeFormatter.ofPattern("dd MMM")), cx, cy + radius * 0.755f, paint)
-
-        // Slowly orbiting jewel markers give the exported loop visible motion.
-        val phase = frame.toFloat() / total * (Math.PI * 2.0).toFloat()
-        for (i in 0 until 4) {
-            val a = phase + i * (Math.PI / 2.0).toFloat()
-            paint.color = palette.second
-            canvas.drawCircle(cx + cos(a).toFloat() * radius * 0.75f, cy + sin(a).toFloat() * radius * 0.75f, radius * 0.027f, paint)
-        }
-        val fractionalSecond = capturedTime.second + capturedTime.nano / 1_000_000_000f
-        val minuteValue = capturedTime.minute + fractionalSecond / 60f
-        val hourValue = capturedTime.hour % 12 + minuteValue / 60f
-        val hourAngle = (hourValue / 12f * (2.0 * Math.PI) - Math.PI / 2.0).toFloat()
-        val minuteAngle = (minuteValue / 60f * (2.0 * Math.PI) - Math.PI / 2.0).toFloat()
-        val secondAngle = (fractionalSecond / 60f * (2.0 * Math.PI) - Math.PI / 2.0).toFloat()
-        paint.color = Color.WHITE
-        paint.strokeWidth = radius * 0.045f
-        paint.strokeCap = Paint.Cap.ROUND
-        canvas.drawLine(cx, cy, cx + cos(hourAngle) * radius * 0.43f, cy + sin(hourAngle) * radius * 0.43f, paint)
-        paint.color = palette.second
-        paint.strokeWidth = radius * 0.027f
-        canvas.drawLine(cx, cy, cx + cos(minuteAngle) * radius * 0.64f, cy + sin(minuteAngle) * radius * 0.64f, paint)
-        paint.color = Color.rgb(255, 80, 80)
-        paint.strokeWidth = maxOf(2f, radius * 0.009f)
-        canvas.drawLine(cx, cy, cx + cos(secondAngle) * radius * 0.78f, cy + sin(secondAngle) * radius * 0.78f, paint)
-        paint.style = Paint.Style.FILL
-        paint.color = palette.second
-        canvas.drawCircle(cx, cy, radius * 0.05f, paint)
-        paint.color = Color.WHITE
-        canvas.drawCircle(cx, cy, radius * 0.018f, paint)
-        return bitmap
-    }
-
     /** Center-crops user photos so the wallpaper keeps the original aspect ratio. */
     private fun drawCenterCrop(canvas: Canvas, bitmap: Bitmap) {
         val sourceWidth = bitmap.width.toFloat()
@@ -336,6 +236,7 @@ object ClockVideoGenerator {
         private val window: android.opengl.EGLSurface
         private val program: Int
         private val texture: Int
+        private var textureInitialized = false
         private val vertices: FloatBuffer = ByteBuffer.allocateDirect(16 * 4)
             .order(ByteOrder.nativeOrder()).asFloatBuffer().apply {
                 put(floatArrayOf(-1f,-1f,0f,1f, 1f,-1f,1f,1f, -1f,1f,0f,0f, 1f,1f,1f,0f)); position(0)
@@ -368,7 +269,12 @@ object ClockVideoGenerator {
         fun draw(bitmap: Bitmap) {
             EGL14.eglMakeCurrent(display,window,window,context)
             GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,texture)
-            android.opengl.GLUtils.texImage2D(GLES20.GL_TEXTURE_2D,0,bitmap,0)
+            if (textureInitialized) {
+                android.opengl.GLUtils.texSubImage2D(GLES20.GL_TEXTURE_2D,0,0,0,bitmap)
+            } else {
+                android.opengl.GLUtils.texImage2D(GLES20.GL_TEXTURE_2D,0,bitmap,0)
+                textureInitialized = true
+            }
             GLES20.glUseProgram(program)
             vertices.position(0)
             val pos = GLES20.glGetAttribLocation(program,"aPosition")
