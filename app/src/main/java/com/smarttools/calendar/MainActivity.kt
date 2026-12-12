@@ -2454,7 +2454,7 @@ private fun InteractiveClockWallpaperPreview(
             val dateBox = android.graphics.RectF(cx - radius * .22f, cy + radius * .68f, cx + radius * .22f, cy + radius * .79f)
             val datePaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
                 color = android.graphics.Color.rgb(8, 13, 22)
-                style = android.graphics.Paint.Style.FILL
+                this.style = android.graphics.Paint.Style.FILL
             }
             native.drawRoundRect(dateBox, radius * .025f, radius * .025f, datePaint)
             datePaint.color = metal.copy(alpha = .9f).toArgb()
