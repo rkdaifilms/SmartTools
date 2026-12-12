@@ -41,7 +41,7 @@ class GoldenClockWallpaperService : WallpaperService() {
         private val drawTask = object : Runnable {
             override fun run() {
                 drawClock()
-                if (visible) handler.postDelayed(this, 1000L)
+                if (visible) handler.postDelayed(this, 100L)
             }
         }
 
@@ -317,10 +317,39 @@ class GoldenClockWallpaperService : WallpaperService() {
             paint.textSize = radius * .13f
             paint.color = accent
             for (n in 1..12) {
-                val angle = Math.PI * n / 6.0 - Math.PI / 2.0
-                val nr = radius * .66f
-                canvas.drawText(n.toString(), cx + cos(angle).toFloat() * nr, cy + sin(angle).toFloat() * nr + paint.textSize * .34f, paint)
+                // Keep the six-o'clock position clear for the integrated time sub-dial.
+                if (n != 6) {
+                    val angle = Math.PI * n / 6.0 - Math.PI / 2.0
+                    val nr = radius * .66f
+                    canvas.drawText(n.toString(), cx + cos(angle).toFloat() * nr, cy + sin(angle).toFloat() * nr + paint.textSize * .34f, paint)
+                }
             }
+            // A recessed, legible time window integrated into the lower part of the watch face.
+            paint.style = Paint.Style.FILL
+            val timeWindow = RectF(
+                cx - radius * .49f, cy + radius * .605f,
+                cx + radius * .49f, cy + radius * .785f
+            )
+            paint.color = Color.argb(220, 7, 12, 20)
+            canvas.drawRoundRect(timeWindow, radius * .075f, radius * .075f, paint)
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = radius * .008f
+            paint.shader = android.graphics.LinearGradient(
+                timeWindow.left, timeWindow.top, timeWindow.right, timeWindow.bottom,
+                intArrayOf(Color.WHITE, accent, Color.rgb(86, 55, 22)),
+                null, android.graphics.Shader.TileMode.CLAMP
+            )
+            canvas.drawRoundRect(timeWindow, radius * .075f, radius * .075f, paint)
+            paint.shader = null
+            paint.style = Paint.Style.FILL
+            paint.textAlign = Paint.Align.CENTER
+            paint.typeface = android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.BOLD)
+            paint.textSize = radius * .105f
+            paint.color = Color.WHITE
+            canvas.drawText(
+                now.format(java.time.format.DateTimeFormatter.ofPattern("hh:mm:ss a", Locale.getDefault())),
+                cx, cy + radius * .725f, paint
+            )
             fun hand(value: Float, max: Float, length: Float, stroke: Float, color: Int) {
                 val angle = value / max * (2.0 * Math.PI) - Math.PI / 2.0
                 val ex = cx + cos(angle).toFloat() * radius * length
@@ -341,9 +370,9 @@ class GoldenClockWallpaperService : WallpaperService() {
                 canvas.drawLine(cx - radius * .004f, cy - radius * .004f, ex - radius * .004f, ey - radius * .004f, paint)
                 paint.style = Paint.Style.FILL
             }
-            hand(now.hour % 12 + now.minute / 60f, 12f, .46f, radius * .055f, hourColor)
-            hand(now.minute + now.second / 60f, 60f, .67f, radius * .032f, minuteColor)
-            hand(now.second.toFloat(), 60f, .78f, radius * .012f, secondColor)
+            hand(now.hour % 12 + now.minute / 60f + now.second / 3600f, 12f, .46f, radius * .055f, hourColor)
+            hand(now.minute + now.second / 60f + now.nano / 60_000_000_000f, 60f, .67f, radius * .032f, minuteColor)
+            hand(now.second + now.nano / 1_000_000_000f, 60f, .78f, radius * .012f, secondColor)
             paint.style = Paint.Style.FILL
             paint.setShadowLayer(radius * .025f, 0f, radius * .012f, Color.BLACK)
             paint.shader = android.graphics.RadialGradient(
@@ -360,13 +389,8 @@ class GoldenClockWallpaperService : WallpaperService() {
             paint.textAlign = Paint.Align.CENTER
             paint.typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
             paint.color = accent
-            paint.textSize = w * .073f
-            if (clockMode == "ANALOG") {
-                canvas.drawText(now.format(java.time.format.DateTimeFormatter.ofPattern("hh:mm:ss a", Locale.getDefault())), cx, h * .78f, paint)
-            } else {
-                paint.textSize = w * .034f
-                canvas.drawText("DIGITAL TIMEPIECE", cx, h * .78f, paint)
-            }
+            // Time is displayed inside the watch face (analog sub-dial or digital display),
+            // never as a duplicate line beneath the watch.
             paint.textSize = w * .034f
             paint.color = Color.LTGRAY
             canvas.drawText(now.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, dd MMMM yyyy", Locale.getDefault())), cx, h * .835f, paint)
