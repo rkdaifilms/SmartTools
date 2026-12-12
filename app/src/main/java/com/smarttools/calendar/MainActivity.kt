@@ -39,6 +39,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.core.content.ContextCompat
 import androidx.compose.ui.graphics.Brush
@@ -183,7 +185,11 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
     LaunchedEffect(appLanguage) { Locale.setDefault(Locale.forLanguageTag(appLanguage)) }
     val tabKeys = listOf("calendar", "calculator", "clock", "tools")
     val tabs = tabKeys.map { appText(it, appLanguage) }
-    CompositionLocalProvider(LocalDensity provides androidx.compose.ui.unit.Density(density.density, density.fontScale * appFontScale)) {
+    val layoutDirection = if (appLanguage == "ur" || appLanguage == "ar" || appLanguage == "fa" || appLanguage == "he") LayoutDirection.Rtl else LayoutDirection.Ltr
+    CompositionLocalProvider(
+        LocalDensity provides androidx.compose.ui.unit.Density(density.density, density.fontScale * appFontScale),
+        LocalLayoutDirection provides layoutDirection
+    ) {
     MaterialTheme(colorScheme = darkColorScheme(
         primary = Accent, background = Ink, surface = Panel,
         onPrimary = Ink, onBackground = Color.White, onSurface = Color.White
