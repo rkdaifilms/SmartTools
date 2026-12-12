@@ -68,7 +68,8 @@ object ClockVideoGenerator {
             val frameCount = FPS * DURATION_SECONDS
             val capturedTime = LocalDateTime.now()
             for (frame in 0 until frameCount) {
-                val bitmap = renderFrame(styleId, frame, frameCount, background, clockX, clockY, clockScale, capturedTime)
+                val frameTime = capturedTime.plusNanos(frame * 1_000_000_000L / FPS)
+                val bitmap = renderFrame(styleId, frame, frameCount, background, clockX, clockY, clockScale, frameTime)
                 try {
                     eglWindow.draw(bitmap, frame * 1_000_000_000L / FPS)
                 } finally {
@@ -234,12 +235,12 @@ object ClockVideoGenerator {
             paint.color = palette.second
             canvas.drawCircle(cx + cos(a).toFloat() * radius * 0.75f, cy + sin(a).toFloat() * radius * 0.75f, radius * 0.027f, paint)
         }
-        val hourValue = capturedTime.hour % 12 + capturedTime.minute / 60f
-        val minuteValue = capturedTime.minute + capturedTime.second / 60f
+        val fractionalSecond = capturedTime.second + capturedTime.nano / 1_000_000_000f
+        val minuteValue = capturedTime.minute + fractionalSecond / 60f
+        val hourValue = capturedTime.hour % 12 + minuteValue / 60f
         val hourAngle = (hourValue / 12f * (2.0 * Math.PI) - Math.PI / 2.0).toFloat()
         val minuteAngle = (minuteValue / 60f * (2.0 * Math.PI) - Math.PI / 2.0).toFloat()
-        val seconds = frame.toFloat() / FPS
-        val secondAngle = (seconds * Math.PI / 2.0 - Math.PI / 2.0).toFloat()
+        val secondAngle = (fractionalSecond / 60f * (2.0 * Math.PI) - Math.PI / 2.0).toFloat()
         paint.color = Color.WHITE
         paint.strokeWidth = radius * 0.045f
         paint.strokeCap = Paint.Cap.ROUND
