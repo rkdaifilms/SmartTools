@@ -38,8 +38,8 @@ dependencies {
     implementation("io.github.sanamhub:nepdate-patro:1.0.0")
     implementation("com.google.mlkit:translate:17.0.3")
     // Real-time physically based 3D rendering and glTF 2.0 model loading.
-    implementation("com.google.android.filament:filament-android:1.81.2")
-    implementation("com.google.android.filament:gltfio-android:1.81.2")
+    implementation("com.google.android.filament:filament-android:1.56.0")
+    implementation("com.google.android.filament:gltfio-android:1.56.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
     testImplementation("junit:junit:4.13.2")
 }
