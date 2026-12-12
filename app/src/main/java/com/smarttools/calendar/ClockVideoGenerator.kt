@@ -52,6 +52,11 @@ object ClockVideoGenerator {
         var track = -1
         var muxerStarted = false
         var sawEos = false
+        val prefs = context.getSharedPreferences("smarttools_clock", Context.MODE_PRIVATE)
+        val background = prefs.getString("clock_photo_file", null)?.let { path -> runCatching { BitmapFactory.decodeFile(path) }.getOrNull() }
+        val clockX = prefs.getFloat("wallpaper_clock_x", 0.5f).coerceIn(0.12f, 0.88f)
+        val clockY = prefs.getFloat("wallpaper_clock_y", 0.39f).coerceIn(0.16f, 0.78f)
+        val clockScale = prefs.getFloat("wallpaper_clock_scale", 1f).coerceIn(0.45f, 1.35f)
         try {
             encoder.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
             inputSurface = encoder.createInputSurface()
@@ -60,7 +65,7 @@ object ClockVideoGenerator {
             egl = EglWindow(inputSurface)
             val frameCount = FPS * DURATION_SECONDS
             for (frame in 0 until frameCount) {
-                val bitmap = renderFrame(styleId, frame, frameCount)
+                val bitmap = renderFrame(styleId, frame, frameCount, background, clockX, clockY, clockScale)
                 try {
                     egl.draw(bitmap, frame * 1_000_000_000L / FPS)
                 } finally {
@@ -90,6 +95,7 @@ object ClockVideoGenerator {
             inputSurface = null
             encoder.stop()
             encoder.release()
+            background?.recycle()
             check(temporary.isFile && temporary.length() > 20_000L) { "Generated video is empty" }
             if (output.exists()) output.delete()
             check(temporary.renameTo(output)) { "Could not save generated MP4" }
@@ -103,6 +109,7 @@ object ClockVideoGenerator {
             runCatching { encoder.stop() }
             runCatching { encoder.release() }
             temporary.delete()
+            background?.recycle()
             throw error
         }
     }
@@ -147,14 +154,17 @@ object ClockVideoGenerator {
 
     @Volatile private var activeTrack: Int = -1
 
-    private fun renderFrame(styleId: String, frame: Int, total: Int): Bitmap {
+    private fun renderFrame(styleId: String, frame: Int, total: Int, background: Bitmap?, clockX: Float, clockY: Float, clockScale: Float): Bitmap {
         val bitmap = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val palette = palette(styleId)
-        canvas.drawColor(palette.first)
-        val cx = WIDTH / 2f
-        val cy = HEIGHT / 2f
-        val radius = 275f
+        if (background != null && !background.isRecycled) {
+            canvas.drawBitmap(background, null, RectF(0f, 0f, WIDTH.toFloat(), HEIGHT.toFloat()), null)
+            canvas.drawRect(0f, 0f, WIDTH.toFloat(), HEIGHT.toFloat(), Paint().apply { color = Color.argb(75, 0, 0, 0) })
+        } else canvas.drawColor(palette.first)
+        val cx = WIDTH * clockX
+        val cy = HEIGHT * clockY
+        val radius = 275f * clockScale
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 8f }
         paint.color = palette.second
         canvas.drawCircle(cx, cy, radius + 24f, paint)
