@@ -97,20 +97,29 @@ internal fun ProfessionalCalculatorTools() {
     Text(appText("calculator_lab", Locale.getDefault().language), color = ProAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
     Text(appText("calculator_sub", Locale.getDefault().language), color = ProMuted, fontSize = 12.sp)
     Spacer(Modifier.height(8.dp))
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        listOf("Scientific", "Engineering").forEach { tool ->
-            TextButton(onClick = { selectedTool = tool }, modifier = Modifier.weight(1f)) {
-                Text(when (tool) {
-                    "Scientific" -> appText("scientific", Locale.getDefault().language)
-                    "Engineering" -> appText("engineering_tab", Locale.getDefault().language)
-                    "Statistics" -> appText("statistics_tab", Locale.getDefault().language)
-                    else -> appText("date_tab", Locale.getDefault().language)
-                }, color = if (selectedTool == tool) ProAccent else Color.White, fontSize = 11.sp)
-            }
-        }
-        listOf("Statistics", "Date").forEach { tool ->
-            TextButton(onClick = { selectedTool = tool }, modifier = Modifier.weight(1f)) {
-                Text(tool, color = if (selectedTool == tool) ProAccent else Color.White, fontSize = 11.sp)
+    val uiLanguage = Locale.getDefault().language
+    val toolLabels = when (uiLanguage) {
+        "hi" -> listOf("विज्ञान", "इंजीनियरिंग", "आँकड़े", "तारीख")
+        "ne" -> listOf("विज्ञान", "इन्जिनियरिङ", "तथ्याङ्क", "मिति")
+        "bn" -> listOf("বিজ্ঞান", "ইঞ্জিনিয়ারিং", "পরিসংখ্যান", "তারিখ")
+        "ur" -> listOf("سائنس", "انجینئرنگ", "اعداد", "تاریخ")
+        else -> listOf("Scientific", "Eng", "Stats", "Date")
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        listOf("Scientific", "Engineering", "Statistics", "Date").forEachIndexed { index, tool ->
+            TextButton(
+                onClick = { selectedTool = tool },
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(horizontal = 2.dp, vertical = 8.dp)
+            ) {
+                Text(
+                    toolLabels[index],
+                    color = if (selectedTool == tool) ProAccent else Color.White,
+                    fontSize = 10.sp,
+                    fontWeight = if (selectedTool == tool) FontWeight.Bold else FontWeight.Medium,
+                    maxLines = 1,
+                    softWrap = false
+                )
             }
         }
     }
@@ -148,7 +157,7 @@ internal fun ProfessionalCalculatorTools() {
                         }.getOrElse { it.message ?: "Conversion failed" }
                     }, modifier = Modifier.fillMaxWidth()) { Text(appText("convert_units", Locale.getDefault().language)) }
                     if (unitResult.isNotBlank()) Text(unitResult, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                    Text("Includes length, mass, temperature, pressure, energy, power and angle. Verify critical engineering results independently.", color = ProMuted, fontSize = 11.sp)
+                    Text("Length · mass · temperature · pressure · energy · power · angle", color = ProMuted, fontSize = 11.sp)
                 }
                 "Statistics" -> {
                     Text(appText("statistics", Locale.getDefault().language), color = ProAccent, fontWeight = FontWeight.Bold)
@@ -187,7 +196,7 @@ internal fun ProfessionalCalculatorTools() {
             }
         }
     }
-    Text("Professional note: these are general-purpose math and conversion tools, not a substitute for validated engineering sign-off, medical diagnosis, or medication/dosage decisions.", color = ProMuted, fontSize = 11.sp)
+    Text("General-purpose calculations · verify critical results.", color = ProMuted, fontSize = 11.sp)
 }
 
 @Composable
