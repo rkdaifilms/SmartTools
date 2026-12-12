@@ -187,7 +187,9 @@ class GoldenClockWallpaperService : WallpaperService() {
             val w = canvas.width.toFloat()
             val h = canvas.height.toFloat()
             val prefs = this@GoldenClockWallpaperService.getSharedPreferences("smarttools_clock", Context.MODE_PRIVATE)
-            val style = prefs.getString("wallpaper_style", "GOLD") ?: "GOLD"
+            val selectedStyleKey = prefs.getString("wallpaper_style", "GOLD") ?: "GOLD"
+            val selectedModel = ClockModelCatalog.models.firstOrNull { it.id == selectedStyleKey }
+            val style = selectedModel?.paletteKey ?: selectedStyleKey
             val appLocale = selectedClockLocale(this@GoldenClockWallpaperService)
             val now = LocalDateTime.now()
             val clockX = prefs.getFloat("wallpaper_clock_x", 0.5f).coerceIn(0.12f, 0.88f)
@@ -529,11 +531,11 @@ class GoldenClockWallpaperService : WallpaperService() {
             paint.color = Color.argb(190, 8, 13, 22)
             canvas.drawCircle(cx, cy, radius * .105f, paint)
 
-            // 100 model identities are rendered as ten genuinely different dial architectures,
-            // each with ten detail variations. Geometry changes, not just the paint palette.
-            val modelCode = style.hashCode().ushr(1)
+            // Each catalogue entry selects a stable geometry seed. The 200 blueprints vary
+            // the ten procedural dial families across twenty distinct detail configurations.
+            val modelCode = selectedModel?.layoutCode ?: style.hashCode().ushr(1)
             val dialFamily = modelCode % 10
-            val detailVariant = (modelCode / 10) % 10
+            val detailVariant = modelCode / 10
             val dialGold = accent
             val detailPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.STROKE
