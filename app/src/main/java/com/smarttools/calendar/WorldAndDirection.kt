@@ -13,8 +13,6 @@ import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.hardware.GeomagneticField
 import android.view.WindowManager
-import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -71,11 +69,6 @@ fun WorldClockCard(language: String = Locale.getDefault().language) {
     val displayLocale = remember(language) { Locale.forLanguageTag(language) }
     val datePattern = remember(displayLocale) { DateTimeFormatter.ofPattern("EEE, dd MMM", displayLocale) }
     val timePattern = remember(displayLocale) { DateTimeFormatter.ofPattern("HH:mm:ss", displayLocale) }
-    val online = remember(tick) {
-        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-        val network = cm.activeNetwork
-        network != null && cm.getNetworkCapabilities(network)?.let { it.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) && it.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) } == true
-    }
     LaunchedEffect(Unit) {
         while (true) {
             tick = System.currentTimeMillis()
@@ -91,13 +84,9 @@ fun WorldClockCard(language: String = Locale.getDefault().language) {
     val shownZones = if (expanded || search.isNotBlank()) matchingZones else matchingZones.take(5)
     Card(colors = CardDefaults.cardColors(containerColor = WorldPanel), shape = RoundedCornerShape(22.dp)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(appText("world", language), color = WorldGold, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
-                    Text(appText("world_sub", language), color = WorldMuted, fontSize = 12.sp)
-                }
-                Icon(if (online) Icons.Default.Wifi else Icons.Default.WifiOff, null, tint = if (online) Color(0xFF75D69A) else WorldGold)
-                Text(if (online) appText("online", language) else appText("offline", language), color = if (online) Color(0xFF75D69A) else WorldGold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(appText("world", language), color = WorldGold, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp)
+                Text(appText("world_sub", language), color = WorldMuted, fontSize = 12.sp)
             }
             OutlinedTextField(
                 value = search,
