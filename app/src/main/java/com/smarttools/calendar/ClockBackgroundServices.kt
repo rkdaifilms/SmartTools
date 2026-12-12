@@ -189,9 +189,12 @@ class GoldenClockWallpaperService : WallpaperService() {
             val style = prefs.getString("wallpaper_style", "GOLD") ?: "GOLD"
             val appLocale = selectedClockLocale(this@GoldenClockWallpaperService)
             val now = LocalDateTime.now()
-            val cx = w / 2f
-            val cy = h * 0.39f
-            val radius = min(w * 0.40f, h * 0.285f)
+            val clockX = prefs.getFloat("wallpaper_clock_x", 0.5f).coerceIn(0.12f, 0.88f)
+            val clockY = prefs.getFloat("wallpaper_clock_y", 0.39f).coerceIn(0.16f, 0.78f)
+            val clockScale = prefs.getFloat("wallpaper_clock_scale", 1f).coerceIn(0.45f, 1.35f)
+            val cx = w * clockX
+            val cy = h * clockY
+            val radius = min(w * 0.40f, h * 0.285f) * clockScale
             val bg: Int
             val face: Int
             val accent: Int
