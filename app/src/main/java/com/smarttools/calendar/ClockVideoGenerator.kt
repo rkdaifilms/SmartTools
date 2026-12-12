@@ -70,6 +70,9 @@ object ClockVideoGenerator {
             renderer.onSurfaceCreated(null, null)
             renderer.onSurfaceChanged(null, WIDTH, HEIGHT)
             renderer.preserveColorBuffer = true
+            renderer.exportScale = clockScale
+            renderer.exportOffsetX = (clockX - 0.5f) * 1.55f
+            renderer.exportOffsetY = (0.5f - clockY) * 1.75f
             val frameCount = FPS * DURATION_SECONDS
             val capturedTime = LocalDateTime.now()
             for (frame in 0 until frameCount) {
