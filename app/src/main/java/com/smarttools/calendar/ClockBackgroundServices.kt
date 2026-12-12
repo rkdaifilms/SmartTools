@@ -29,6 +29,21 @@ import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
 
+
+internal fun spokenTimePrefix(languageTag: String): String = when (languageTag.substringBefore('-').lowercase(Locale.ROOT)) {
+    "hi" -> "अभी समय है "
+    "ne" -> "अहिलेको समय "
+    "bn" -> "এখন সময় "
+    "ur" -> "اب وقت ہے "
+    else -> "The time is "
+}
+
+private fun selectedClockLocale(context: Context): Locale {
+    val language = context.getSharedPreferences("smarttools_settings", Context.MODE_PRIVATE)
+        .getString("app_language", "en") ?: "en"
+    return Locale.forLanguageTag(language)
+}
+
 class GoldenClockWallpaperService : WallpaperService() {
     override fun onCreateEngine(): Engine = GoldenClockEngine()
 
@@ -172,6 +187,7 @@ class GoldenClockWallpaperService : WallpaperService() {
             val h = canvas.height.toFloat()
             val prefs = this@GoldenClockWallpaperService.getSharedPreferences("smarttools_clock", Context.MODE_PRIVATE)
             val style = prefs.getString("wallpaper_style", "GOLD") ?: "GOLD"
+            val appLocale = selectedClockLocale(this@GoldenClockWallpaperService)
             val now = LocalDateTime.now()
             val cx = w / 2f
             val cy = h * 0.39f
@@ -297,10 +313,10 @@ class GoldenClockWallpaperService : WallpaperService() {
                 paint.typeface = android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.BOLD)
                 paint.color = accent
                 paint.textSize = radius * .39f
-                canvas.drawText(now.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm", Locale.getDefault())), cx, cy + radius * .12f, paint)
+                canvas.drawText(now.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm", appLocale)), cx, cy + radius * .12f, paint)
                 paint.color = secondColor
                 paint.textSize = radius * .17f
-                canvas.drawText(now.format(java.time.format.DateTimeFormatter.ofPattern("ss", Locale.getDefault())), cx, cy + radius * .39f, paint)
+                canvas.drawText(now.format(java.time.format.DateTimeFormatter.ofPattern("ss", appLocale)), cx, cy + radius * .39f, paint)
             } else {
                 for (i in 0 until 60) {
                     val angle = Math.PI * i / 30.0 - Math.PI / 2.0
@@ -347,7 +363,7 @@ class GoldenClockWallpaperService : WallpaperService() {
             paint.textSize = radius * .105f
             paint.color = Color.WHITE
             canvas.drawText(
-                now.format(java.time.format.DateTimeFormatter.ofPattern("hh:mm:ss a", Locale.getDefault())),
+                now.format(java.time.format.DateTimeFormatter.ofPattern("hh:mm:ss a", appLocale)),
                 cx, cy + radius * .905f, paint
             )
             fun hand(value: Float, max: Float, length: Float, stroke: Float, color: Int) {
@@ -393,7 +409,7 @@ class GoldenClockWallpaperService : WallpaperService() {
             // never as a duplicate line beneath the watch.
             paint.textSize = w * .034f
             paint.color = Color.LTGRAY
-            canvas.drawText(now.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, dd MMMM yyyy", Locale.getDefault())), cx, h * .835f, paint)
+            canvas.drawText(now.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, dd MMMM yyyy", appLocale)), cx, h * .835f, paint)
             paint.textSize = w * .027f
             paint.color = minor
             canvas.drawText("SMARTTOOLS  •  " + style + " EDITION", cx, h * .90f, paint)
@@ -426,12 +442,19 @@ class HourlyChimeReceiver : BroadcastReceiver() {
         ensureHourlyChimeScheduled(context)
 
         val pendingResult = goAsync()
-        val spokenTime = "The time is " + LocalDateTime.now()
-            .format(java.time.format.DateTimeFormatter.ofPattern("hh:mm:ss a", Locale.getDefault()))
+        val appLocale = selectedClockLocale(context)
+        val spokenTime = spokenTimePrefix(appLocale.toLanguageTag()) + LocalDateTime.now()
+            .format(java.time.format.DateTimeFormatter.ofPattern("hh:mm:ss a", appLocale))
         lateinit var engine: TextToSpeech
         engine = TextToSpeech(context.applicationContext) { result ->
             if (result == TextToSpeech.SUCCESS) {
-                val language = engine.setLanguage(Locale.getDefault())
+                var language = engine.setLanguage(appLocale)
+                var phrase = spokenTime
+                if (language == TextToSpeech.LANG_MISSING_DATA || language == TextToSpeech.LANG_NOT_SUPPORTED) {
+                    language = engine.setLanguage(appLocale)
+                    phrase = "The time is " + LocalDateTime.now()
+                        .format(java.time.format.DateTimeFormatter.ofPattern("hh:mm:ss a", appLocale))
+                }
                 if (language == TextToSpeech.LANG_MISSING_DATA || language == TextToSpeech.LANG_NOT_SUPPORTED) {
                     engine.shutdown()
                     pendingResult.finish()
@@ -447,7 +470,7 @@ class HourlyChimeReceiver : BroadcastReceiver() {
                             pendingResult.finish()
                         }
                     })
-                    engine.speak(spokenTime, TextToSpeech.QUEUE_FLUSH, null, "smarttools-hourly-chime")
+                    engine.speak(phrase, TextToSpeech.QUEUE_FLUSH, null, "smarttools-hourly-chime")
                 }
             } else {
                 engine.shutdown()
