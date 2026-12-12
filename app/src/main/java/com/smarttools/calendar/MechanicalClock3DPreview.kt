@@ -80,7 +80,7 @@ private class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) :
         position = GLES20.glGetAttribLocation(program, "aPosition")
         color = GLES20.glGetAttribLocation(program, "aColor")
         mvpHandle = GLES20.glGetUniformLocation(program, "uMvp")
-        buildMeshes()
+        buildMeshes(modelProvider())
     }
 
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
