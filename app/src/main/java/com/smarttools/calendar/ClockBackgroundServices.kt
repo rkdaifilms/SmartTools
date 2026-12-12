@@ -11,6 +11,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.graphics.Path
+import android.graphics.PointF
 import androidx.exifinterface.media.ExifInterface
 import android.graphics.RectF
 import android.net.Uri
