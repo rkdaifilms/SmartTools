@@ -60,6 +60,10 @@ import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.google.android.gms.tasks.Task
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 import org.json.JSONObject
 import com.google.mlkit.common.model.DownloadConditions
 import com.google.mlkit.nl.translate.Translation
@@ -110,6 +114,185 @@ private val smartInputTextStyle
     )
 
 
+private val runtimeUiTranslations = mutableStateMapOf<String, String>()
+private val uiTranslationKeys = listOf(
+    "calendar",
+    "today",
+    "search_country",
+    "selected_date",
+    "hour",
+    "minute",
+    "second",
+    "speak_time",
+    "hourly_chime",
+    "photo_clock",
+    "choose_theme",
+    "speak",
+    "translation",
+    "from_iso",
+    "to_iso",
+    "search_language",
+    "text_to_translate",
+    "regional_calendar_description",
+    "calculator",
+    "clock",
+    "tools",
+    "settings",
+    "app_language",
+    "text_size",
+    "privacy",
+    "about",
+    "done",
+    "your_tools",
+    "features",
+    "fast_simple",
+    "history",
+    "clear",
+    "currency",
+    "amount",
+    "convert",
+    "translator",
+    "regional_calendar",
+    "world",
+    "world_sub",
+    "show_less",
+    "show_all",
+    "world_note",
+    "direction",
+    "direction_sub",
+    "saved_places",
+    "location_permission",
+    "stop_gps",
+    "start_gps",
+    "refresh",
+    "destination_hint",
+    "offline_places",
+    "selected",
+    "save_place",
+    "waiting_direction",
+    "need_gps",
+    "waiting_signal",
+    "compass_note",
+    "open_map",
+    "no_sensor",
+    "calculator_lab",
+    "calculator_sub",
+    "scientific",
+    "expression",
+    "calculate",
+    "unit_converter",
+    "value",
+    "convert_units",
+    "statistics",
+    "numbers_hint",
+    "analyze",
+    "birthday_calc",
+    "birth_date",
+    "calculate_age",
+    "calendar_reminders",
+    "reminder_hint",
+    "reminder_name",
+    "reminder_time",
+    "save_reminder",
+    "saved_reminders",
+    "birthday_events",
+    "birthday_sub",
+    "person_name",
+    "birth_date_format",
+    "save_birthday",
+    "no_birthdays",
+    "birthday_today",
+    "person_name",
+    "bearing_note",
+    "engineering_tab",
+    "statistics_tab",
+    "date_tab",
+    "category",
+    "from",
+    "to",
+    "functions_note",
+    "birth_format_note",
+    "calendar_language",
+    "calendar_language_note",
+    "daily_rates",
+    "regional_description",
+    "reminder_date_label",
+    "reminder_permission_note",
+    "reminder_saved_status",
+    "reminder_failed_status",
+    "reminder_name_required",
+    "reminder_time_format",
+    "reminder_future_required",
+    "reminder_deleted_status",
+    "reminder_delete_action",
+    "reminder_device_note",
+    "birthday_name_required",
+    "birthday_date_invalid",
+    "birthday_duplicate",
+    "birthday_born",
+    "birthday_next",
+    "birthday_in_days",
+    "birthday_delete",
+    "birthday_device_note",
+    "listen",
+    "online",
+    "offline",
+    "location_wait",
+    "offline_search_hint",
+    "location_granted",
+    "location_denied",
+    "location_permission_missing",
+    "location_service_missing",
+    "location_enable_phone",
+    "last_location",
+    "gps_fix",
+    "gps_disabled",
+    "gps_stale",
+    "searching_location",
+    "saved_place_selected",
+    "destination_selected",
+    "destination_compass",
+    "place_not_found",
+    "online_search_unavailable",
+    "offline_place_selected",
+    "place_saved",
+    "place_save_failed",
+    "destination_label",
+    "gps_source_good",
+    "gps_source_medium",
+    "gps_source_weak",
+    "analog",
+    "digital",
+    "hourly_announce",
+    "photo_dial_note",
+    "photo_gesture_note",
+    "clock_face_note",
+    "live_wallpaper_note",
+    "scientific_note",
+    "conversation_title",
+    "conversation_subtitle",
+    "conversation_mode",
+    "single_mode",
+    "swap",
+    "translation_direction",
+    "translate_send",
+    "offline_translation_note",
+    "translation_other_side"
+)
+
+private suspend fun <T> Task<T>.awaitSmartTools(): T =
+    suspendCancellableCoroutine { continuation ->
+        addOnSuccessListener { value ->
+            if (continuation.isActive) continuation.resume(value)
+        }
+        addOnFailureListener { failure ->
+            if (continuation.isActive) continuation.resumeWithException(failure)
+        }
+        addOnCanceledListener {
+            if (continuation.isActive) continuation.cancel()
+        }
+    }
+
 internal fun appText(key: String, language: String): String {
     val translations = mapOf(
         "en" to mapOf("calendar" to "Calendar", "today" to "Today", "search_country" to "Search country", "selected_date" to "SELECTED DATE", "hour" to "HOUR", "minute" to "MINUTE", "second" to "SECOND", "speak_time" to "Speak current time", "hourly_chime" to "Announce time every hour", "photo_clock" to "Your photo clock", "choose_theme" to "Choose your 3D clock theme", "speak" to "Speak", "translation" to "Translation", "from_iso" to "From (ISO code)", "to_iso" to "To (ISO code)", "search_language" to "Search language", "text_to_translate" to "Text to translate", "regional_calendar_description" to "Choose from 200+ countries supported by the global holiday directory. National and regional holidays are shown when available.", "calculator" to "Calculator", "clock" to "Smart Clock", "tools" to "Tools", "settings" to "Settings & Privacy", "app_language" to "App language", "text_size" to "Text size", "privacy" to "Privacy", "about" to "About SmartTools", "done" to "Done", "your_tools" to "Your daily tools,\\none simple place", "features" to "Calendar • Clock • Calculator • Compass • Translator", "fast_simple" to "FAST  •  SIMPLE  •  OFFLINE READY", "history" to "Calculation History", "clear" to "Clear", "currency" to "Currency Converter", "amount" to "Amount", "convert" to "Convert", "translator" to "Translator", "regional_calendar" to "Regional Calendar", "world" to "World Clock", "world_sub" to "Live local time in cities around the world", "show_less" to "Show fewer cities", "show_all" to "Show all cities", "world_note" to "Uses your phone clock and time-zone database; works offline.", "direction" to "Direction Finder", "direction_sub" to "Choose a destination · see direction and distance", "saved_places" to "Places saved on this phone", "location_permission" to "Allow location permission for your current location, direction and distance.", "stop_gps" to "Stop GPS", "start_gps" to "Start GPS", "refresh" to "Refresh", "destination_hint" to "Where to go? Search city / place", "offline_places" to "Available offline places", "selected" to "Selected", "save_place" to "Save this place on phone", "waiting_direction" to "Waiting for direction…", "need_gps" to "GPS location needed for distance", "waiting_signal" to "Waiting for compass / GPS signal", "compass_note" to "This is straight-line distance and compass direction, not road navigation. Keep phone level and calibrate compass.", "open_map" to "Open route in map", "no_sensor" to "Rotation Vector compass sensor is unavailable on this phone; GPS direction and distance may still work.", "calculator_lab" to "Professional Calculator Lab", "calculator_sub" to "Scientific • Engineering • Statistics • Date & birthday", "scientific" to "Advanced scientific expression", "expression" to "Expression", "calculate" to "Calculate", "unit_converter" to "Engineering unit converter", "value" to "Value", "convert_units" to "Convert units", "statistics" to "Statistics & data analysis", "numbers_hint" to "Numbers separated by commas or spaces", "analyze" to "Analyze data", "birthday_calc" to "Date, age & birthday weekday", "birth_date" to "Date of birth", "calculate_age" to "Calculate age & birthday", "calendar_reminders" to "Calendar Events", "reminder_hint" to "Set a phone reminder for the selected date. No internet needed.", "reminder_name" to "Reminder name", "reminder_time" to "Time (24-hour HH:mm)", "save_reminder" to "Save reminder", "saved_reminders" to "Saved reminders", "birthday_events" to "Personal Birthdays", "birthday_sub" to "Save birthdays on this device and see the next upcoming date.", "person_name" to "Person's name", "birth_date_format" to "Birth date (YYYY-MM-DD)", "save_birthday" to "Save birthday", "no_birthdays" to "No birthdays saved yet.", "birthday_today" to "Birthday today!", "person_name" to "Person's name", "bearing_note" to "Destination bearing: {bearing}° · arrow moves as phone rotates", "engineering_tab" to "Engineering", "statistics_tab" to "Statistics", "date_tab" to "Date", "category" to "Category", "from" to "From", "to" to "To", "functions_note" to "Scientific functions; trigonometry uses degrees.", "birth_format_note" to "Enter a birth date in YYYY-MM-DD format.", "calendar_language" to "Calendar Language", "calendar_language_note" to "Choose a language above the Calendar tab to change calendar labels.", "daily_rates" to "Daily reference rates · Cached for 24 hours", "regional_description" to "Public, bank, school and regional holidays are shown when supplied by the source.", "reminder_date_label" to "Date:", "reminder_permission_note" to "Reminder saved, but notification permission is off. Allow it in Settings.", "reminder_saved_status" to "Reminder saved and scheduled on this phone.", "reminder_failed_status" to "The time has passed or the reminder could not be saved.", "reminder_name_required" to "Enter a reminder name.", "reminder_time_format" to "Enter time as HH:mm, for example 09:30.", "reminder_future_required" to "Choose a future date and time.", "reminder_deleted_status" to "Reminder deleted.", "reminder_delete_action" to "Delete reminder", "reminder_device_note" to "Reminders are saved locally. Alarms do not ring while the phone is off; remaining reminders are rescheduled after it turns on.", "birthday_name_required" to "Enter a name.", "birthday_date_invalid" to "Enter a valid past date in YYYY-MM-DD format.", "birthday_duplicate" to "This birthday is already saved.", "birthday_born" to "Born:", "birthday_next" to "Next:", "birthday_in_days" to "In {days} days", "birthday_delete" to "Delete birthday", "birthday_device_note" to "Birthday data stays on this device. Upcoming dates appear in the app; system notifications are not enabled.", "listen" to "Listen", "online" to "ONLINE", "offline" to "OFFLINE", "location_wait" to "Waiting for location…", "offline_search_hint" to "Choose a place from the offline city list or search online.", "location_granted" to "Location permission granted. Starting GPS.", "location_denied" to "Location permission is required for direction and distance.", "location_permission_missing" to "Location permission not granted.", "location_service_missing" to "Location service is unavailable on this device.", "location_enable_phone" to "Turn on phone Location; allow Precise Location for accurate GPS.", "last_location" to "Last known location found · waiting for a new GPS fix…", "gps_fix" to "Searching for GPS fix… Move to an open sky for a better signal.", "gps_disabled" to "GPS is off · location updates are paused to save battery.", "gps_stale" to "No GPS update for 30 seconds · displayed location may be old.", "searching_location" to "Searching for a new GPS location…", "saved_place_selected" to "Saved place selected on this phone.", "destination_selected" to "Destination selected: {place}", "destination_compass" to "Destination selected · compass now points in that direction.", "place_not_found" to "Place not found. Check the name or turn on internet.", "online_search_unavailable" to "Online search is unavailable. Check internet or choose an offline place.", "offline_place_selected" to "Offline place selected: {place}", "place_saved" to "Place saved on this phone.", "place_save_failed" to "Could not save this place.", "destination_label" to "Destination:", "gps_source_good" to "{source} good · accuracy about ±{accuracy} metres", "gps_source_medium" to "{source} moderate · accuracy about ±{accuracy} metres", "gps_source_weak" to "{source} weak · accuracy about ±{accuracy} metres", "analog" to "Analog", "digital" to "Digital", "hourly_announce" to "Announce time every hour", "photo_dial_note" to "Your photo appears only inside the circular clock dial. The rest of the phone wallpaper stays unchanged.", "photo_gesture_note" to "Pinch with two fingers to zoom and drag with one finger · ", "clock_face_note" to "Each theme shows 1–12 numerals, three hands, digital time and date.", "live_wallpaper_note" to "Live Wallpaper runs on the home screen. The clock stops when the phone is fully powered off; lock-screen display depends on device support.", "scientific_note" to "Scientific calculator: +, −, ×, ÷, powers, brackets, percent, square root, sin, cos and tan (degrees). Calculation history is saved on this device.", "conversation_title" to "LIVE CONVERSATION", "conversation_subtitle" to "Speak in your language · hear the translation in the other language", "conversation_mode" to "Conversation", "single_mode" to "Single Translate", "swap" to "Swap languages", "translation_direction" to "Translation direction", "translate_send" to "Translate and send", "offline_translation_note" to "After the model downloads, supported language pairs may translate offline. Speech recognition and voice availability depend on the device. Nepali is not currently included in this ML Kit language list.", "translation_other_side" to "Translation · other language"),
@@ -118,7 +301,7 @@ internal fun appText(key: String, language: String): String {
         "bn" to mapOf("calendar" to "ক্যালেন্ডার", "today" to "আজ", "search_country" to "দেশ খুঁজুন", "selected_date" to "নির্বাচিত তারিখ", "hour" to "ঘণ্টা", "minute" to "মিনিট", "second" to "সেকেন্ড", "speak_time" to "বর্তমান সময় বলুন", "hourly_chime" to "প্রতি ঘণ্টায় সময় জানান", "photo_clock" to "আপনার ছবির ঘড়ি", "choose_theme" to "আপনার 3D ঘড়ির থিম বেছে নিন", "speak" to "বলুন", "translation" to "অনুবাদ", "from_iso" to "থেকে (ISO কোড)", "to_iso" to "প্রতি (ISO কোড)", "search_language" to "ভাষা খুঁজুন", "text_to_translate" to "অনুবাদের জন্য লেখা", "regional_calendar_description" to "বিশ্ব ছুটির ডিরেক্টরিতে থাকা ২০০টিরও বেশি দেশ থেকে বেছে নিন। উপলব্ধ জাতীয় ও আঞ্চলিক ছুটি দেখানো হয়।", "calculator" to "ক্যালকুলেটর", "clock" to "স্মার্ট ঘড়ি", "tools" to "টুলস", "settings" to "সেটিংস ও গোপনীয়তা", "app_language" to "অ্যাপের ভাষা", "text_size" to "লেখার আকার", "privacy" to "গোপনীয়তা", "about" to "SmartTools সম্পর্কে", "done" to "সম্পন্ন", "your_tools" to "আপনার দৈনন্দিন টুলস,\\nএক জায়গায়", "features" to "ক্যালেন্ডার • ঘড়ি • ক্যালকুলেটর • কম্পাস • অনুবাদক", "fast_simple" to "দ্রুত • সহজ • অফলাইন প্রস্তুত", "history" to "গণনার ইতিহাস", "clear" to "মুছুন", "currency" to "মুদ্রা রূপান্তরক", "amount" to "পরিমাণ", "convert" to "রূপান্তর", "translator" to "অনুবাদক", "regional_calendar" to "আঞ্চলিক ক্যালেন্ডার", "world" to "বিশ্ব ঘড়ি", "world_sub" to "বিশ্বের শহরগুলোর স্থানীয় সময়", "show_less" to "কম শহর দেখান", "show_all" to "সব শহর দেখান", "world_note" to "ফোনের ঘড়ি ও টাইমজোন ব্যবহার করে; অফলাইনেও চলে।", "direction" to "দিক নির্দেশক", "direction_sub" to "গন্তব্য বেছে নিন · দিক ও দূরত্ব দেখুন", "saved_places" to "ফোনে সংরক্ষিত স্থান", "location_permission" to "বর্তমান অবস্থান, দিক ও দূরত্বের জন্য লোকেশন অনুমতি দিন।", "stop_gps" to "GPS বন্ধ", "start_gps" to "GPS শুরু", "refresh" to "রিফ্রেশ", "destination_hint" to "কোথায় যাবেন? শহর / স্থান খুঁজুন", "offline_places" to "অফলাইনে উপলভ্য স্থান", "selected" to "নির্বাচিত", "save_place" to "এই স্থান ফোনে সংরক্ষণ করুন", "waiting_direction" to "দিকের অপেক্ষায়…", "need_gps" to "দূরত্বের জন্য GPS অবস্থান প্রয়োজন", "waiting_signal" to "কম্পাস / GPS সংকেতের অপেক্ষায়", "compass_note" to "এটি সরলরেখার দূরত্ব ও কম্পাসের দিক, রাস্তার পথ নয়। ফোন সমতল রাখুন ও কম্পাস ক্যালিব্রেট করুন।", "open_map" to "ম্যাপে পথ খুলুন", "no_sensor" to "এই ফোনে কম্পাস সেন্সর নেই; GPS দিক ও দূরত্ব দেখাতে পারে।", "calculator_lab" to "প্রফেশনাল ক্যালকুলেটর ল্যাব", "calculator_sub" to "বিজ্ঞান • ইঞ্জিনিয়ারিং • পরিসংখ্যান • তারিখ ও জন্মদিন", "scientific" to "উন্নত বৈজ্ঞানিক এক্সপ্রেশন", "expression" to "এক্সপ্রেশন", "calculate" to "হিসাব করুন", "unit_converter" to "ইঞ্জিনিয়ারিং একক রূপান্তর", "value" to "মান", "convert_units" to "একক রূপান্তর", "statistics" to "পরিসংখ্যান ও ডেটা বিশ্লেষণ", "numbers_hint" to "কমা বা স্পেস দিয়ে আলাদা সংখ্যা", "analyze" to "বিশ্লেষণ", "birthday_calc" to "তারিখ, বয়স ও জন্মদিনের বার", "birth_date" to "জন্মতারিখ", "calculate_age" to "বয়স ও জন্মদিন হিসাব", "calendar_reminders" to "ক্যালেন্ডার রিমাইন্ডার", "reminder_hint" to "নির্বাচিত তারিখে ফোনে রিমাইন্ডার দিন। ইন্টারনেট লাগে না।", "reminder_name" to "রিমাইন্ডারের নাম", "reminder_time" to "সময় (24-hour HH:mm)", "save_reminder" to "রিমাইন্ডার সংরক্ষণ", "saved_reminders" to "সংরক্ষিত রিমাইন্ডার", "birthday_events" to "জন্মদিন ও ব্যক্তিগত অনুষ্ঠান", "birthday_sub" to "এই ডিভাইসে জন্মদিন সংরক্ষণ করুন এবং পরের তারিখ দেখুন।", "person_name" to "ব্যক্তির নাম", "birth_date_format" to "জন্মতারিখ (YYYY-MM-DD)", "save_birthday" to "জন্মদিন সংরক্ষণ", "no_birthdays" to "এখনও কোনো জন্মদিন সংরক্ষিত নেই।", "birthday_today" to "আজ জন্মদিন!", "person_name" to "ব্যক্তির নাম", "bearing_note" to "গন্তব্যের কোণ: {bearing}° · ফোন ঘোরালে তীর বদলাবে", "engineering_tab" to "ইঞ্জিনিয়ারিং", "statistics_tab" to "পরিসংখ্যান", "date_tab" to "তারিখ", "category" to "বিভাগ", "from" to "থেকে", "to" to "পর্যন্ত", "functions_note" to "বৈজ্ঞানিক ফাংশন; ত্রিকোণমিতি ডিগ্রিতে।", "birth_format_note" to "জন্মতারিখ YYYY-MM-DD বিন্যাসে লিখুন।", "calendar_language" to "ক্যালেন্ডারের ভাষা", "calendar_language_note" to "ক্যালেন্ডারের লেবেল বদলাতে Calendar ট্যাবের উপরে ভাষা নির্বাচন করুন।", "daily_rates" to "দৈনিক রেফারেন্স রেট · ২৪ ঘণ্টা ক্যাশ", "regional_description" to "উৎসে থাকা সরকারি, ব্যাংক, স্কুল ও আঞ্চলিক ছুটি দেখানো হয়।", "reminder_date_label" to "তারিখ:", "reminder_permission_note" to "রিমাইন্ডার সংরক্ষিত হয়েছে, তবে নোটিফিকেশন অনুমতি বন্ধ। সেটিংসে অনুমতি দিন।", "reminder_saved_status" to "রিমাইন্ডার এই ফোনে সংরক্ষিত ও নির্ধারিত হয়েছে।", "reminder_failed_status" to "সময় পেরিয়ে গেছে অথবা রিমাইন্ডার সংরক্ষণ করা যায়নি।", "reminder_name_required" to "রিমাইন্ডারের নাম লিখুন।", "reminder_time_format" to "সময় HH:mm বিন্যাসে লিখুন, যেমন 09:30।", "reminder_future_required" to "ভবিষ্যতের তারিখ ও সময় নির্বাচন করুন।", "reminder_deleted_status" to "রিমাইন্ডার মুছে ফেলা হয়েছে।", "reminder_delete_action" to "রিমাইন্ডার মুছুন", "reminder_device_note" to "রিমাইন্ডার ফোনে স্থানীয়ভাবে সংরক্ষিত হয়। ফোন বন্ধ থাকলে অ্যালার্ম বাজবে না; চালু হলে বাকি রিমাইন্ডার আবার নির্ধারিত হবে।", "birthday_name_required" to "একটি নাম লিখুন।", "birthday_date_invalid" to "YYYY-MM-DD বিন্যাসে সঠিক অতীতের তারিখ লিখুন।", "birthday_duplicate" to "এই জন্মদিন আগে থেকেই সংরক্ষিত।", "birthday_born" to "জন্ম:", "birthday_next" to "পরবর্তী:", "birthday_in_days" to "{days} দিনের মধ্যে", "birthday_delete" to "জন্মদিন মুছুন", "birthday_device_note" to "জন্মদিনের তথ্য এই ডিভাইসেই থাকে। আসন্ন তারিখ অ্যাপে দেখা যায়; সিস্টেম নোটিফিকেশন চালু নয়।", "listen" to "শুনুন", "online" to "অনলাইন", "offline" to "অফলাইন", "location_wait" to "অবস্থানের অপেক্ষা…", "offline_search_hint" to "অফলাইন শহরের তালিকা থেকে স্থান বাছুন বা অনলাইনে খুঁজুন।", "location_granted" to "অবস্থানের অনুমতি পাওয়া গেছে। GPS শুরু হচ্ছে।", "location_denied" to "দিক ও দূরত্বের জন্য অবস্থানের অনুমতি প্রয়োজন।", "location_permission_missing" to "অবস্থানের অনুমতি পাওয়া যায়নি।", "location_service_missing" to "এই ডিভাইসে অবস্থান পরিষেবা নেই।", "location_enable_phone" to "ফোনের Location চালু করুন; নির্ভুল GPS-এর জন্য Precise Location দিন।", "last_location" to "শেষ অবস্থান পাওয়া গেছে · নতুন GPS Fix-এর অপেক্ষা…", "gps_fix" to "GPS Fix খোঁজা হচ্ছে… ভালো সংকেতের জন্য খোলা আকাশের নিচে যান।", "gps_disabled" to "GPS বন্ধ · ব্যাটারি বাঁচাতে অবস্থান আপডেট থামানো হয়েছে।", "gps_stale" to "৩০ সেকেন্ড GPS আপডেট নেই · দেখানো অবস্থান পুরোনো হতে পারে।", "searching_location" to "নতুন GPS অবস্থান খোঁজা হচ্ছে…", "saved_place_selected" to "এই ফোনে সংরক্ষিত স্থান নির্বাচন করা হয়েছে।", "destination_selected" to "গন্তব্য নির্বাচন: {place}", "destination_compass" to "গন্তব্য নির্বাচন হয়েছে · কম্পাস এখন সেই দিক দেখাবে।", "place_not_found" to "স্থান পাওয়া যায়নি। নাম পরীক্ষা করুন বা ইন্টারনেট চালু করুন।", "online_search_unavailable" to "অনলাইন অনুসন্ধান নেই। ইন্টারনেট পরীক্ষা করুন অথবা অফলাইন স্থান বাছুন।", "offline_place_selected" to "অফলাইন স্থান নির্বাচন: {place}", "place_saved" to "স্থানটি ফোনে সংরক্ষিত হয়েছে।", "place_save_failed" to "স্থান সংরক্ষণ করা যায়নি।", "destination_label" to "গন্তব্য:", "gps_source_good" to "{source} ভালো · নির্ভুলতা প্রায় ±{accuracy} মিটার", "gps_source_medium" to "{source} মাঝারি · নির্ভুলতা প্রায় ±{accuracy} মিটার", "gps_source_weak" to "{source} দুর্বল · নির্ভুলতা প্রায় ±{accuracy} মিটার", "analog" to "অ্যানালগ", "digital" to "ডিজিটাল", "hourly_announce" to "প্রতি ঘণ্টায় সময় ঘোষণা করুন", "photo_dial_note" to "আপনার ছবি শুধু গোল ঘড়ির ডায়ালের ভেতরে দেখা যাবে। ফোনের বাকি ওয়ালপেপার অপরিবর্তিত থাকবে।", "photo_gesture_note" to "দুই আঙুলে জুম করুন এবং এক আঙুলে ছবি সরান · ", "clock_face_note" to "প্রতিটি থিমে ১–১২ সংখ্যা, তিনটি কাঁটা, ডিজিটাল সময় ও তারিখ থাকবে।", "live_wallpaper_note" to "Live Wallpaper হোম স্ক্রিনে চলে। ফোন পুরো বন্ধ থাকলে ঘড়ি চলে না; লক স্ক্রিনে দেখানো ডিভাইসের সমর্থনের ওপর নির্ভর করে।", "scientific_note" to "বৈজ্ঞানিক ক্যালকুলেটর: যোগ, বিয়োগ, গুণ, ভাগ, ঘাত, বন্ধনী, শতাংশ, বর্গমূল, sin, cos ও tan (ডিগ্রি)। হিস্ট্রি এই ডিভাইসে সংরক্ষিত হয়।", "conversation_title" to "লাইভ কথোপকথন", "conversation_subtitle" to "নিজের ভাষায় বলুন · অন্য ভাষায় অনুবাদ শুনুন", "conversation_mode" to "কথোপকথন", "single_mode" to "একক অনুবাদ", "swap" to "ভাষা অদলবদল", "translation_direction" to "অনুবাদের দিক", "translate_send" to "অনুবাদ করে পাঠান", "offline_translation_note" to "মডেল ডাউনলোডের পরে সমর্থিত ভাষার জোড়া অফলাইনে অনুবাদ করতে পারে। Speech recognition ও কণ্ঠস্বর ডিভাইসের ওপর নির্ভর করে। Nepali এই ML Kit তালিকায় নেই।", "translation_other_side" to "অনুবাদ · অন্য ভাষা"),
         "ur" to mapOf("calendar" to "کیلنڈر", "today" to "آج", "search_country" to "ملک تلاش کریں", "selected_date" to "منتخب تاریخ", "hour" to "گھنٹہ", "minute" to "منٹ", "second" to "سیکنڈ", "speak_time" to "موجودہ وقت بولیں", "hourly_chime" to "ہر گھنٹے وقت سنائیں", "photo_clock" to "آپ کی تصویر والی گھڑی", "choose_theme" to "اپنی 3D گھڑی کی تھیم منتخب کریں", "speak" to "بولیں", "translation" to "ترجمہ", "from_iso" to "سے (ISO کوڈ)", "to_iso" to "تک (ISO کوڈ)", "search_language" to "زبان تلاش کریں", "text_to_translate" to "ترجمے کے لیے متن", "regional_calendar_description" to "عالمی تعطیلات کی ڈائریکٹری میں دستیاب 200 سے زیادہ ممالک میں سے منتخب کریں۔ دستیاب قومی اور علاقائی تعطیلات دکھائی جاتی ہیں۔", "calculator" to "کیلکولیٹر", "clock" to "اسمارٹ گھڑی", "tools" to "ٹولز", "settings" to "ترتیبات اور رازداری", "app_language" to "ایپ کی زبان", "text_size" to "متن کا سائز", "privacy" to "رازداری", "about" to "SmartTools کے بارے میں", "done" to "مکمل", "your_tools" to "آپ کے روزمرہ ٹولز،\\nایک ہی جگہ", "features" to "کیلنڈر • گھڑی • کیلکولیٹر • کمپاس • مترجم", "fast_simple" to "تیز • آسان • آف لائن تیار", "history" to "حساب کی سرگزشت", "clear" to "صاف کریں", "currency" to "کرنسی کنورٹر", "amount" to "رقم", "convert" to "تبدیل کریں", "translator" to "مترجم", "regional_calendar" to "علاقائی کیلنڈر", "world" to "عالمی گھڑی", "world_sub" to "دنیا کے شہروں کا مقامی وقت", "show_less" to "کم شہر دکھائیں", "show_all" to "تمام شہر دکھائیں", "world_note" to "فون کی گھڑی اور ٹائم زون استعمال کرتی ہے؛ آف لائن بھی چلتی ہے۔", "direction" to "سمت تلاش کنندہ", "direction_sub" to "منزل منتخب کریں · سمت اور فاصلہ دیکھیں", "saved_places" to "فون میں محفوظ مقامات", "location_permission" to "موجودہ مقام، سمت اور فاصلے کے لیے لوکیشن کی اجازت دیں۔", "stop_gps" to "GPS بند کریں", "start_gps" to "GPS شروع کریں", "refresh" to "تازہ کریں", "destination_hint" to "کہاں جانا ہے؟ شہر / جگہ تلاش کریں", "offline_places" to "آف لائن دستیاب مقامات", "selected" to "منتخب", "save_place" to "یہ جگہ فون میں محفوظ کریں", "waiting_direction" to "سمت کا انتظار…", "need_gps" to "فاصلے کے لیے GPS مقام درکار ہے", "waiting_signal" to "کمپاس / GPS سگنل کا انتظار", "compass_note" to "یہ سیدھا فاصلہ اور کمپاس کی سمت ہے، سڑک کا راستہ نہیں۔ فون سیدھا رکھیں اور کمپاس کیلیبریٹ کریں۔", "open_map" to "نقشے میں راستہ کھولیں", "no_sensor" to "اس فون میں کمپاس سینسر دستیاب نہیں؛ GPS سمت اور فاصلہ دکھا سکتا ہے۔", "calculator_lab" to "پروفیشنل کیلکولیٹر لیب", "calculator_sub" to "سائنسی • انجینئرنگ • شماریات • تاریخ اور سالگرہ", "scientific" to "اعلیٰ سائنسی اظہار", "expression" to "اظہار", "calculate" to "حساب کریں", "unit_converter" to "انجینئرنگ یونٹ کنورٹر", "value" to "قدر", "convert_units" to "اکائیاں تبدیل کریں", "statistics" to "شماریات اور ڈیٹا تجزیہ", "numbers_hint" to "کوما یا خالی جگہ سے الگ اعداد", "analyze" to "تجزیہ کریں", "birthday_calc" to "تاریخ، عمر اور سالگرہ کا دن", "birth_date" to "تاریخ پیدائش", "calculate_age" to "عمر اور سالگرہ معلوم کریں", "calendar_reminders" to "کیلنڈر یاددہانیاں", "reminder_hint" to "منتخب تاریخ کے لیے فون میں یاددہانی لگائیں۔ انٹرنیٹ کی ضرورت نہیں۔", "reminder_name" to "یاددہانی کا نام", "reminder_time" to "وقت (24-hour HH:mm)", "save_reminder" to "یاددہانی محفوظ کریں", "saved_reminders" to "محفوظ یاددہانیاں", "birthday_events" to "سالگرہ اور ذاتی تقریبات", "birthday_sub" to "اس ڈیوائس پر سالگرہ محفوظ کریں اور اگلی تاریخ دیکھیں۔", "person_name" to "شخص کا نام", "birth_date_format" to "تاریخ پیدائش (YYYY-MM-DD)", "save_birthday" to "سالگرہ محفوظ کریں", "no_birthdays" to "ابھی کوئی سالگرہ محفوظ نہیں۔", "birthday_today" to "آج سالگرہ ہے!", "person_name" to "شخص کا نام", "bearing_note" to "منزل کا زاویہ: {bearing}° · فون گھمانے پر تیر بدلے گا", "engineering_tab" to "انجینئرنگ", "statistics_tab" to "شماریات", "date_tab" to "تاریخ", "category" to "قسم", "from" to "سے", "to" to "تک", "functions_note" to "سائنسی فنکشنز؛ مثلثیات ڈگری میں ہے۔", "birth_format_note" to "تاریخ پیدائش YYYY-MM-DD فارمیٹ میں درج کریں۔", "calendar_language" to "کیلنڈر کی زبان", "calendar_language_note" to "کیلنڈر کے لیبل بدلنے کے لیے Calendar ٹیب کے اوپر زبان منتخب کریں۔", "daily_rates" to "روزانہ حوالہ نرخ · 24 گھنٹے کیش", "regional_description" to "ماخذ میں دستیاب سرکاری، بینک، اسکول اور علاقائی تعطیلات دکھائی جاتی ہیں۔", "reminder_date_label" to "تاریخ:", "reminder_permission_note" to "یاددہانی محفوظ ہو گئی، لیکن نوٹیفکیشن اجازت بند ہے۔ سیٹنگز میں اجازت دیں۔", "reminder_saved_status" to "یاددہانی اس فون میں محفوظ اور شیڈول ہو گئی۔", "reminder_failed_status" to "وقت گزر چکا ہے یا یاددہانی محفوظ نہیں ہو سکی۔", "reminder_name_required" to "یاددہانی کا نام درج کریں۔", "reminder_time_format" to "وقت HH:mm فارمیٹ میں درج کریں، مثلاً 09:30۔", "reminder_future_required" to "مستقبل کی تاریخ اور وقت منتخب کریں۔", "reminder_deleted_status" to "یاددہانی حذف کر دی گئی۔", "reminder_delete_action" to "یاددہانی حذف کریں", "reminder_device_note" to "یاددہانیاں فون میں مقامی طور پر محفوظ ہوتی ہیں۔ فون بند ہونے پر الارم نہیں بجے گا؛ دوبارہ آن ہونے پر باقی یاددہانیاں شیڈول ہوں گی۔", "birthday_name_required" to "نام درج کریں۔", "birthday_date_invalid" to "YYYY-MM-DD فارمیٹ میں درست پچھلی تاریخ درج کریں۔", "birthday_duplicate" to "یہ سالگرہ پہلے ہی محفوظ ہے۔", "birthday_born" to "پیدائش:", "birthday_next" to "اگلی:", "birthday_in_days" to "{days} دن میں", "birthday_delete" to "سالگرہ حذف کریں", "birthday_device_note" to "سالگرہ کا ڈیٹا اسی ڈیوائس پر رہتا ہے۔ آنے والی تاریخیں ایپ میں نظر آتی ہیں؛ سسٹم نوٹیفکیشن فعال نہیں۔", "listen" to "سنیں", "online" to "آن لائن", "offline" to "آف لائن", "location_wait" to "مقام کا انتظار…", "offline_search_hint" to "آف لائن شہروں کی فہرست سے جگہ منتخب کریں یا آن لائن تلاش کریں۔", "location_granted" to "مقام کی اجازت مل گئی۔ GPS شروع ہو رہا ہے۔", "location_denied" to "سمت اور فاصلے کے لیے مقام کی اجازت ضروری ہے۔", "location_permission_missing" to "مقام کی اجازت نہیں ملی۔", "location_service_missing" to "اس ڈیوائس پر مقام کی سروس دستیاب نہیں۔", "location_enable_phone" to "فون کی Location آن کریں؛ درست GPS کے لیے Precise Location دیں۔", "last_location" to "پچھلا مقام مل گیا · نئے GPS Fix کا انتظار…", "gps_fix" to "GPS Fix تلاش ہو رہا ہے… بہتر سگنل کے لیے کھلے آسمان تلے جائیں۔", "gps_disabled" to "GPS بند ہے · بیٹری بچانے کے لیے مقام کی اپ ڈیٹس رکی ہیں۔", "gps_stale" to "30 سیکنڈ سے GPS اپ ڈیٹ نہیں · دکھایا گیا مقام پرانا ہو سکتا ہے۔", "searching_location" to "نیا GPS مقام تلاش ہو رہا ہے…", "saved_place_selected" to "فون میں محفوظ جگہ منتخب کی گئی۔", "destination_selected" to "منزل منتخب: {place}", "destination_compass" to "منزل منتخب ہو گئی · کمپاس اب اسی سمت اشارہ کرے گا۔", "place_not_found" to "جگہ نہیں ملی۔ نام چیک کریں یا انٹرنیٹ آن کریں۔", "online_search_unavailable" to "آن لائن تلاش دستیاب نہیں۔ انٹرنیٹ چیک کریں یا آف لائن جگہ منتخب کریں۔", "offline_place_selected" to "آف لائن جگہ منتخب: {place}", "place_saved" to "جگہ اس فون میں محفوظ ہو گئی۔", "place_save_failed" to "جگہ محفوظ نہیں ہو سکی۔", "destination_label" to "منزل:", "gps_source_good" to "{source} اچھا · درستگی تقریباً ±{accuracy} میٹر", "gps_source_medium" to "{source} درمیانہ · درستگی تقریباً ±{accuracy} میٹر", "gps_source_weak" to "{source} کمزور · درستگی تقریباً ±{accuracy} میٹر", "analog" to "اینالاگ", "digital" to "ڈیجیٹل", "hourly_announce" to "ہر گھنٹے وقت سنائیں", "photo_dial_note" to "آپ کی تصویر صرف گھڑی کے گول ڈائل کے اندر دکھائی دے گی۔ فون کا باقی وال پیپر تبدیل نہیں ہوگا۔", "photo_gesture_note" to "دو انگلیوں سے زوم کریں اور ایک انگلی سے تصویر سرکائیں · ", "clock_face_note" to "ہر تھیم میں 1–12 ہندسے، تین سوئیاں، ڈیجیٹل وقت اور تاریخ دکھائی دے گی۔", "live_wallpaper_note" to "Live Wallpaper ہوم اسکرین پر چلتا ہے۔ فون مکمل بند ہونے پر گھڑی نہیں چلتی؛ لاک اسکرین پر دکھائی دینا ڈیوائس کی معاونت پر منحصر ہے۔", "scientific_note" to "سائنسی کیلکولیٹر: جمع، تفریق، ضرب، تقسیم، پاور، بریکٹس، فیصد، مربع جذر، sin، cos اور tan (ڈگری)۔ ہسٹری اسی ڈیوائس پر محفوظ ہوتی ہے۔", "conversation_title" to "براہ راست گفتگو", "conversation_subtitle" to "اپنی زبان میں بولیں · دوسری زبان میں ترجمہ سنیں", "conversation_mode" to "گفتگو", "single_mode" to "صرف ترجمہ", "swap" to "زبانیں تبدیل کریں", "translation_direction" to "ترجمے کی سمت", "translate_send" to "ترجمہ کرکے بھیجیں", "offline_translation_note" to "ماڈل ڈاؤن لوڈ ہونے کے بعد معاون زبانوں کے جوڑے آف لائن ترجمہ کر سکتے ہیں۔ Speech recognition اور آواز ڈیوائس پر منحصر ہیں۔ Nepali اس ML Kit فہرست میں شامل نہیں۔", "translation_other_side" to "ترجمہ · دوسری زبان")
     )
-    return translations[language]?.get(key) ?: translations["en"]?.get(key) ?: key
+    return translations[language]?.get(key) ?: runtimeUiTranslations["$language:$key"] ?: translations["en"]?.get(key) ?: key
 }
 
 class MainActivity : ComponentActivity() {
@@ -187,7 +370,43 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
         mutableFloatStateOf(context.getSharedPreferences("smarttools_settings", android.content.Context.MODE_PRIVATE).getFloat("font_scale", 1f).coerceIn(0.85f, 1.3f))
     }
     val density = LocalDensity.current
-    LaunchedEffect(appLanguage) { Locale.setDefault(Locale.forLanguageTag(appLanguage)) }
+    LaunchedEffect(appLanguage) {
+        Locale.setDefault(Locale.forLanguageTag(appLanguage))
+        runtimeUiTranslations.clear()
+        if (appLanguage in setOf("en", "hi", "ne", "bn", "ur")) return@LaunchedEffect
+        val targetCode = when (appLanguage) {
+            "he" -> "iw"
+            "id" -> "in"
+            else -> appLanguage
+        }
+        if (targetCode !in TranslateLanguage.getAllLanguages()) return@LaunchedEffect
+        val translator = Translation.getClient(
+            TranslatorOptions.Builder()
+                .setSourceLanguage(TranslateLanguage.ENGLISH)
+                .setTargetLanguage(targetCode)
+                .build()
+        )
+        try {
+            // Keep model downloads on Wi-Fi; once installed, UI translations run locally.
+            translator.downloadModelIfNeeded(
+                DownloadConditions.Builder().requireWifi().build()
+            ).awaitSmartTools()
+            for (key in uiTranslationKeys) {
+                val source = appText(key, "en")
+                if (source.isNotBlank() && source != key) {
+                    try {
+                        runtimeUiTranslations["$appLanguage:$key"] = translator.translate(source).awaitSmartTools()
+                    } catch (_: Exception) {
+                        // A single unsupported string should not stop the rest of the UI pack.
+                    }
+                }
+            }
+        } catch (_: Exception) {
+            // Keep the English fallback visible if the model cannot be downloaded.
+        } finally {
+            translator.close()
+        }
+    }
     val tabKeys = listOf("calendar", "calculator", "clock", "tools")
     val tabs = tabKeys.map { appText(it, appLanguage) }
     val layoutDirection = if (appLanguage == "ur" || appLanguage == "ar" || appLanguage == "fa" || appLanguage == "he") LayoutDirection.Rtl else LayoutDirection.Ltr
