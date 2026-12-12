@@ -194,6 +194,7 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language) {
     var searching by remember { mutableStateOf(false) }
     var azimuth by remember { mutableFloatStateOf(0f) }
     var compassAvailable by remember { mutableStateOf(false) }
+    var compassAccuracy by remember { mutableIntStateOf(SensorManager.SENSOR_STATUS_UNRELIABLE) }
     var internetAvailable by remember { mutableStateOf(false) }
     LaunchedEffect(context) {
         val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
@@ -301,7 +302,7 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language) {
                 SensorManager.getOrientation(remapped, orientation)
                 azimuth = ((Math.toDegrees(orientation[0].toDouble()).toFloat() + 360f) % 360f)
             }
-            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) { compassAccuracy = accuracy }
         }
         if (sensor != null && trackingEnabled) manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
         onDispose { manager.unregisterListener(listener) }
@@ -351,9 +352,14 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language) {
             GeomagneticField(fix.latitude.toFloat(), fix.longitude.toFloat(), fix.altitude.toFloat(), fix.time).declination
         }.getOrDefault(0f)
     } ?: 0f
+    // Convert magnetic sensor heading to true north before comparing with GPS bearing.
     val trueHeading = (azimuth + magneticDeclination + 360f) % 360f
-    val relativeArrow = if (bearing != null) bearing - trueHeading else 0f
-    val alignmentError = abs(((relativeArrow + 540f) % 360f) - 180f)
+    val relativeArrow = if (bearing != null) ((bearing - trueHeading + 540f) % 360f) - 180f else 0f
+    val alignmentError = abs(relativeArrow)
+    val phoneDirection = when (((trueHeading + 22.5f) / 45f).toInt() % 8) {
+        0 -> "N"; 1 -> "NE"; 2 -> "E"; 3 -> "SE"
+        4 -> "S"; 5 -> "SW"; 6 -> "W"; else -> "NW"
+    }
     val alignmentColor = when {
         bearing == null -> WorldGold
         alignmentError <= 10f -> Color(0xFF35D07F)
@@ -514,7 +520,7 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language) {
             )
             Text(appText("offline_places", language) + if (offlineCities.isNotEmpty()) " · ${offlineCities.size}" else "", color = WorldGold, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
             filtered.take(6).forEach { place ->
-                TextButton(onClick = { destination = place; searchStatus = appText("offline_place_selected", language).replace("{place}", "${place.name}, ${place.country}") }, modifier = Modifier.fillMaxWidth()) {
+                TextButton(onClick = { destination = place; query = place.name; searchStatus = appText("offline_place_selected", language).replace("{place}", "${place.name}, ${place.country}") }, modifier = Modifier.fillMaxWidth()) {
                     Text("${place.name}, ${place.country}", color = if (destination == place) WorldGold else Color.White)
                     Spacer(Modifier.weight(1f))
                     if (destination == place) Text(appText("selected", language), color = WorldGold, fontSize = 10.sp)
@@ -546,7 +552,9 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(directionName ?: "दिशा की प्रतीक्षा…", color = WorldGold, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 2, softWrap = true)
                         Text(if (distanceKm != null) String.format(Locale.US, "%.2f km", distanceKm) else appText("need_gps", language), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 2, softWrap = true)
+                        Text("फोन का रुख: " + phoneDirection + " · " + trueHeading.toInt() + "°", color = Color(0xFF9FE3FF), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         Text(if (bearing != null) appText("bearing_note", language).replace("{bearing}", bearing.toInt().toString()) else appText("waiting_signal", language), color = WorldMuted, fontSize = 11.sp, softWrap = true)
+                        if (compassAccuracy <= SensorManager.SENSOR_STATUS_ACCURACY_LOW) Text("कंपास को 8 की आकृति में धीरे-धीरे घुमाकर कैलिब्रेट करें।", color = WorldGold, fontSize = 11.sp)
                         if (bearing != null) Text(
                             when {
                                 alignmentError <= 10f -> "● सही दिशा में — आगे बढ़ें"
