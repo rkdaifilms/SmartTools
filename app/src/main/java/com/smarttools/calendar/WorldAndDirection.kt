@@ -85,7 +85,7 @@ fun WorldClockCard() {
                 zone.substringAfterLast('/').replace('_', ' ').contains(search.trim(), ignoreCase = true)
         }
     }
-    val shownZones = if (expanded || search.isNotBlank()) matchingZones.take(200) else matchingZones.take(5)
+    val shownZones = if (expanded || search.isNotBlank()) matchingZones else matchingZones.take(5)
     Card(colors = CardDefaults.cardColors(containerColor = WorldPanel), shape = RoundedCornerShape(22.dp)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
