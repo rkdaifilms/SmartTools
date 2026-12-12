@@ -392,7 +392,7 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language) {
                             placesStore.delete(saved)
                             savedPlaces = placesStore.getAll()
                             if (destination?.lat == saved.latitude && destination?.lon == saved.longitude) destination = null
-                        }) { Icon(Icons.Default.Delete, contentDescription = "सेव की गई जगह हटाएँ", tint = WorldMuted) }
+                        }) { Icon(Icons.Default.Delete, contentDescription = appText("remove_saved_place", language), tint = WorldMuted) }
                     }
                 }
             }
