@@ -94,8 +94,16 @@ object ClockVideoGenerator {
             encoder.release()
             background?.recycle()
             check(temporary.isFile && temporary.length() > 20_000L) { "Generated video is empty" }
-            if (output.exists()) output.delete()
-            check(temporary.renameTo(output)) { "Could not save generated MP4" }
+            val backup = File(context.filesDir, output.name + ".backup")
+            if (backup.exists()) check(backup.delete()) { "Could not clear previous video backup" }
+            val hadPreviousOutput = output.exists()
+            if (hadPreviousOutput) check(output.renameTo(backup)) { "Could not protect previous video" }
+            val installed = temporary.renameTo(output)
+            if (!installed) {
+                if (hadPreviousOutput && backup.exists()) backup.renameTo(output)
+                check(false) { "Could not save generated MP4; previous video was restored when possible" }
+            }
+            if (backup.exists()) backup.delete()
             context.getSharedPreferences("smarttools_clock", Context.MODE_PRIVATE)
                 .edit().putString("video_wallpaper_file", output.absolutePath).apply()
             return output
@@ -156,7 +164,7 @@ object ClockVideoGenerator {
         val canvas = Canvas(bitmap)
         val palette = palette(styleId)
         if (background != null && !background.isRecycled) {
-            canvas.drawBitmap(background, null, RectF(0f, 0f, WIDTH.toFloat(), HEIGHT.toFloat()), null)
+            drawCenterCrop(canvas, background)
             canvas.drawRect(0f, 0f, WIDTH.toFloat(), HEIGHT.toFloat(), Paint().apply { color = Color.argb(75, 0, 0, 0) })
         } else canvas.drawColor(palette.first)
         val cx = WIDTH * clockX
@@ -248,6 +256,28 @@ object ClockVideoGenerator {
         paint.color = Color.WHITE
         canvas.drawCircle(cx, cy, radius * 0.018f, paint)
         return bitmap
+    }
+
+    /** Center-crops user photos so the wallpaper keeps the original aspect ratio. */
+    private fun drawCenterCrop(canvas: Canvas, bitmap: Bitmap) {
+        val sourceWidth = bitmap.width.toFloat()
+        val sourceHeight = bitmap.height.toFloat()
+        val targetRatio = WIDTH.toFloat() / HEIGHT.toFloat()
+        val sourceRatio = sourceWidth / sourceHeight
+        val sourceRect = if (sourceRatio > targetRatio) {
+            val cropWidth = sourceHeight * targetRatio
+            val left = (sourceWidth - cropWidth) / 2f
+            android.graphics.Rect(
+                left.toInt(), 0, (left + cropWidth).toInt().coerceAtMost(bitmap.width), bitmap.height
+            )
+        } else {
+            val cropHeight = sourceWidth / targetRatio
+            val top = (sourceHeight - cropHeight) / 2f
+            android.graphics.Rect(
+                0, top.toInt(), bitmap.width, (top + cropHeight).toInt().coerceAtMost(bitmap.height)
+            )
+        }
+        canvas.drawBitmap(bitmap, sourceRect, RectF(0f, 0f, WIDTH.toFloat(), HEIGHT.toFloat()), null)
     }
 
     private fun palette(styleId: String): Triple<Int, Int, Int> = when {
