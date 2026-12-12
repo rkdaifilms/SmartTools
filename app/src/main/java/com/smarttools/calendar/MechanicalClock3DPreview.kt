@@ -1,0 +1,232 @@
+package com.smarttools.calendar
+
+import android.content.Context
+import android.opengl.GLES20
+import android.opengl.GLSurfaceView
+import android.opengl.Matrix
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.viewinterop.AndroidView
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.nio.FloatBuffer
+import javax.microedition.khronos.egl.EGLConfig
+import javax.microedition.khronos.opengles.GL10
+import kotlin.math.cos
+import kotlin.math.sin
+
+/**
+ * Native OpenGL ES mechanical-clock preview.
+ * Geometry is built from actual 3D triangles (raised dial, beveled rings,
+ * gear teeth and tapered hands); this is independent of the 2D wallpaper renderer.
+ */
+@Composable
+internal fun MechanicalClock3DPreview(style: String, modifier: Modifier = Modifier) {
+    AndroidView(
+        modifier = modifier,
+        factory = { context -> Clock3DGlSurface(context).apply { clockStyle = style } },
+        update = { it.clockStyle = style }
+    )
+}
+
+private class Clock3DGlSurface(context: Context) : GLSurfaceView(context) {
+    @Volatile var clockStyle: String = "CLOCK_001"
+    private val clockRenderer = Clock3DRenderer { clockStyle }
+    init {
+        setEGLContextClientVersion(2)
+        setRenderer(clockRenderer)
+        renderMode = RENDERMODE_CONTINUOUSLY
+        preserveEGLContextOnPause = true
+    }
+}
+
+private class Clock3DRenderer(private val styleProvider: () -> String) : GLSurfaceView.Renderer {
+    private data class Mesh(val buffer: FloatBuffer, val count: Int, val mode: Int = GLES20.GL_TRIANGLES)
+    private val meshes = mutableMapOf<String, Mesh>()
+    private var program = 0
+    private var position = 0
+    private var color = 0
+    private var mvpHandle = 0
+    private val projection = FloatArray(16)
+    private val view = FloatArray(16)
+    private val model = FloatArray(16)
+    private val vp = FloatArray(16)
+    private val mvp = FloatArray(16)
+    private val accent = floatArrayOf(0.95f, 0.66f, 0.25f, 1f)
+
+    override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
+        GLES20.glClearColor(0.025f, 0.035f, 0.055f, 1f)
+        GLES20.glEnable(GLES20.GL_DEPTH_TEST)
+        GLES20.glEnable(GLES20.GL_BLEND)
+        GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA)
+        val vertex = """
+            uniform mat4 uMvp;
+            attribute vec3 aPosition;
+            attribute vec4 aColor;
+            varying vec4 vColor;
+            void main(){ gl_Position=uMvp*vec4(aPosition,1.0); vColor=aColor; }
+        """.trimIndent()
+        val fragment = """
+            precision mediump float;
+            varying vec4 vColor;
+            void main(){ gl_FragColor=vColor; }
+        """.trimIndent()
+        val vs = shader(GLES20.GL_VERTEX_SHADER, vertex)
+        val fs = shader(GLES20.GL_FRAGMENT_SHADER, fragment)
+        program = GLES20.glCreateProgram().also {
+            GLES20.glAttachShader(it, vs); GLES20.glAttachShader(it, fs); GLES20.glLinkProgram(it)
+        }
+        position = GLES20.glGetAttribLocation(program, "aPosition")
+        color = GLES20.glGetAttribLocation(program, "aColor")
+        mvpHandle = GLES20.glGetUniformLocation(program, "uMvp")
+        buildMeshes()
+    }
+
+    override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
+        GLES20.glViewport(0, 0, width, height)
+        val aspect = width.toFloat() / height.coerceAtLeast(1)
+        Matrix.perspectiveM(projection, 0, 35f, aspect, 1f, 20f)
+        Matrix.setLookAtM(view, 0, 0f, 0f, 7.2f, 0f, 0f, 0f, 0f, 1f, 0f)
+    }
+
+    override fun onDrawFrame(gl: GL10?) {
+        GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
+        val style = styleProvider()
+        val palette = when {
+            style.contains("JADE", true) || style.contains("EMERALD", true) -> floatArrayOf(.24f,.78f,.52f,1f)
+            style.contains("SAPPHIRE", true) || style.contains("ICE", true) -> floatArrayOf(.35f,.68f,.98f,1f)
+            style.contains("CRIMSON", true) || style.contains("RUBY", true) -> floatArrayOf(.94f,.25f,.34f,1f)
+            style.contains("SILVER", true) || style.contains("PLATINUM", true) -> floatArrayOf(.72f,.82f,.91f,1f)
+            else -> floatArrayOf(.96f,.68f,.28f,1f)
+        }
+        System.arraycopy(palette, 0, accent, 0, 4)
+        Matrix.multiplyMM(vp, 0, projection, 0, view, 0)
+        GLES20.glUseProgram(program)
+        draw("shadow", 0f, 0f, 0f, 0f, 1f)
+        draw("body", 0f, 0f, 0f, 0f, 1f)
+        draw("outer", 0f, 0f, 0f, 0f, 1f)
+        draw("inner", 0f, 0f, 0f, 0f, 1f)
+        draw("gear", 0f, 0f, 0f, 0f, 1f)
+        draw("markers", 0f, 0f, 0f, 0f, 1f)
+        val now = System.currentTimeMillis()
+        val seconds = now / 1000.0
+        val calendar = java.util.Calendar.getInstance()
+        val sec = calendar.get(java.util.Calendar.SECOND) + (now % 1000) / 1000f
+        val minute = calendar.get(java.util.Calendar.MINUTE) + sec / 60f
+        val hour = calendar.get(java.util.Calendar.HOUR) + minute / 60f
+        draw("hourHand", -hour * 30f, 0f, 0f, 0f, 1f)
+        draw("minuteHand", -minute * 6f, 0f, 0f, 0f, 1f)
+        draw("secondHand", -sec * 6f, 0f, 0f, 0f, 1f)
+        draw("hub", 0f, 0f, 0f, 0f, 1f)
+    }
+
+    private fun draw(name: String, rotation: Float, x: Float, y: Float, z: Float, scale: Float) {
+        val mesh = meshes[name] ?: return
+        Matrix.setIdentityM(model, 0)
+        Matrix.translateM(model, 0, x, y, z)
+        Matrix.rotateM(model, 0, -13f, 1f, 0f, 0f)
+        Matrix.rotateM(model, 0, rotation, 0f, 0f, 1f)
+        Matrix.scaleM(model, 0, scale, scale, scale)
+        Matrix.multiplyMM(mvp, 0, vp, 0, model, 0)
+        GLES20.glUniformMatrix4fv(mvpHandle, 1, false, mvp, 0)
+        mesh.buffer.position(0)
+        GLES20.glEnableVertexAttribArray(position)
+        GLES20.glEnableVertexAttribArray(color)
+        mesh.buffer.position(0)
+        GLES20.glVertexAttribPointer(position, 3, GLES20.GL_FLOAT, false, 28, mesh.buffer)
+        mesh.buffer.position(3)
+        GLES20.glVertexAttribPointer(color, 4, GLES20.GL_FLOAT, false, 28, mesh.buffer)
+        GLES20.glDrawArrays(mesh.mode, 0, mesh.count)
+        GLES20.glDisableVertexAttribArray(position)
+        GLES20.glDisableVertexAttribArray(color)
+    }
+
+    private fun buildMeshes() {
+        meshes["shadow"] = disc(.99f, -.28f, floatArrayOf(.005f,.008f,.014f,1f))
+        meshes["body"] = disc(.94f, -.16f, floatArrayOf(.12f,.14f,.18f,1f))
+        meshes["outer"] = ring(.91f, .82f, -.04f, accent)
+        meshes["inner"] = ring(.78f, .73f, .015f, floatArrayOf(.58f,.39f,.17f,1f))
+        meshes["gear"] = gearRing(.70f, .63f, .075f)
+        meshes["markers"] = markers()
+        meshes["hourHand"] = hand(.48f, .052f, .12f, .14f, floatArrayOf(.98f,.84f,.58f,1f))
+        meshes["minuteHand"] = hand(.66f, .027f, .10f, .18f, floatArrayOf(.93f,.91f,.82f,1f))
+        meshes["secondHand"] = hand(.73f, .010f, .06f, .22f, floatArrayOf(1f,.25f,.20f,1f))
+        meshes["hub"] = disc(.075f, .25f, accent)
+    }
+
+    private fun disc(radius: Float, z: Float, rgba: FloatArray): Mesh {
+        val v = ArrayList<Float>()
+        for (i in 0 until 96) {
+            val a = i * Math.PI * 2 / 96
+            val b = (i + 1) * Math.PI * 2 / 96
+            vertex(v, 0f,0f,z,rgba); vertex(v, cos(a).toFloat()*radius,sin(a).toFloat()*radius,z,rgba)
+            vertex(v, cos(b).toFloat()*radius,sin(b).toFloat()*radius,z,rgba)
+        }
+        return mesh(v)
+    }
+
+    private fun ring(outer: Float, inner: Float, z: Float, rgba: FloatArray): Mesh {
+        val v = ArrayList<Float>()
+        for (i in 0 until 128) {
+            val a = i * Math.PI * 2 / 128; val b = (i+1) * Math.PI * 2 / 128
+            val ax=cos(a).toFloat(); val ay=sin(a).toFloat(); val bx=cos(b).toFloat(); val by=sin(b).toFloat()
+            vertex(v,ax*outer,ay*outer,z,rgba); vertex(v,ax*inner,ay*inner,z,rgba); vertex(v,bx*outer,by*outer,z,rgba)
+            vertex(v,bx*outer,by*outer,z,rgba); vertex(v,ax*inner,ay*inner,z,rgba); vertex(v,bx*inner,by*inner,z,rgba)
+        }
+        return mesh(v)
+    }
+
+    private fun gearRing(outer: Float, inner: Float, z: Float): Mesh {
+        val v = ArrayList<Float>()
+        val gold=floatArrayOf(.78f,.52f,.22f,1f)
+        for(i in 0 until 48) {
+            val a=i*Math.PI*2/48; val b=(i+1)*Math.PI*2/48
+            val r=if(i%2==0) outer else outer*.965f
+            val ax=cos(a).toFloat(); val ay=sin(a).toFloat(); val bx=cos(b).toFloat(); val by=sin(b).toFloat()
+            vertex(v,ax*r,ay*r,z,gold); vertex(v,ax*inner,ay*inner,z,gold); vertex(v,bx*r,by*r,z,gold)
+            vertex(v,bx*r,by*r,z,gold); vertex(v,ax*inner,ay*inner,z,gold); vertex(v,bx*inner,by*inner,z,gold)
+        }
+        return mesh(v)
+    }
+
+    private fun markers(): Mesh {
+        val v=ArrayList<Float>()
+        val white=floatArrayOf(.94f,.83f,.62f,1f)
+        for(i in 0 until 60) {
+            val a=i*Math.PI*2/60-Math.PI/2
+            val r1=if(i%5==0).70f else .735f; val r2=.77f
+            val w=if(i%5==0).012f else .004f
+            val x1=cos(a).toFloat()*r1; val y1=sin(a).toFloat()*r1
+            val x2=cos(a).toFloat()*r2; val y2=sin(a).toFloat()*r2
+            val px=-sin(a).toFloat()*w; val py=cos(a).toFloat()*w
+            vertex(v,x1-px,y1-py,.13f,white); vertex(v,x1+px,y1+py,.13f,white); vertex(v,x2+px,y2+py,.13f,white)
+            vertex(v,x1-px,y1-py,.13f,white); vertex(v,x2+px,y2+py,.13f,white); vertex(v,x2-px,y2-py,.13f,white)
+        }
+        return mesh(v)
+    }
+
+    private fun hand(length: Float, width: Float, tail: Float, z: Float, rgba: FloatArray): Mesh {
+        val v=ArrayList<Float>()
+        vertex(v,-width,-tail,z,rgba); vertex(v,width,-tail,z,rgba); vertex(v,width*.38f,length,z,rgba)
+        vertex(v,-width,-tail,z,rgba); vertex(v,width*.38f,length,z,rgba); vertex(v,-width*.38f,length,z,rgba)
+        return mesh(v)
+    }
+
+    private fun vertex(out: MutableList<Float>, x: Float,y: Float,z: Float,c: FloatArray) {
+        out.add(x);out.add(y);out.add(z);out.add(c[0]);out.add(c[1]);out.add(c[2]);out.add(c[3])
+    }
+
+    private fun mesh(values: List<Float>): Mesh {
+        val buffer=ByteBuffer.allocateDirect(values.size*4).order(ByteOrder.nativeOrder()).asFloatBuffer()
+        values.forEach { buffer.put(it) }; buffer.position(0)
+        return Mesh(buffer, values.size/7)
+    }
+
+    private fun shader(type: Int, source: String): Int {
+        val id=GLES20.glCreateShader(type)
+        GLES20.glShaderSource(id,source); GLES20.glCompileShader(id)
+        val status=IntArray(1); GLES20.glGetShaderiv(id,GLES20.GL_COMPILE_STATUS,status,0)
+        check(status[0]==GLES20.GL_TRUE) { GLES20.glGetShaderInfoLog(id) }
+        return id
+    }
+}
