@@ -1754,10 +1754,14 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String) {
                 )
             }
             OutlinedButton(
-                onClick = { showWallpaperSetupHelp = true },
+                onClick = {
+                    val savedVideo = context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE).getString("video_wallpaper_file", null)
+                    if (savedVideo != null && java.io.File(savedVideo).isFile && java.io.File(savedVideo).length() > 0L) showWallpaperSetupHelp = true
+                    else videoWallpaperStatus = if (appLanguage == "hi") "पहले वीडियो वॉलपेपर बनाएँ।" else "Create the video wallpaper first."
+                },
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Icon(Icons.Default.Wallpaper, null); Spacer(Modifier.width(8.dp)); Text(appText("apply_wallpaper", appLanguage))
+                Icon(Icons.Default.Wallpaper, null); Spacer(Modifier.width(8.dp)); Text(if (appLanguage == "hi") "वीडियो वॉलपेपर लागू करें" else "Apply video wallpaper")
             }
             Column(
                 Modifier.fillMaxWidth().background(Color(0xFF101827), RoundedCornerShape(18.dp)).padding(14.dp),
