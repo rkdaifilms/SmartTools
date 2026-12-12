@@ -376,7 +376,9 @@ fun DirectionFinderCard() {
                             } else searchStatus = appText("place_not_found", Locale.getDefault().language)
                         }
                     } catch (_: Exception) {
-                        searchStatus = appText("online_search_unavailable", Locale.getDefault().language)
+                        if (query.trim() == searchTerm) {
+                            searchStatus = appText("online_search_unavailable", Locale.getDefault().language)
+                        }
                     } finally { searching = false }
                 }
             }
