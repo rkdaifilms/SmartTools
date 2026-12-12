@@ -319,9 +319,14 @@ class GoldenClockWallpaperService : WallpaperService() {
             paint.alpha = 255
             paint.style = Paint.Style.FILL
             paint.setShadowLayer(radius * .085f, 0f, radius * .055f, Color.argb(210, 0, 0, 0))
+            val metalHighlight = when (style) {
+                "SILVER", "PLATINUM", "ICE", "ARCTIC", "PEARL" -> Color.rgb(248, 252, 255)
+                "ROSE", "COPPER", "BRONZE" -> Color.rgb(255, 220, 205)
+                else -> Color.rgb(255, 238, 190)
+            }
             paint.shader = android.graphics.RadialGradient(
                 cx - radius * .28f, cy - radius * .38f, radius * 1.65f,
-                intArrayOf(Color.rgb(250, 232, 185), accent, Color.rgb(72, 48, 22)),
+                intArrayOf(metalHighlight, accent, Color.rgb(42, 48, 60)),
                 floatArrayOf(0f, .58f, 1f), android.graphics.Shader.TileMode.CLAMP
             )
             canvas.drawCircle(cx, cy, radius * 1.055f, paint)
@@ -331,7 +336,7 @@ class GoldenClockWallpaperService : WallpaperService() {
             canvas.drawCircle(cx, cy, radius * 1.015f, paint)
             paint.shader = android.graphics.RadialGradient(
                 cx - radius * .32f, cy - radius * .42f, radius * 1.35f,
-                intArrayOf(Color.rgb(92, 102, 119), face, Color.rgb(5, 8, 14)),
+                intArrayOf(Color.rgb(112, 126, 145), face, Color.rgb(3, 6, 12)),
                 null, android.graphics.Shader.TileMode.CLAMP
             )
             canvas.drawCircle(cx, cy, radius * .985f, paint)
@@ -469,6 +474,60 @@ class GoldenClockWallpaperService : WallpaperService() {
                     canvas.restoreToCount(saveCount)
                 }
             }
+            // Premium inner-dial architecture: guilloche sunburst, chapter rings and jewel indices.
+            val finishColor = when {
+                style == "SILVER" || style == "PLATINUM" || style == "ICE" || style == "ARCTIC" ||
+                    style == "PEARL" || style.startsWith("ICEBLUE") || style.startsWith("GRAPHITE") ->
+                    Color.rgb(220, 232, 244)
+                style == "ROSE" || style == "COPPER" || style == "BRONZE" || style.startsWith("CORAL") ->
+                    Color.rgb(235, 165, 145)
+                style.startsWith("CRIMSON") || style == "RUBY" -> Color.rgb(255, 105, 128)
+                style.startsWith("JADE") || style.startsWith("MINT") || style == "EMERALD" -> Color.rgb(125, 230, 175)
+                style.startsWith("VIOLET") || style == "AMETHYST" -> Color.rgb(195, 145, 255)
+                else -> Color.rgb(255, 215, 125)
+            }
+            paint.style = Paint.Style.STROKE
+            paint.strokeCap = Paint.Cap.ROUND
+            paint.strokeWidth = radius * .0035f
+            paint.color = Color.argb(30, Color.red(finishColor), Color.green(finishColor), Color.blue(finishColor))
+            for (i in 0 until 120) {
+                val a = Math.PI * i / 60.0 - Math.PI / 2.0
+                val inner = radius * if (i % 5 == 0) .23f else .31f
+                val outer = radius * if (i % 5 == 0) .82f else .77f
+                canvas.drawLine(cx + cos(a).toFloat() * inner, cy + sin(a).toFloat() * inner,
+                    cx + cos(a).toFloat() * outer, cy + sin(a).toFloat() * outer, paint)
+            }
+            paint.strokeWidth = radius * .009f
+            paint.color = Color.argb(155, Color.red(finishColor), Color.green(finishColor), Color.blue(finishColor))
+            canvas.drawCircle(cx, cy, radius * .885f, paint)
+            paint.strokeWidth = radius * .003f
+            paint.color = Color.argb(110, 255, 255, 255)
+            canvas.drawCircle(cx, cy, radius * .735f, paint)
+            paint.style = Paint.Style.FILL
+            // Four raised crystal cabochons and eight smaller cut stones inside the dial.
+            for (i in 0 until 12) {
+                val a = Math.PI * i / 6.0 - Math.PI / 2.0
+                val x = cx + cos(a).toFloat() * radius * .905f
+                val y = cy + sin(a).toFloat() * radius * .905f
+                paint.color = if (i % 3 == 0) Color.WHITE else finishColor
+                paint.setShadowLayer(radius * .012f, 0f, radius * .006f, Color.BLACK)
+                canvas.drawCircle(x, y, radius * if (i % 3 == 0) .019f else .011f, paint)
+                paint.clearShadowLayer()
+                paint.color = Color.argb(190, 255, 255, 255)
+                canvas.drawCircle(x - radius * .004f, y - radius * .004f, radius * .003f, paint)
+            }
+            // Distinct inner complication plate: concentric mechanical rings and tiny screws.
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = radius * .006f
+            paint.color = Color.argb(170, Color.red(finishColor), Color.green(finishColor), Color.blue(finishColor))
+            canvas.drawCircle(cx, cy, radius * .115f, paint)
+            paint.strokeWidth = radius * .0025f
+            paint.color = Color.argb(125, 255, 255, 255)
+            canvas.drawCircle(cx, cy, radius * .135f, paint)
+            paint.style = Paint.Style.FILL
+            paint.color = Color.argb(190, 8, 13, 22)
+            canvas.drawCircle(cx, cy, radius * .105f, paint)
+
             // Polished bezel, inner bevel and glass edge.
             paint.alpha = 255
             paint.style = Paint.Style.STROKE
