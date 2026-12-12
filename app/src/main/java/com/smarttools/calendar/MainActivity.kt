@@ -1002,7 +1002,7 @@ private fun CalendarScreen(appLanguage: String) {
                     }
                     DropdownMenu(expanded = countryMenu, onDismissRequest = { countryMenu = false }) {
                         Column(Modifier.widthIn(min = 220.dp, max = 300.dp).heightIn(max = 420.dp).verticalScroll(rememberScrollState()).padding(8.dp)) {
-                            OutlinedTextField(value = countrySearch, onValueChange = { countrySearch = it }, label = { Text(appText("search_country", Locale.getDefault().language)) }, modifier = Modifier.fillMaxWidth().inputDepth(), textStyle = smartInputTextStyle, colors = smartInputColors(), singleLine = true)
+                            OutlinedTextField(value = countrySearch, onValueChange = { countrySearch = it }, label = { Text(appText("search_country", appLanguage)) }, modifier = Modifier.fillMaxWidth().inputDepth(), textStyle = smartInputTextStyle, colors = smartInputColors(), singleLine = true)
                             countries.filter { it.name.contains(countrySearch, ignoreCase = true) || it.code.contains(countrySearch, ignoreCase = true) }
                                 .take(240).forEach { country ->
                                     DropdownMenuItem(
@@ -1020,7 +1020,7 @@ private fun CalendarScreen(appLanguage: String) {
                 }
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(appText("calendar_system", Locale.getDefault().language), color = Muted, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                Text(appText("calendar_system", appLanguage), color = Muted, fontSize = 11.sp, modifier = Modifier.weight(1f))
                 Box {
                     TextButton(onClick = { calendarSystemMenu = true }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) {
                         Text(
@@ -1067,7 +1067,7 @@ private fun CalendarScreen(appLanguage: String) {
                 IconButton(onClick = { month = month.minusMonths(1) }) { Icon(Icons.Default.ChevronLeft, "Previous month", tint = Color.White) }
                 Text(month.month.getDisplayName(TextStyle.FULL, calendarLocale) + " " + month.year,
                     Modifier.weight(1f), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
-                TextButton(onClick = { month = YearMonth.from(today); selectedDate = today }, contentPadding = PaddingValues(horizontal = 6.dp)) { Text(appText("today", Locale.getDefault().language), color = Accent) }
+                TextButton(onClick = { month = YearMonth.from(today); selectedDate = today }, contentPadding = PaddingValues(horizontal = 6.dp)) { Text(appText("today", appLanguage), color = Accent) }
                 IconButton(onClick = { month = month.plusMonths(1) }) { Icon(Icons.Default.ChevronRight, "Next month", tint = Color.White) }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -1135,7 +1135,7 @@ private fun CalendarScreen(appLanguage: String) {
     Spacer(Modifier.height(12.dp))
     Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text(appText("selected_date", Locale.getDefault().language), color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+            Text(appText("selected_date", appLanguage), color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
             Text(selectedDate.dayOfWeek.getDisplayName(TextStyle.FULL, calendarLocale), color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
             Text(selectedDate.format(java.time.format.DateTimeFormatter.ofPattern("dd MMMM yyyy", calendarLocale)), color = Muted)
             val alternateDate = remember(selectedDate, calendarSystem, appLanguage, countryCode) {
@@ -1272,6 +1272,7 @@ private fun CalculatorScreen(appLanguage: String) {
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String) {
+    val clockLocale = remember(appLanguage) { Locale.forLanguageTag(appLanguage) }
     val context = LocalContext.current
     val formatter = remember(appLanguage) { java.time.format.DateTimeFormatter.ofPattern("hh:mm:ss a", Locale.forLanguageTag(appLanguage)) }
     var now by remember { mutableStateOf(java.time.LocalDateTime.now()) }
@@ -1421,7 +1422,7 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String) {
                     drawCircle(Color(0xFF402D12), radius = 3.dp.toPx(), center = androidx.compose.ui.geometry.Offset(cx, cy))
                 }
                 Text(now.format(formatter), color = Color(0xFFFFD778), fontSize = 27.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, maxLines = 1, softWrap = false)
-                Text(now.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, dd MMMM yyyy", Locale.getDefault())), color = Muted, fontSize = 13.sp, maxLines = 2, softWrap = true, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                Text(now.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, dd MMMM yyyy", clockLocale)), color = Muted, fontSize = 13.sp, maxLines = 2, softWrap = true, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     
             } else {
                 Box(
@@ -1433,11 +1434,11 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String) {
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("SMART DIGITAL", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-                        Text(now.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm", Locale.getDefault())),
+                        Text(now.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm", clockLocale)),
                             color = Color(0xFFFFD778), fontSize = 52.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp, maxLines = 1)
-                        Text(now.format(java.time.format.DateTimeFormatter.ofPattern("ss", Locale.getDefault())),
+                        Text(now.format(java.time.format.DateTimeFormatter.ofPattern("ss", clockLocale)),
                             color = Color(0xFFFF806C), fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                        Text(now.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, dd MMM yyyy", Locale.getDefault())),
+                        Text(now.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, dd MMM yyyy", clockLocale)),
                             color = Color.White, fontSize = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                     }
                 }
@@ -1446,15 +1447,15 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("%02d".format(now.hour), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                    Text(appText("hour", Locale.getDefault().language), color = Muted, fontSize = 10.sp)
+                    Text(appText("hour", appLanguage), color = Muted, fontSize = 10.sp)
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("%02d".format(now.minute), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                    Text(appText("minute", Locale.getDefault().language), color = Muted, fontSize = 10.sp)
+                    Text(appText("minute", appLanguage), color = Muted, fontSize = 10.sp)
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("%02d".format(now.second), color = Color(0xFFFF806C), fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                    Text(appText("second", Locale.getDefault().language), color = Muted, fontSize = 10.sp)
+                    Text(appText("second", appLanguage), color = Muted, fontSize = 10.sp)
                 }
                 }
             }
@@ -1463,7 +1464,7 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String) {
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(appText("hourly_announce", Locale.getDefault().language), color = Color.White, fontWeight = FontWeight.SemiBold)
+                    Text(appText("hourly_announce", appLanguage), color = Color.White, fontWeight = FontWeight.SemiBold)
                     Text(chimeStatus, color = Muted, fontSize = 11.sp)
                 }
                 Switch(checked = hourlyChime, onCheckedChange = { setHourlyChime(it) })
@@ -1485,15 +1486,15 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String) {
                             selectedClockMode = "ANALOG"
                             context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE)
                                 .edit().putString("clock_mode", "ANALOG").apply()
-                        }, label = { Text(appText("analog", Locale.getDefault().language)) })
+                        }, label = { Text(appText("analog", appLanguage)) })
                         FilterChip(selected = selectedClockMode == "DIGITAL", onClick = {
                             selectedClockMode = "DIGITAL"
                             context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE)
                                 .edit().putString("clock_mode", "DIGITAL").apply()
-                        }, label = { Text(appText("digital", Locale.getDefault().language)) })
+                        }, label = { Text(appText("digital", appLanguage)) })
                     }
-                    Text(appText("photo_clock", Locale.getDefault().language), color = Color.White, fontWeight = FontWeight.SemiBold)
-                    Text(appText("photo_dial_note", Locale.getDefault().language), color = Muted, fontSize = 12.sp)
+                    Text(appText("photo_clock", appLanguage), color = Color.White, fontWeight = FontWeight.SemiBold)
+                    Text(appText("photo_dial_note", appLanguage), color = Muted, fontSize = 12.sp)
                     if (clockPhotoUri != null) {
                         OutlinedButton(
                             onClick = { photoEditMode = !photoEditMode },
@@ -1541,11 +1542,11 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String) {
                                     .padding(horizontal = 14.dp, vertical = 8.dp)
                             ) {
                                 Text(now.format(formatter), color = Color(0xFFFFD778), fontSize = 25.sp, fontWeight = FontWeight.Bold)
-                                Text(now.format(java.time.format.DateTimeFormatter.ofPattern("EEE, dd MMM", Locale.getDefault())),
+                                Text(now.format(java.time.format.DateTimeFormatter.ofPattern("EEE, dd MMM", clockLocale)),
                                     color = Color.White, fontSize = 11.sp)
                             }
                         }
-                        Text(appText("photo_gesture_note", Locale.getDefault().language) + "%.1f".format(photoZoom) + "×",
+                        Text(appText("photo_gesture_note", appLanguage) + "%.1f".format(photoZoom) + "×",
                             color = Muted, fontSize = 11.sp)
                         OutlinedButton(
                             onClick = {
@@ -1597,8 +1598,8 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String) {
                     }
                     if (photoStatus.isNotBlank()) Text(photoStatus, color = if (photoStatus == appText("photo_save_failed", appLanguage)) Color(0xFFFF8A80) else Accent, fontSize = 12.sp)
                     Divider(color = Color(0xFF52627D).copy(alpha = .55f))
-                    Text(appText("choose_theme", Locale.getDefault().language), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                    Text(appText("clock_face_note", Locale.getDefault().language), color = Muted, fontSize = 12.sp)
+                    Text(appText("choose_theme", appLanguage), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text(appText("clock_face_note", appLanguage), color = Muted, fontSize = 12.sp)
                     androidx.compose.foundation.layout.FlowRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1655,7 +1656,7 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String) {
             }
             Text(appText(if (wallpaperApplied) "wallpaper_active" else "wallpaper_inactive", appLanguage), color = if (wallpaperApplied) Accent else Muted, fontSize = 12.sp)
             if (wallpaperActionStatus.isNotBlank()) Text(wallpaperActionStatus, color = Muted, fontSize = 11.sp)
-            Text(appText("live_wallpaper_note", Locale.getDefault().language), color = Muted, fontSize = 11.sp)
+            Text(appText("live_wallpaper_note", appLanguage), color = Muted, fontSize = 11.sp)
         }
     }
     Spacer(Modifier.height(16.dp))
@@ -1894,8 +1895,8 @@ private fun TranslatorCard(language: String) {
                 }) { Icon(Icons.Default.SwapHoriz, contentDescription = appText("swap", language), tint = Accent) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                LanguagePicker(appText("person_a", language), sourceCode, Modifier.weight(1f)) { sourceCode = it; sourceOutput = "" }
-                LanguagePicker(appText("person_b", language), targetCode, Modifier.weight(1f)) { targetCode = it; targetOutput = "" }
+                LanguagePicker(appText("person_a", language), sourceCode, Modifier.weight(1f), language) { sourceCode = it; sourceOutput = "" }
+                LanguagePicker(appText("person_b", language), targetCode, Modifier.weight(1f), language) { targetCode = it; targetOutput = "" }
             }
             if (conversationMode) {
                 ConversationSideCard(
@@ -1908,7 +1909,8 @@ private fun TranslatorCard(language: String) {
                     onSend = { translateTurn(sourceText, sourceCode, targetCode) { sourceOutput = it; speakTranslated(it, targetCode) } },
                     onSpeak = { speakTranslated(sourceOutput, targetCode) },
                     onCopy = { copyTranslation(sourceOutput) },
-                    enabled = !busy
+                    enabled = !busy,
+                    uiLanguage = language
                 )
                 Icon(Icons.Default.South, contentDescription = appText("translation_direction", language), tint = Accent, modifier = Modifier.align(Alignment.CenterHorizontally))
                 ConversationSideCard(
@@ -1921,7 +1923,8 @@ private fun TranslatorCard(language: String) {
                     onSend = { translateTurn(targetText, targetCode, sourceCode) { targetOutput = it; speakTranslated(it, sourceCode) } },
                     onSpeak = { speakTranslated(targetOutput, sourceCode) },
                     onCopy = { copyTranslation(targetOutput) },
-                    enabled = !busy
+                    enabled = !busy,
+                    uiLanguage = language
                 )
             } else {
                 OutlinedTextField(
@@ -1951,7 +1954,7 @@ private fun TranslatorCard(language: String) {
 }
 
 @Composable
-private fun LanguagePicker(label: String, code: String, modifier: Modifier = Modifier, onSelect: (String) -> Unit) {
+private fun LanguagePicker(label: String, code: String, modifier: Modifier = Modifier, uiLanguage: String, onSelect: (String) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     var search by remember { mutableStateOf("") }
     Column(modifier) {
@@ -1962,7 +1965,7 @@ private fun LanguagePicker(label: String, code: String, modifier: Modifier = Mod
             }
             DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                 Column(Modifier.widthIn(min = 220.dp, max = 280.dp).heightIn(max = 420.dp).verticalScroll(rememberScrollState()).padding(8.dp)) {
-                    OutlinedTextField(value = search, onValueChange = { search = it }, label = { Text(appText("search_language", Locale.getDefault().language)) }, modifier = Modifier.fillMaxWidth().inputDepth(), textStyle = smartInputTextStyle, colors = smartInputColors(), singleLine = true)
+                    OutlinedTextField(value = search, onValueChange = { search = it }, label = { Text(appText("search_language", uiLanguage)) }, modifier = Modifier.fillMaxWidth().inputDepth(), textStyle = smartInputTextStyle, colors = smartInputColors(), singleLine = true)
                     supportedTranslationLanguages.filter { it.name.contains(search, ignoreCase = true) || it.code.contains(search, ignoreCase = true) }
                         .forEach { language ->
                             DropdownMenuItem(text = { Text(language.name) }, onClick = { onSelect(language.code); expanded = false; search = "" })
@@ -1984,7 +1987,8 @@ private fun ConversationSideCard(
     onSend: () -> Unit,
     onSpeak: () -> Unit,
     onCopy: () -> Unit,
-    enabled: Boolean
+    enabled: Boolean,
+    uiLanguage: String
 ) {
     Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF243450)), shape = RoundedCornerShape(18.dp), elevation = CardDefaults.cardElevation(defaultElevation = 5.dp)) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1995,17 +1999,17 @@ private fun ConversationSideCard(
                 textStyle = smartInputTextStyle, colors = smartInputColors(),
                 trailingIcon = {
                     Row {
-                        IconButton(onClick = onMic, enabled = enabled) { Icon(Icons.Default.Mic, contentDescription = appText("speak", Locale.getDefault().language), tint = Accent) }
-                        IconButton(onClick = onSend, enabled = enabled && text.isNotBlank()) { Icon(Icons.Default.Send, contentDescription = appText("translate_send", Locale.getDefault().language), tint = Accent) }
+                        IconButton(onClick = onMic, enabled = enabled) { Icon(Icons.Default.Mic, contentDescription = appText("speak", uiLanguage), tint = Accent) }
+                        IconButton(onClick = onSend, enabled = enabled && text.isNotBlank()) { Icon(Icons.Default.Send, contentDescription = appText("translate_send", uiLanguage), tint = Accent) }
                     }
                 }
             )
             if (output.isNotBlank()) {
-                Text(appText("translation_other_side", Locale.getDefault().language), color = Muted, fontSize = 11.sp)
+                Text(appText("translation_other_side", uiLanguage), color = Muted, fontSize = 11.sp)
                 Text(output, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Medium)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = onCopy) { Icon(Icons.Default.ContentCopy, null); Text(" " + appText("ui_copy", Locale.getDefault().language)) }
-                    TextButton(onClick = onSpeak) { Icon(Icons.Default.VolumeUp, null); Text(" " + appText("ui_listen", Locale.getDefault().language)) }
+                    TextButton(onClick = onCopy) { Icon(Icons.Default.ContentCopy, null); Text(" " + appText("ui_copy", uiLanguage)) }
+                    TextButton(onClick = onSpeak) { Icon(Icons.Default.VolumeUp, null); Text(" " + appText("ui_listen", uiLanguage)) }
                 }
             }
         }
