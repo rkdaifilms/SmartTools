@@ -103,7 +103,7 @@ internal fun BirthdayEventsCard(language: String) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Column(Modifier.weight(1f)) {
                             Text(birthday.name, color = Color.White, fontWeight = FontWeight.SemiBold)
-                            Text("${appText("birthday_born", language)} ${birthday.date.format(DateTimeFormatter.ofPattern("dd MMM yyyy", Locale.forLanguageTag(language)))} · ${appText("birthday_next", language)} ${next.format(DateTimeFormatter.ofPattern("dd MMM yyyy", Locale.getDefault()))}", color = BirthdayMuted, fontSize = 11.sp)
+                            Text("${appText("birthday_born", language)} ${birthday.date.format(DateTimeFormatter.ofPattern("dd MMM yyyy", Locale.forLanguageTag(language)))} · ${appText("birthday_next", language)} ${next.format(DateTimeFormatter.ofPattern("dd MMM yyyy", Locale.forLanguageTag(language)))}", color = BirthdayMuted, fontSize = 11.sp)
                             Text(if (days == 0L) appText("birthday_today", language) else appText("birthday_in_days", language).replace("{days}", days.toString()), color = BirthdayAccent, fontSize = 12.sp)
                         }
                         IconButton(onClick = { birthdays.remove(birthday); persist() }) {
