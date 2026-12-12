@@ -19,6 +19,15 @@
             </intent-filter>
             <meta-data android:name="android.service.wallpaper" android:resource="@xml/golden_clock_wallpaper" />
         </service>
+        <receiver
+            android:name=".SmartToolsClockWidgetProvider"
+            android:label="SmartTools Clock"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/smarttools_clock_widget" />
+        </receiver>
         <receiver android:name=".HourlyChimeReceiver" android:enabled="true" android:exported="false" />
         <receiver android:name=".CalendarReminderReceiver" android:enabled="true" android:exported="false" />
         <receiver android:name=".ClockBootReceiver" android:enabled="true" android:exported="true">
