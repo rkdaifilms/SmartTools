@@ -537,11 +537,17 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language) {
                     enabled = internetAvailable,
                     onClick = {
                         val place = destination ?: return@OutlinedButton
-                        val navigationUri = android.net.Uri.parse("google.navigation:q=${place.lat},${place.lon}&mode=d")
+                        val origin = currentLocation
+                        val navigationUri = if (origin != null) {
+                            android.net.Uri.parse("google.navigation:q=${place.lat},${place.lon}&mode=d")
+                        } else {
+                            android.net.Uri.parse("google.navigation:q=${place.lat},${place.lon}&mode=d")
+                        }
                         val navigationIntent = android.content.Intent(android.content.Intent.ACTION_VIEW, navigationUri)
                         val opened = runCatching { context.startActivity(navigationIntent) }.isSuccess
                         if (!opened) {
-                            val webUri = android.net.Uri.parse("https://www.google.com/maps/dir/?api=1&origin=My+Location&destination=${place.lat},${place.lon}&travelmode=driving")
+                            val originQuery = origin?.let { "&origin=${it.latitude},${it.longitude}" } ?: "&origin=My+Location"
+                            val webUri = android.net.Uri.parse("https://www.google.com/maps/dir/?api=1${originQuery}&destination=${place.lat},${place.lon}&travelmode=driving")
                             runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, webUri)) }
                         }
                     },
