@@ -194,10 +194,9 @@ fun DirectionFinderCard() {
             if (fineGranted || coarseGranted) {
                 try {
                     val enabledProviders = locationManager.getProviders(true)
-                    val allowedProviders = when {
-                        fineGranted && LocationManager.GPS_PROVIDER in enabledProviders -> listOf(LocationManager.GPS_PROVIDER)
-                        coarseGranted && LocationManager.NETWORK_PROVIDER in enabledProviders -> listOf(LocationManager.NETWORK_PROVIDER)
-                        else -> emptyList()
+                    val allowedProviders = buildList {
+                        if (fineGranted && LocationManager.GPS_PROVIDER in enabledProviders) add(LocationManager.GPS_PROVIDER)
+                        if ((fineGranted || coarseGranted) && LocationManager.NETWORK_PROVIDER in enabledProviders) add(LocationManager.NETWORK_PROVIDER)
                     }
                     allowedProviders.forEach { provider ->
                         runCatching {
@@ -345,11 +344,12 @@ fun DirectionFinderCard() {
                 }
             }
             Text(locationStatus, color = if (currentLocation == null || !trackingEnabled) WorldGold else Color(0xFF75D69A), fontSize = 12.sp, softWrap = true)
-            fun searchDestination() {
-                if (query.isBlank() || searching) return
+            fun searchDestination(searchText: String = query) {
+                val searchTerm = searchText.trim()
+                if (searchTerm.isBlank() || searching) return
                 val exactOffline = offlinePlaces.firstOrNull {
-                    it.name.equals(query.trim(), ignoreCase = true) ||
-                        (it.name + ", " + it.country).equals(query.trim(), ignoreCase = true)
+                    it.name.equals(searchTerm, ignoreCase = true) ||
+                        (it.name + ", " + it.country).equals(searchTerm, ignoreCase = true)
                 }
                 if (exactOffline != null) {
                     destination = exactOffline
@@ -362,17 +362,19 @@ fun DirectionFinderCard() {
                         val address = withContext(Dispatchers.IO) {
                             if (!Geocoder.isPresent()) null else {
                                 @Suppress("DEPRECATION")
-                                Geocoder(context, Locale.getDefault()).getFromLocationName(query.trim(), 1)?.firstOrNull()
+                                Geocoder(context, Locale.getDefault()).getFromLocationName(searchTerm, 1)?.firstOrNull()
                             }
                         }
-                        if (address != null) {
-                            destination = PlacePoint(
-                                address.featureName?.takeIf { it.isNotBlank() } ?: query.trim(),
-                                address.countryName ?: "Search result",
-                                address.latitude, address.longitude
-                            )
-                            searchStatus = appText("destination_compass", Locale.getDefault().language)
-                        } else searchStatus = appText("place_not_found", Locale.getDefault().language)
+                        if (query.trim() == searchTerm) {
+                            if (address != null) {
+                                destination = PlacePoint(
+                                    address.featureName?.takeIf { it.isNotBlank() } ?: searchTerm,
+                                    address.countryName ?: "Search result",
+                                    address.latitude, address.longitude
+                                )
+                                searchStatus = appText("destination_compass", Locale.getDefault().language)
+                            } else searchStatus = appText("place_not_found", Locale.getDefault().language)
+                        }
                     } catch (_: Exception) {
                         searchStatus = appText("online_search_unavailable", Locale.getDefault().language)
                     } finally { searching = false }
@@ -382,11 +384,17 @@ fun DirectionFinderCard() {
                 val typed = query.trim()
                 if (typed.length >= 3) {
                     delay(700)
-                    if (typed == query.trim()) searchDestination()
+                    if (typed == query.trim()) {
+                        while (searching && typed == query.trim()) delay(100)
+                        if (typed == query.trim()) searchDestination(typed)
+                    }
                 }
             }
             OutlinedTextField(
-                value = query, onValueChange = { query = it },
+                value = query, onValueChange = {
+                    query = it
+                    destination = null
+                },
                 modifier = Modifier.fillMaxWidth(), singleLine = true,
                 label = { Text(appText("destination_hint", Locale.getDefault().language)) },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
