@@ -3,6 +3,8 @@ package com.smarttools.calendar
 import android.os.Bundle
 import android.Manifest
 import android.content.Intent
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.pm.PackageManager
 import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
@@ -533,6 +535,9 @@ private fun CalendarScreen(appLanguage: String) {
             holidayStatus = "Holiday data unavailable offline. Connect to the internet and retry."
         }
     }
+    LaunchedEffect(month) {
+        if (YearMonth.from(selectedDate) != month) selectedDate = month.atDay(1)
+    }
     val first = month.atDay(1)
     val offset = first.dayOfWeek.value % 7
     val days = (List(offset) { null } + (1..month.lengthOfMonth()).map { it })
@@ -615,7 +620,13 @@ private fun CalendarScreen(appLanguage: String) {
         val date = runCatching { LocalDate.parse(dateText) }.getOrNull()
         if (date != null && YearMonth.from(date) == month) names.map { name -> Triple(date, name.substringBefore(" · "), "public") } else emptyList()
     }
-    val festivalItems = (patroMonthEvents + monthPublicHolidays)
+    val sundayItems = (1..month.lengthOfMonth()).mapNotNull { day ->
+        val date = month.atDay(day)
+        if (date.dayOfWeek == java.time.DayOfWeek.SUNDAY) {
+            Triple(date, if (appLanguage == "hi") "रविवार" else "Sunday", "sunday")
+        } else null
+    }
+    val festivalItems = (patroMonthEvents + monthPublicHolidays + sundayItems)
         .distinctBy { it.first.toString() + "|" + it.second }
         .sortedBy { it.first }
     Spacer(Modifier.height(12.dp))
@@ -1221,6 +1232,14 @@ private fun TranslatorCard() {
         onDispose { tts.stop(); tts.shutdown() }
     }
 
+    fun copyTranslation(text: String) {
+        if (text.isBlank()) return
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        clipboard.setPrimaryClip(ClipData.newPlainText("SmartTools translation", text))
+        status = "कॉपी हो गया"
+        error = false
+    }
+
     fun speakTranslated(text: String, languageCode: String) {
         if (text.isBlank()) return
         if (!ttsReady.value) {
@@ -1333,7 +1352,6 @@ private fun TranslatorCard() {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(appText("conversation_title", Locale.getDefault().language), color = Accent, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, letterSpacing = 1.sp)
-                    Text(appText("conversation_subtitle", Locale.getDefault().language), color = Muted, fontSize = 12.sp)
                 }
                 Icon(Icons.Default.Translate, contentDescription = null, tint = Accent, modifier = Modifier.size(30.dp))
             }
@@ -1366,6 +1384,7 @@ private fun TranslatorCard() {
                     onMic = { startVoiceInput("A") },
                     onSend = { translateTurn(sourceText, sourceCode, targetCode) { sourceOutput = it; speakTranslated(it, targetCode) } },
                     onSpeak = { speakTranslated(sourceOutput, targetCode) },
+                    onCopy = { copyTranslation(sourceOutput) },
                     enabled = !busy
                 )
                 Icon(Icons.Default.South, contentDescription = appText("translation_direction", Locale.getDefault().language), tint = Accent, modifier = Modifier.align(Alignment.CenterHorizontally))
@@ -1378,6 +1397,7 @@ private fun TranslatorCard() {
                     onMic = { startVoiceInput("B") },
                     onSend = { translateTurn(targetText, targetCode, sourceCode) { targetOutput = it; speakTranslated(it, sourceCode) } },
                     onSpeak = { speakTranslated(targetOutput, sourceCode) },
+                    onCopy = { copyTranslation(targetOutput) },
                     enabled = !busy
                 )
             } else {
@@ -1395,13 +1415,14 @@ private fun TranslatorCard() {
                 if (sourceOutput.isNotBlank()) {
                     Text(appText("translation", Locale.getDefault().language), color = Accent, fontWeight = FontWeight.Bold)
                     Text(sourceOutput, color = Color.White, fontSize = 18.sp)
-                    TextButton(onClick = { speakTranslated(sourceOutput, targetCode) }) { Icon(Icons.Default.VolumeUp, null); Text(" सुनें") }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = { copyTranslation(sourceOutput) }) { Icon(Icons.Default.ContentCopy, null); Text(" कॉपी") }
+                        TextButton(onClick = { speakTranslated(sourceOutput, targetCode) }) { Icon(Icons.Default.VolumeUp, null); Text(" सुनें") }
+                    }
                 }
             }
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Accent)
             Text(status, color = if (error) Color(0xFFFF8A80) else Muted, fontSize = 12.sp)
-            Text(appText("offline_translation_note", Locale.getDefault().language),
-                color = Muted, fontSize = 11.sp)
         }
     }
 }
@@ -1439,6 +1460,7 @@ private fun ConversationSideCard(
     onMic: () -> Unit,
     onSend: () -> Unit,
     onSpeak: () -> Unit,
+    onCopy: () -> Unit,
     enabled: Boolean
 ) {
     Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF243450)), shape = RoundedCornerShape(18.dp), elevation = CardDefaults.cardElevation(defaultElevation = 5.dp)) {
@@ -1458,7 +1480,10 @@ private fun ConversationSideCard(
             if (output.isNotBlank()) {
                 Text(appText("translation_other_side", Locale.getDefault().language), color = Muted, fontSize = 11.sp)
                 Text(output, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Medium)
-                TextButton(onClick = onSpeak) { Icon(Icons.Default.VolumeUp, null); Text(" आवाज़ में सुनें") }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = onCopy) { Icon(Icons.Default.ContentCopy, null); Text(" कॉपी") }
+                    TextButton(onClick = onSpeak) { Icon(Icons.Default.VolumeUp, null); Text(" सुनें") }
+                }
             }
         }
     }
