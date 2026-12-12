@@ -1440,6 +1440,18 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String) {
     }
     var wallpaperActionStatus by remember { mutableStateOf("") }
     var showWallpaperSetupHelp by remember { mutableStateOf(false) }
+    var wallpaperTarget by remember {
+        mutableStateOf(context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE).getString("wallpaper_target", "BOTH") ?: "BOTH")
+    }
+    var wallpaperClockScale by remember {
+        mutableFloatStateOf(context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE).getFloat("wallpaper_clock_scale", 1f))
+    }
+    var wallpaperClockX by remember {
+        mutableFloatStateOf(context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE).getFloat("wallpaper_clock_x", 0.5f))
+    }
+    var wallpaperClockY by remember {
+        mutableFloatStateOf(context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE).getFloat("wallpaper_clock_y", 0.39f))
+    }
     var photoZoom by remember {
         mutableStateOf(context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE).getFloat("photo_zoom", 1f))
     }
@@ -1802,12 +1814,29 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String) {
                     onDismissRequest = { showWallpaperSetupHelp = false },
                     title = { Text(if (appLanguage == "hi") "लॉक स्क्रीन पर घड़ी दिखाएँ" else "Show clock on lock screen") },
                     text = {
-                        Text(
-                            if (appLanguage == "hi")
-                                "आगे Android की Wallpaper स्क्रीन खुलेगी। वहाँ Preview के बाद Set wallpaper दबाएँ और यदि विकल्प मिले तो ‘Home screen and lock screen’ चुनें। केवल ‘Home screen’ चुनने पर लॉक स्क्रीन पर घड़ी नहीं दिखेगी। PIN/पासवर्ड सुरक्षा Android ही नियंत्रित करता है।"
-                            else
-                                "Android's wallpaper preview will open. Tap Set wallpaper and, if offered, choose ‘Home screen and lock screen’. Choosing only ‘Home screen’ will not show the clock on the lock screen. Android continues to control PIN/password security."
-                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text(if (appLanguage == "hi") "घड़ी कहाँ दिखानी है?" else "Where should the clock appear?")
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                FilterChip(selected = wallpaperTarget == "BOTH", onClick = {
+                                    wallpaperTarget = "BOTH"
+                                    context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE).edit().putString("wallpaper_target", "BOTH").apply()
+                                }, label = { Text(if (appLanguage == "hi") "दोनों" else "Both") })
+                                FilterChip(selected = wallpaperTarget == "HOME", onClick = {
+                                    wallpaperTarget = "HOME"
+                                    context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE).edit().putString("wallpaper_target", "HOME").apply()
+                                }, label = { Text(if (appLanguage == "hi") "होम" else "Home") })
+                                FilterChip(selected = wallpaperTarget == "LOCK", onClick = {
+                                    wallpaperTarget = "LOCK"
+                                    context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE).edit().putString("wallpaper_target", "LOCK").apply()
+                                }, label = { Text(if (appLanguage == "hi") "लॉक" else "Lock") })
+                            }
+                            Text(
+                                if (appLanguage == "hi")
+                                    "अगली Android स्क्रीन में Set wallpaper दबाएँ और वही स्थान चुनें। ‘दोनों’ या ‘Lock screen only’ तभी उपलब्ध होगा जब आपका फोन यह विकल्प देता हो। PIN/पासवर्ड सुरक्षा Android नियंत्रित करता है।"
+                                else
+                                    "On the next Android screen, tap Set wallpaper and choose the matching destination. ‘Both’ or ‘Lock screen only’ appears only if your phone supports it. Android keeps control of PIN/password security."
+                            )
+                        }
                     },
                     confirmButton = {
                         TextButton(onClick = {
@@ -1832,6 +1861,33 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String) {
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Icon(Icons.Default.Wallpaper, null); Spacer(Modifier.width(8.dp)); Text(appText("apply_wallpaper", appLanguage))
+            }
+            Column(
+                Modifier.fillMaxWidth().background(Color(0xFF101827), RoundedCornerShape(18.dp)).padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(if (appLanguage == "hi") "लॉक स्क्रीन घड़ी का आकार और जगह" else "Lock-screen clock size & position",
+                    color = Color.White, fontWeight = FontWeight.Bold)
+                Text(if (appLanguage == "hi") "आकार" else "Size", color = Muted, fontSize = 12.sp)
+                Slider(value = wallpaperClockScale, onValueChange = {
+                    wallpaperClockScale = it
+                    context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE).edit().putFloat("wallpaper_clock_scale", it).apply()
+                }, valueRange = 0.45f..1.35f)
+                Text(if (appLanguage == "hi") "बाएँ ↔ दाएँ" else "Left ↔ Right", color = Muted, fontSize = 12.sp)
+                Slider(value = wallpaperClockX, onValueChange = {
+                    wallpaperClockX = it
+                    context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE).edit().putFloat("wallpaper_clock_x", it).apply()
+                }, valueRange = 0.12f..0.88f)
+                Text(if (appLanguage == "hi") "ऊपर ↕ नीचे" else "Up ↕ Down", color = Muted, fontSize = 12.sp)
+                Slider(value = wallpaperClockY, onValueChange = {
+                    wallpaperClockY = it
+                    context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE).edit().putFloat("wallpaper_clock_y", it).apply()
+                }, valueRange = 0.16f..0.78f)
+                Text(if (appLanguage == "hi")
+                    "होम स्क्रीन पर movable घड़ी जोड़ने के लिए Home screen को देर तक दबाएँ → Widgets → SmartTools Clock। फिर उसे खिसकाएँ और किनारों से resize करें।"
+                    else
+                    "For a movable home-screen clock: long-press the Home screen → Widgets → SmartTools Clock. Drag it anywhere and resize it with the launcher handles.",
+                    color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
             }
             OutlinedButton(
                 onClick = {
