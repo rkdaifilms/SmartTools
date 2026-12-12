@@ -968,7 +968,7 @@ private fun CalendarScreen(appLanguage: String) {
         }
         holidayDirectoryReady = true
     }
-    LaunchedEffect(month.year, countryCode, holidayDirectoryReady) {
+    LaunchedEffect(month.year, countryCode, holidayDirectoryReady, appLanguage) {
         if (!holidayDirectoryReady) {
             holidayStatus = calendarStatusText("checking", appLanguage)
             return@LaunchedEffect
