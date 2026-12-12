@@ -202,6 +202,8 @@ private class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) :
         }
         draw("innerDial", 0f, 0f, 0f, 0f, 1f)
         draw("dialEngraving", 0f, 0f, 0f, 0f, 1f)
+        // Procedural on-device puzzle track; no network or backend data.
+        draw("mazeTrack", elapsed * (if (spec.layoutCode % 2 == 0) 1.8f else -1.8f), 0f, 0f, 0f, 1f)
         draw("markers", 0f, 0f, 0f, 0f, 1f)
         draw("gemMarkers", 0f, 0f, 0f, 0f, 1f)
         val seconds = now / 1000.0
@@ -265,6 +267,7 @@ private class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) :
         }
         meshes["innerDial"] = disc(.615f, .088f, floatArrayOf(.055f,.068f,.085f,1f))
         meshes["dialEngraving"] = dialEngraving(spec.layoutCode)
+        meshes["mazeTrack"] = puzzleMaze(spec.mazeTopology, spec.layoutCode)
         meshes["markers"] = markers(spec.layoutCode, spec.mazeTopology)
         meshes["gemMarkers"] = gemMarkers(spec.layoutCode, spec.mazeTopology)
         meshes["hourHand"] = hand(.48f, .052f, .12f, .14f, floatArrayOf(.98f,.84f,.58f,1f))
@@ -383,6 +386,54 @@ private class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) :
             vertex(v, x1-px,y1-py,.145f,tint)
             vertex(v, x2+px,y2+py,.145f,tint)
             vertex(v, x2-px,y2-py,.145f,tint)
+        }
+        return mesh(v)
+    }
+
+    /** Build a topology-specific raised labyrinth locally on the device. */
+    private fun puzzleMaze(topology: Int, layoutCode: Int): Mesh {
+        val v = ArrayList<Float>()
+        val outer = .505f
+        val inner = .285f
+        val lanes = 4 + (topology % 3)
+        val segments = 144
+        val bronze = floatArrayOf(.72f,.48f,.22f,1f)
+        val gold = floatArrayOf(.98f,.78f,.43f,1f)
+        for (lane in 0 until lanes) {
+            val radius = outer - lane * ((outer-inner)/lanes)
+            val phase = (topology*7 + lane*19 + layoutCode*3) % segments
+            val gateEvery = 9 + ((topology + lane*5) % 13)
+            for (i in 0 until segments) {
+                if ((i+phase) % gateEvery < 2) continue
+                val a0 = i*Math.PI*2.0/segments - Math.PI/2.0
+                val a1 = (i+1)*Math.PI*2.0/segments - Math.PI/2.0
+                val wobble0 = (((i+topology*11+lane*17)%7)-3)*.0018f
+                val wobble1 = ((((i+1)+topology*11+lane*17)%7)-3)*.0018f
+                val r0 = radius+wobble0
+                val r1 = radius+wobble1
+                val half = if (lane == 0) .0042f else .0028f
+                val x0=cos(a0).toFloat()*r0; val y0=sin(a0).toFloat()*r0
+                val x1=cos(a1).toFloat()*r1; val y1=sin(a1).toFloat()*r1
+                val mid=(a0+a1)*.5
+                val px=-sin(mid).toFloat()*half; val py=cos(mid).toFloat()*half
+                val tint=if ((i+lane+topology)%11==0) gold else bronze
+                vertex(v,x0-px,y0-py,.112f,tint); vertex(v,x0+px,y0+py,.112f,tint); vertex(v,x1+px,y1+py,.112f,tint)
+                vertex(v,x0-px,y0-py,.112f,tint); vertex(v,x1+px,y1+py,.112f,tint); vertex(v,x1-px,y1-py,.112f,tint)
+            }
+        }
+        val bridges=5+(topology%8)
+        for (i in 0 until bridges) {
+            val a=i*2.0*Math.PI/bridges+(topology%17)*.031
+            val lane=i%lanes
+            val r0=outer-lane*((outer-inner)/lanes)
+            val r1=r0-((outer-inner)/lanes)*.72f
+            val x0=cos(a).toFloat()*r0; val y0=sin(a).toFloat()*r0
+            val x1=cos(a).toFloat()*r1; val y1=sin(a).toFloat()*r1
+            val dx=x1-x0; val dy=y1-y0
+            val length=kotlin.math.sqrt(dx*dx+dy*dy).coerceAtLeast(.0001f)
+            val px=-dy/length*.0032f; val py=dx/length*.0032f
+            vertex(v,x0-px,y0-py,.118f,gold); vertex(v,x0+px,y0+py,.118f,gold); vertex(v,x1+px,y1+py,.118f,gold)
+            vertex(v,x0-px,y0-py,.118f,gold); vertex(v,x1+px,y1+py,.118f,gold); vertex(v,x1-px,y1-py,.118f,gold)
         }
         return mesh(v)
     }
