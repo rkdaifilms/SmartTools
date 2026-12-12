@@ -68,6 +68,9 @@ fun WorldClockCard(language: String = Locale.getDefault().language) {
     var expanded by remember { mutableStateOf(false) }
     var search by remember { mutableStateOf("") }
     val context = LocalContext.current
+    val displayLocale = remember(language) { Locale.forLanguageTag(language) }
+    val datePattern = remember(displayLocale) { DateTimeFormatter.ofPattern("EEE, dd MMM", displayLocale) }
+    val timePattern = remember(displayLocale) { DateTimeFormatter.ofPattern("HH:mm:ss", displayLocale) }
     val online = remember(tick) {
         val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         val network = cm.activeNetwork
@@ -94,7 +97,7 @@ fun WorldClockCard(language: String = Locale.getDefault().language) {
                     Text(appText("world_sub", language), color = WorldMuted, fontSize = 12.sp)
                 }
                 Icon(if (online) Icons.Default.Wifi else Icons.Default.WifiOff, null, tint = if (online) Color(0xFF75D69A) else WorldGold)
-                Text(if (online) appText("online", Locale.getDefault().language) else appText("offline", Locale.getDefault().language), color = if (online) Color(0xFF75D69A) else WorldGold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text(if (online) appText("online", language) else appText("offline", language), color = if (online) Color(0xFF75D69A) else WorldGold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }
             OutlinedTextField(
                 value = search,
@@ -123,9 +126,9 @@ fun WorldClockCard(language: String = Locale.getDefault().language) {
                 Row(Modifier.fillMaxWidth().background(WorldInk, RoundedCornerShape(14.dp)).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(cityName, color = Color.White, fontWeight = FontWeight.SemiBold)
-                        Text(zoneId + " · " + time.format(DateTimeFormatter.ofPattern("EEE, dd MMM", Locale.getDefault())), color = WorldMuted, fontSize = 11.sp)
+                        Text(zoneId + " · " + time.format(datePattern), color = WorldMuted, fontSize = 11.sp)
                     }
-                    Text(time.format(DateTimeFormatter.ofPattern("HH:mm:ss", Locale.getDefault())), color = WorldGold, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text(time.format(timePattern), color = WorldGold, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 }
             }
             if (matchingZones.isEmpty()) {
