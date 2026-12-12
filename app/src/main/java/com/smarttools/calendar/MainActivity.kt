@@ -310,6 +310,18 @@ private fun SettingsDialog(
                         }
                     }
                 }
+                Text(
+                    when (language) {
+                        "hi" -> "अभी पूरे ऐप का अनुवाद 5 भाषाओं में उपलब्ध है।"
+                        "ne" -> "हाल एपको पूर्ण अनुवाद ५ भाषामा उपलब्ध छ।"
+                        "bn" -> "এখন পুরো অ্যাপের অনুবাদ ৫টি ভাষায় পাওয়া যায়।"
+                        "ur" -> "فی الحال پوری ایپ کا ترجمہ ۵ زبانوں میں دستیاب ہے۔"
+                        else -> "Full app interface translation is currently available in 5 languages."
+                    },
+                    color = Muted,
+                    fontSize = 11.sp,
+                    lineHeight = 15.sp
+                )
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Icon(Icons.Default.FormatSize, contentDescription = null, tint = Accent)
                     Text("${appText("text_size", language)} · ${(fontScale * 100).toInt()}%", color = Color.White, fontWeight = FontWeight.SemiBold)
@@ -344,7 +356,13 @@ private fun SettingsDialog(
                     ) {
                         Icon(Icons.Default.Security, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
-                        Text(if (language == "hi") "ऐप की अनुमतियाँ खोलें" else "Manage app permissions")
+                        Text(when (language) {
+                            "hi" -> "ऐप की अनुमतियाँ खोलें"
+                            "ne" -> "एपका अनुमति व्यवस्थापन"
+                            "bn" -> "অ্যাপের অনুমতি পরিচালনা করুন"
+                            "ur" -> "ایپ کی اجازتیں منظم کریں"
+                            else -> "Manage app permissions"
+                        })
                     }
                 }
                 Divider(color = Color(0xFF34435F))
@@ -365,6 +383,8 @@ private fun SettingsDialog(
                     val aboutCopy = when (language) {
                         "hi" -> "SmartTools एक ऑल-इन-वन उपयोगिता ऐप है। इसमें कैलेंडर, रिमाइंडर, जन्मदिन, वैज्ञानिक कैलकुलेटर, स्मार्ट घड़ी, लाइव वॉलपेपर घड़ी, विश्व समय, दिशा खोजक, मुद्रा कन्वर्टर और वॉइस ट्रांसलेटर शामिल हैं।\\n\\nकुछ सुविधाएँ ऑफलाइन चलती हैं; ऑनलाइन खोज और मुद्रा दरों के लिए इंटरनेट चाहिए।\\n\\nसंस्करण $versionName"
                         "ne" -> "SmartTools मा पात्रो, रिमाइन्डर, क्यालकुलेटर, स्मार्ट घडी, विश्व समय, दिशा खोजक, मुद्रा रूपान्तरण र आवाज अनुवाद समावेश छन्।\\n\\nसंस्करण $versionName"
+                        "bn" -> "SmartTools-এ ক্যালেন্ডার, রিমাইন্ডার, জন্মদিন, বৈজ্ঞানিক ক্যালকুলেটর, স্মার্ট ঘড়ি, লাইভ ওয়ালপেপার ঘড়ি, বিশ্ব সময়, দিকনির্দেশক, মুদ্রা রূপান্তরক এবং ভয়েস অনুবাদ রয়েছে।\\n\\nঅফলাইন সুবিধাগুলো ইন্টারনেট ছাড়াই চলে। অনলাইন অনুসন্ধান ও মুদ্রার হারের জন্য ইন্টারনেট প্রয়োজন।\\n\\nসংস্করণ $versionName"
+                        "ur" -> "SmartTools میں کیلنڈر، یاددہانیاں، سالگرہ، سائنسی کیلکولیٹر، اسمارٹ گھڑی، لائیو وال پیپر گھڑی، عالمی وقت، سمت تلاش کرنے والا، کرنسی کنورٹر اور صوتی ترجمہ شامل ہیں۔\\n\\nآف لائن سہولیات انٹرنیٹ کے بغیر کام کرتی ہیں۔ آن لائن تلاش اور کرنسی ریٹس کے لیے انٹرنیٹ درکار ہے۔\\n\\nورژن $versionName"
                         else -> "SmartTools brings together a calendar, reminders, birthdays, scientific calculator, smart clock, live clock wallpaper, global time zones, direction finder, currency converter and voice translator.\\n\\nOffline tools work without a connection. Online search and currency rates require internet.\\n\\nVersion $versionName"
                     }
                     Text(aboutCopy, color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
