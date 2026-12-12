@@ -466,7 +466,7 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language) {
                         val address = withContext(Dispatchers.IO) {
                             if (!Geocoder.isPresent()) null else {
                                 @Suppress("DEPRECATION")
-                                Geocoder(context, Locale.getDefault()).getFromLocationName(searchTerm, 1)?.firstOrNull()
+                                Geocoder(context, Locale.forLanguageTag(language)).getFromLocationName(searchTerm, 1)?.firstOrNull()
                             }
                         }
                         if (query.trim() == searchTerm) {
