@@ -20,7 +20,6 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
 import kotlin.math.cos
-import kotlin.math.min
 import kotlin.math.sin
 
 /**
@@ -60,19 +59,22 @@ object ClockVideoGenerator {
         val clockScale = prefs.getFloat("wallpaper_clock_scale", 1f).coerceIn(0.45f, 1.35f)
         try {
             encoder.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
-            inputSurface = encoder.createInputSurface()
-            muxer = MediaMuxer(temporary.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+            val encoderInputSurface = encoder.createInputSurface()
+            inputSurface = encoderInputSurface
+            val outputMuxer = MediaMuxer(temporary.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+            muxer = outputMuxer
             encoder.start()
-            egl = EglWindow(inputSurface)
+            val eglWindow = EglWindow(encoderInputSurface)
+            egl = eglWindow
             val frameCount = FPS * DURATION_SECONDS
             for (frame in 0 until frameCount) {
                 val bitmap = renderFrame(styleId, frame, frameCount, background, clockX, clockY, clockScale)
                 try {
-                    egl.draw(bitmap, frame * 1_000_000_000L / FPS)
+                    eglWindow.draw(bitmap, frame * 1_000_000_000L / FPS)
                 } finally {
                     bitmap.recycle()
                 }
-                drain(encoder, muxer, false) { index, started ->
+                drain(encoder, outputMuxer, false) { index, started ->
                     if (index >= 0) track = index
                     if (started) muxerStarted = true
                 }
@@ -80,19 +82,19 @@ object ClockVideoGenerator {
             encoder.signalEndOfInputStream()
             val deadline = System.nanoTime() + 15_000_000_000L
             while (!sawEos && System.nanoTime() < deadline) {
-                sawEos = drain(encoder, muxer, true) { index, started ->
+                sawEos = drain(encoder, outputMuxer, true) { index, started ->
                     if (index >= 0) track = index
                     if (started) muxerStarted = true
                 }
             }
             check(sawEos) { "Video encoder did not finish in time" }
             check(muxerStarted && track >= 0) { "Video muxer did not receive an encoded track" }
-            muxer.stop()
-            muxer.release()
+            outputMuxer.stop()
+            outputMuxer.release()
             muxer = null
-            egl.release()
+            eglWindow.release()
             egl = null
-            inputSurface.release()
+            encoderInputSurface.release()
             inputSurface = null
             encoder.stop()
             encoder.release()
@@ -195,7 +197,7 @@ object ClockVideoGenerator {
             val a = phase + i * (Math.PI / 2.0).toFloat()
             paint.style = Paint.Style.FILL
             paint.color = palette.second
-            canvas.drawCircle(cx + cos(a) * 205f, cy + sin(a) * 205f, 11f, paint)
+            canvas.drawCircle(cx + cos(a).toFloat() * 205f, cy + sin(a).toFloat() * 205f, 11f, paint)
         }
         val seconds = frame.toFloat() / FPS
         val secondAngle = (seconds * Math.PI / 2.0 - Math.PI / 2.0).toFloat()
@@ -243,7 +245,7 @@ object ClockVideoGenerator {
             check(EGL14.eglInitialize(display, IntArray(2), 0, IntArray(2), 0)) { "EGL init failed" }
             val attrs = intArrayOf(EGL14.EGL_RED_SIZE,8,EGL14.EGL_GREEN_SIZE,8,EGL14.EGL_BLUE_SIZE,8,
                 EGL14.EGL_ALPHA_SIZE,8,EGL14.EGL_RENDERABLE_TYPE,EGL14.EGL_OPENGL_ES2_BIT,
-                0x3142,1,EGL14.EGL_NONE)
+                EGL14.EGL_SURFACE_TYPE,EGL14.EGL_WINDOW_BIT, 0x3142,1,EGL14.EGL_NONE)
             val configs = arrayOfNulls<android.opengl.EGLConfig>(1)
             val count = IntArray(1)
             check(EGL14.eglChooseConfig(display, attrs, 0, configs, 0, 1, count, 0) && count[0] > 0) { "EGL config unavailable" }
