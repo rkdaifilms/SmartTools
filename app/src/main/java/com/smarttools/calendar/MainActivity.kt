@@ -1464,8 +1464,7 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String) {
             Text(appText("clock_studio_title", appLanguage), color = Accent, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 3.sp)
             if (selectedClockMode == "ANALOG") {
                 MechanicalClock3DPreview(
-                    style = selectedWallpaperStyle,
-                    paletteKey = ClockModelCatalog.models.firstOrNull { it.id == selectedWallpaperStyle }?.paletteKey ?: "GOLD",
+                    spec = ClockModelCatalog.models.firstOrNull { it.id == selectedWallpaperStyle } ?: ClockModelCatalog.models.first(),
                     modifier = Modifier.fillMaxWidth().aspectRatio(1f).padding(8.dp)
                 )
                 Text(now.format(formatter), color = Color(0xFFFFD778), fontSize = 27.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, maxLines = 1, softWrap = false)
