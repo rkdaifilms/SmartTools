@@ -15,6 +15,7 @@ import android.hardware.GeomagneticField
 import android.view.WindowManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -198,10 +199,19 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language) {
     var searching by remember { mutableStateOf(false) }
     var azimuth by remember { mutableFloatStateOf(0f) }
     var compassAvailable by remember { mutableStateOf(false) }
-    val internetAvailable = remember(currentLocation, query, destination, searching) {
+    var internetAvailable by remember { mutableStateOf(false) }
+    LaunchedEffect(context) {
         val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-        val active = connectivity.activeNetwork
-        active != null && connectivity.getNetworkCapabilities(active)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+        fun updateConnection() {
+            val active = connectivity.activeNetwork
+            internetAvailable = active != null &&
+                connectivity.getNetworkCapabilities(active)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+        }
+        updateConnection()
+        while (true) {
+            delay(2500)
+            updateConnection()
+        }
     }
 
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
@@ -532,7 +542,7 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language) {
                         val navigationIntent = android.content.Intent(android.content.Intent.ACTION_VIEW, navigationUri)
                         val opened = runCatching { context.startActivity(navigationIntent) }.isSuccess
                         if (!opened) {
-                            val webUri = android.net.Uri.parse("https://www.google.com/maps/dir/?api=1&destination=${place.lat},${place.lon}&travelmode=driving")
+                            val webUri = android.net.Uri.parse("https://www.google.com/maps/dir/?api=1&origin=My+Location&destination=${place.lat},${place.lon}&travelmode=driving")
                             runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, webUri)) }
                         }
                     },
@@ -540,11 +550,11 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language) {
                 ) {
                     Text(
                         when (language) {
-                            "hi" -> "ऑनलाइन रोड मैप और रास्ता खोलें"
-                            "ne" -> "अनलाइन सडक नक्सा र मार्ग खोल्नुहोस्"
-                            "bn" -> "অনলাইন রাস্তার মানচিত্র ও পথ খুলুন"
-                            "ur" -> "آن لائن سڑک کا نقشہ اور راستہ کھولیں"
-                            else -> "Open online road map & route"
+                            "hi" -> "फोन की GPS लोकेशन से रोड मैप और रास्ता खोलें"
+                            "ne" -> "फोनको GPS स्थानबाट सडक नक्सा र मार्ग खोल्नुहोस्"
+                            "bn" -> "ফোনের GPS অবস্থান থেকে রাস্তার মানচিত্র ও পথ খুলুন"
+                            "ur" -> "فون کی GPS لوکیشن سے سڑک کا نقشہ اور راستہ کھولیں"
+                            else -> "Open road map from phone GPS location"
                         }
                     )
                 }
