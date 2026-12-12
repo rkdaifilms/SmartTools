@@ -19,6 +19,7 @@ import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
+import java.time.LocalTime
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -65,8 +66,9 @@ object ClockVideoGenerator {
             val eglWindow = EglWindow(encoderInputSurface)
             egl = eglWindow
             val frameCount = FPS * DURATION_SECONDS
+            val capturedTime = LocalTime.now()
             for (frame in 0 until frameCount) {
-                val bitmap = renderFrame(styleId, frame, frameCount, background, clockX, clockY, clockScale)
+                val bitmap = renderFrame(styleId, frame, frameCount, background, clockX, clockY, clockScale, capturedTime)
                 try {
                     eglWindow.draw(bitmap, frame * 1_000_000_000L / FPS)
                 } finally {
@@ -149,7 +151,7 @@ object ClockVideoGenerator {
         }
     }
 
-    private fun renderFrame(styleId: String, frame: Int, total: Int, background: Bitmap?, clockX: Float, clockY: Float, clockScale: Float): Bitmap {
+    private fun renderFrame(styleId: String, frame: Int, total: Int, background: Bitmap?, clockX: Float, clockY: Float, clockScale: Float, capturedTime: LocalTime): Bitmap {
         val bitmap = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val palette = palette(styleId)
@@ -183,27 +185,68 @@ object ClockVideoGenerator {
                 cx + cos(a).toFloat() * outer, cy + sin(a).toFloat() * outer, paint
             )
         }
+        // Fine inner guilloche rings and raised hour numerals add dial depth.
+        paint.color = Color.argb(90, 255, 255, 255)
+        paint.strokeWidth = 1.5f
+        for (ring in 1..5) {
+            canvas.drawCircle(cx, cy, radius * (0.22f + ring * 0.075f), paint)
+        }
+        val numeralPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            textAlign = Paint.Align.CENTER
+            textSize = radius * 0.105f
+            typeface = android.graphics.Typeface.create("serif", android.graphics.Typeface.BOLD)
+            setShadowLayer(5f, 1f, 2f, Color.BLACK)
+        }
+        for (number in 1..12) {
+            val a = Math.PI * number / 6.0 - Math.PI / 2.0
+            val nx = cx + cos(a).toFloat() * radius * 0.66f
+            val ny = cy + sin(a).toFloat() * radius * 0.66f + numeralPaint.textSize * 0.34f
+            canvas.drawText(number.toString(), nx, ny, numeralPaint)
+        }
+        // A small date aperture at six o'clock.
+        val dateRect = RectF(cx - radius * 0.17f, cy + radius * 0.69f, cx + radius * 0.17f, cy + radius * 0.79f)
+        paint.style = Paint.Style.FILL
+        paint.color = Color.rgb(5, 10, 18)
+        canvas.drawRoundRect(dateRect, 8f, 8f, paint)
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 2f
+        paint.color = palette.second
+        canvas.drawRoundRect(dateRect, 8f, 8f, paint)
+        paint.style = Paint.Style.FILL
+        paint.color = Color.WHITE
+        paint.textAlign = Paint.Align.CENTER
+        paint.textSize = radius * 0.045f
+        canvas.drawText(capturedTime.format(java.time.format.DateTimeFormatter.ofPattern("dd MMM")), cx, cy + radius * 0.755f, paint)
+
         // Slowly orbiting jewel markers give the exported loop visible motion.
         val phase = frame.toFloat() / total * (Math.PI * 2.0).toFloat()
         for (i in 0 until 4) {
             val a = phase + i * (Math.PI / 2.0).toFloat()
-            paint.style = Paint.Style.FILL
             paint.color = palette.second
-            canvas.drawCircle(cx + cos(a).toFloat() * 205f, cy + sin(a).toFloat() * 205f, 11f, paint)
+            canvas.drawCircle(cx + cos(a).toFloat() * radius * 0.75f, cy + sin(a).toFloat() * radius * 0.75f, radius * 0.027f, paint)
         }
+        val hourValue = capturedTime.hour % 12 + capturedTime.minute / 60f
+        val minuteValue = capturedTime.minute + capturedTime.second / 60f
+        val hourAngle = (hourValue / 12f * (2.0 * Math.PI) - Math.PI / 2.0).toFloat()
+        val minuteAngle = (minuteValue / 60f * (2.0 * Math.PI) - Math.PI / 2.0).toFloat()
         val seconds = frame.toFloat() / FPS
         val secondAngle = (seconds * Math.PI / 2.0 - Math.PI / 2.0).toFloat()
         paint.color = Color.WHITE
-        paint.strokeWidth = 12f
-        canvas.drawLine(cx, cy, cx + cos(-1.2f) * 120f, cy + sin(-1.2f) * 120f, paint)
-        paint.strokeWidth = 7f
-        canvas.drawLine(cx, cy, cx + cos(1.2f) * 185f, cy + sin(1.2f) * 185f, paint)
+        paint.strokeWidth = radius * 0.045f
+        paint.strokeCap = Paint.Cap.ROUND
+        canvas.drawLine(cx, cy, cx + cos(hourAngle) * radius * 0.43f, cy + sin(hourAngle) * radius * 0.43f, paint)
+        paint.color = palette.second
+        paint.strokeWidth = radius * 0.027f
+        canvas.drawLine(cx, cy, cx + cos(minuteAngle) * radius * 0.64f, cy + sin(minuteAngle) * radius * 0.64f, paint)
         paint.color = Color.rgb(255, 80, 80)
-        paint.strokeWidth = 3f
-        canvas.drawLine(cx, cy, cx + cos(secondAngle) * 220f, cy + sin(secondAngle) * 220f, paint)
+        paint.strokeWidth = maxOf(2f, radius * 0.009f)
+        canvas.drawLine(cx, cy, cx + cos(secondAngle) * radius * 0.78f, cy + sin(secondAngle) * radius * 0.78f, paint)
         paint.style = Paint.Style.FILL
         paint.color = palette.second
-        canvas.drawCircle(cx, cy, 14f, paint)
+        canvas.drawCircle(cx, cy, radius * 0.05f, paint)
+        paint.color = Color.WHITE
+        canvas.drawCircle(cx, cy, radius * 0.018f, paint)
         return bitmap
     }
 
