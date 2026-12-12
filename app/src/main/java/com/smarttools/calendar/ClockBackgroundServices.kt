@@ -538,7 +538,7 @@ class GoldenClockWallpaperService : WallpaperService() {
             val detailVariant = modelCode / 10
             val dialGold = accent
             val detailPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                style = Paint.Style.STROKE
+                this.style = Paint.Style.STROKE
                 strokeCap = Paint.Cap.ROUND
                 strokeJoin = Paint.Join.ROUND
                 color = dialGold
