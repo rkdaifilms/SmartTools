@@ -179,13 +179,22 @@ private class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) :
         GLES20.glUseProgram(program)
         draw("shadow", 0f, 0f, 0f, 0f, 1f)
         draw("body", 0f, 0f, 0f, 0f, 1f)
-        draw("outer", 0f, 0f, 0f, 0f, 1f)
-        draw("inner", 0f, 0f, 0f, 0f, 1f)
-        draw("gear", 0f, 0f, 0f, 0f, 1f)
-        for (i in 0 until spec.ringCount.coerceIn(2, 6)) draw("catalogRing$i", 0f, 0f, 0f, 0f, 1f)
-        for (i in 0 until spec.orbitCount.coerceIn(1, 7)) draw("orbit$i", (i * 360f / spec.orbitCount.coerceAtLeast(1)) + (spec.motionProfile * 3f), 0f, 0f, 0f, 1f)
-        draw("markers", 0f, 0f, 0f, 0f, 1f)
         val now = System.currentTimeMillis()
+        val elapsed = now / 1000f
+        val motion = spec.motionProfile.coerceIn(0, 22) + 1
+        draw("outer", sin(elapsed * 0.025f) * 0.8f, 0f, 0f, 0f, 1f)
+        draw("inner", -sin(elapsed * 0.035f) * 1.1f, 0f, 0f, 0f, 1f)
+        draw("gear", elapsed * (if (spec.layoutCode % 2 == 0) 7f else -7f), 0f, 0f, 0f, 1f)
+        for (i in 0 until spec.ringCount.coerceIn(2, 6)) {
+            val direction = if ((i + spec.layoutCode) % 2 == 0) 1f else -1f
+            draw("catalogRing$i", elapsed * direction * (0.35f + i * 0.12f), 0f, 0f, 0f, 1f)
+        }
+        for (i in 0 until spec.orbitCount.coerceIn(1, 7)) {
+            val direction = if ((i + motion) % 2 == 0) 1f else -1f
+            val baseAngle = i * 360f / spec.orbitCount.coerceAtLeast(1)
+            draw("orbit$i", baseAngle + spec.motionProfile * 3f + elapsed * direction * (0.6f + motion * 0.025f), 0f, 0f, 0f, 1f)
+        }
+        draw("markers", 0f, 0f, 0f, 0f, 1f)
         val seconds = now / 1000.0
         val calendar = java.util.Calendar.getInstance()
         val sec = calendar.get(java.util.Calendar.SECOND) + (now % 1000) / 1000f
