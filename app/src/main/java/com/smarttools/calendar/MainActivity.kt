@@ -2019,6 +2019,7 @@ private fun ConversationSideCard(
 @Composable
 private fun ToolsScreen(language: String) {
     val context = LocalContext.current
+    var selectedTool by rememberSaveable { mutableIntStateOf(0) }
     var amount by remember { mutableStateOf("1") }
     var from by remember { mutableStateOf("USD") }
     var to by remember { mutableStateOf("NPR") }
@@ -2027,58 +2028,108 @@ private fun ToolsScreen(language: String) {
     var error by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val toolLabels = listOf(
+        appText("direction", language),
+        appText("currency", language),
+        appText("translator", language)
+    )
+    val toolIcons = listOf(Icons.Default.Explore, Icons.Default.SwapHoriz, Icons.Default.Translate)
 
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        DirectionFinderCard(language)
-        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(appText("currency", language), color = Accent, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                Text(appText("daily_rates", language), color = Muted, fontSize = 12.sp)
-                OutlinedTextField(
-                    value = amount, onValueChange = { amount = it; result = null },
-                    label = { Text(appText("amount", language)) }, modifier = Modifier.fillMaxWidth().inputDepth(),
-                    textStyle = smartInputTextStyle, colors = smartInputColors(), singleLine = true
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = from, onValueChange = { from = it.uppercase().take(3); result = null },
-                        label = { Text(appText("from_iso", language)) }, modifier = Modifier.weight(1f).inputDepth(), textStyle = smartInputTextStyle, colors = smartInputColors(), singleLine = true)
-                    OutlinedTextField(value = to, onValueChange = { to = it.uppercase().take(3); result = null },
-                        label = { Text(appText("to_iso", language)) }, modifier = Modifier.weight(1f).inputDepth(), textStyle = smartInputTextStyle, colors = smartInputColors(), singleLine = true)
-                }
-                Button(
-                    onClick = {
-                        val parsedAmount = amount.toDoubleOrNull()
-                        if (parsedAmount == null || parsedAmount < 0.0 || from.length != 3 || to.length != 3) {
-                            error = "Enter a valid amount and 3-letter currency codes."
-                            result = null
-                        } else {
-                            loading = true
-                            error = null
-                            result = null
-                            scope.launch {
-                                try {
-                                    val quote = fetchFxQuote(from, to)
-                                    result = "%.2f %s = %.2f %s".format(Locale.US, parsedAmount, from, parsedAmount * quote.rate, to)
-                                    rateDate = "Rate date: ${quote.date} · 1 ${from} = ${quote.rate} ${to}"
-                                } catch (_: Exception) {
-                                    error = "Could not load this currency pair. Check internet and currency codes."
-                                } finally {
-                                    loading = false
-                                }
-                            }
-                        }
-                    },
-                    enabled = !loading,
-                    modifier = Modifier.fillMaxWidth()
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            toolLabels.forEachIndexed { index, label ->
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(if (selectedTool == index) Color(0xFF293B59) else Panel)
+                        .border(1.dp, if (selectedTool == index) Accent else Color(0xFF34435F), RoundedCornerShape(16.dp))
+                        .clickable { selectedTool = index }
+                        .padding(vertical = 13.dp, horizontal = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
-                    if (loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                    else Text(appText("convert", language))
+                    Icon(toolIcons[index], contentDescription = label, tint = if (selectedTool == index) Accent else Muted, modifier = Modifier.size(24.dp))
+                    Text(label, color = if (selectedTool == index) Color.White else Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                 }
-                result?.let { Text(it, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold) }
-                if (rateDate.isNotBlank() && result != null) Text(rateDate, color = Muted, fontSize = 11.sp)
-                error?.let { Text(it, color = Color(0xFFFF8A80), fontSize = 12.sp) }
             }
         }
-        TranslatorCard(language)
+
+        when (selectedTool) {
+            0 -> DirectionFinderCard(language)
+            1 -> Card(
+                Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = Panel),
+                shape = RoundedCornerShape(20.dp)
+            ) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedTextField(
+                        value = amount,
+                        onValueChange = { amount = it; result = null; error = null },
+                        label = { Text(appText("amount", language)) },
+                        modifier = Modifier.fillMaxWidth().inputDepth(),
+                        textStyle = smartInputTextStyle,
+                        colors = smartInputColors(),
+                        singleLine = true
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedTextField(
+                            value = from,
+                            onValueChange = { from = it.uppercase().take(3); result = null },
+                            label = { Text(appText("from", language)) },
+                            modifier = Modifier.weight(1f).inputDepth(),
+                            textStyle = smartInputTextStyle,
+                            colors = smartInputColors(),
+                            singleLine = true
+                        )
+                        IconButton(onClick = { val old = from; from = to; to = old; result = null }) {
+                            Icon(Icons.Default.SwapHoriz, contentDescription = appText("swap", language), tint = Accent)
+                        }
+                        OutlinedTextField(
+                            value = to,
+                            onValueChange = { to = it.uppercase().take(3); result = null },
+                            label = { Text(appText("to", language)) },
+                            modifier = Modifier.weight(1f).inputDepth(),
+                            textStyle = smartInputTextStyle,
+                            colors = smartInputColors(),
+                            singleLine = true
+                        )
+                    }
+                    Button(
+                        onClick = {
+                            val parsedAmount = amount.toDoubleOrNull()
+                            if (parsedAmount == null || parsedAmount < 0.0 || from.length != 3 || to.length != 3) {
+                                error = "Enter a valid amount and 3-letter currency codes."
+                                result = null
+                            } else {
+                                loading = true
+                                error = null
+                                result = null
+                                scope.launch {
+                                    try {
+                                        val quote = fetchFxQuote(from, to)
+                                        result = "%.2f %s = %.2f %s".format(Locale.US, parsedAmount, from, parsedAmount * quote.rate, to)
+                                        rateDate = "Rate date: ${quote.date} · 1 ${from} = ${quote.rate} ${to}"
+                                    } catch (_: Exception) {
+                                        error = "Could not load this currency pair. Check internet and currency codes."
+                                    } finally {
+                                        loading = false
+                                    }
+                                }
+                            }
+                        },
+                        enabled = !loading,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        if (loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                        else Icon(Icons.Default.Calculate, contentDescription = null)
+                    }
+                    result?.let { Text(it, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold) }
+                    if (rateDate.isNotBlank() && result != null) Text(rateDate, color = Muted, fontSize = 11.sp)
+                    error?.let { Text(it, color = Color(0xFFFF8A80), fontSize = 12.sp) }
+                }
+            }
+            else -> TranslatorCard(language)
+        }
     }
 }
