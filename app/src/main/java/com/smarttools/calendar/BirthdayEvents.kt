@@ -31,7 +31,7 @@ private val BirthdayMuted = Color(0xFF9EABC2)
 private data class SavedBirthday(val id: Long, val name: String, val date: LocalDate)
 
 @Composable
-internal fun BirthdayEventsCard() {
+internal fun BirthdayEventsCard(language: String) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("smarttools_birthdays", android.content.Context.MODE_PRIVATE) }
     val birthdays = remember {
@@ -72,29 +72,29 @@ internal fun BirthdayEventsCard() {
         Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 Icon(Icons.Default.Cake, contentDescription = null, tint = BirthdayAccent)
-                Text(appText("birthday_events", Locale.getDefault().language), modifier = Modifier.weight(1f).padding(start = 10.dp), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text(appText("birthday_events", language), modifier = Modifier.weight(1f).padding(start = 10.dp), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 IconButton(onClick = { expanded = !expanded }) {
                     Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, contentDescription = if (expanded) "Collapse birthdays" else "Add or view birthdays", tint = BirthdayAccent)
                 }
             }
             if (expanded) {
-            OutlinedTextField(value = name, onValueChange = { name = it; error = null }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text(appText("person_name", Locale.getDefault().language)) })
-            OutlinedTextField(value = dateText, onValueChange = { dateText = it; error = null }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text(appText("birth_date_format", Locale.getDefault().language)) }, placeholder = { Text("2000-04-15") })
+            OutlinedTextField(value = name, onValueChange = { name = it; error = null }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text(appText("person_name", language)) })
+            OutlinedTextField(value = dateText, onValueChange = { dateText = it; error = null }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text(appText("birth_date_format", language)) }, placeholder = { Text("2000-04-15") })
             Button(onClick = {
                 val parsed = runCatching { LocalDate.parse(dateText.trim(), DateTimeFormatter.ISO_LOCAL_DATE) }.getOrNull()
                 when {
-                    name.isBlank() -> error = appText("birthday_name_required", Locale.getDefault().language)
-                    parsed == null || parsed.isAfter(today) -> error = appText("birthday_date_invalid", Locale.getDefault().language)
-                    birthdays.any { it.name.equals(name.trim(), true) && it.date == parsed } -> error = appText("birthday_duplicate", Locale.getDefault().language)
+                    name.isBlank() -> error = appText("birthday_name_required", language)
+                    parsed == null || parsed.isAfter(today) -> error = appText("birthday_date_invalid", language)
+                    birthdays.any { it.name.equals(name.trim(), true) && it.date == parsed } -> error = appText("birthday_duplicate", language)
                     else -> {
                         birthdays.add(SavedBirthday(System.currentTimeMillis(), name.trim(), parsed))
                         persist(); name = ""; dateText = ""; error = null
                     }
                 }
-            }, modifier = Modifier.fillMaxWidth()) { Text(appText("save_birthday", Locale.getDefault().language)) }
+            }, modifier = Modifier.fillMaxWidth()) { Text(appText("save_birthday", language)) }
             error?.let { Text(it, color = Color(0xFFFF8A80), fontSize = 12.sp) }
             if (birthdays.isEmpty()) {
-                Text(appText("no_birthdays", Locale.getDefault().language), color = BirthdayMuted, fontSize = 13.sp)
+                Text(appText("no_birthdays", language), color = BirthdayMuted, fontSize = 13.sp)
             } else {
                 val ordered = birthdays.sortedBy { ChronoUnit.DAYS.between(today, nextDate(it)) }
                 ordered.forEach { birthday ->
@@ -103,11 +103,11 @@ internal fun BirthdayEventsCard() {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Column(Modifier.weight(1f)) {
                             Text(birthday.name, color = Color.White, fontWeight = FontWeight.SemiBold)
-                            Text("${appText("birthday_born", Locale.getDefault().language)} ${birthday.date.format(DateTimeFormatter.ofPattern("dd MMM yyyy", Locale.getDefault()))} · ${appText("birthday_next", Locale.getDefault().language)} ${next.format(DateTimeFormatter.ofPattern("dd MMM yyyy", Locale.getDefault()))}", color = BirthdayMuted, fontSize = 11.sp)
-                            Text(if (days == 0L) appText("birthday_today", Locale.getDefault().language) else appText("birthday_in_days", Locale.getDefault().language).replace("{days}", days.toString()), color = BirthdayAccent, fontSize = 12.sp)
+                            Text("${appText("birthday_born", language)} ${birthday.date.format(DateTimeFormatter.ofPattern("dd MMM yyyy", Locale.forLanguageTag(language)))} · ${appText("birthday_next", language)} ${next.format(DateTimeFormatter.ofPattern("dd MMM yyyy", Locale.getDefault()))}", color = BirthdayMuted, fontSize = 11.sp)
+                            Text(if (days == 0L) appText("birthday_today", language) else appText("birthday_in_days", language).replace("{days}", days.toString()), color = BirthdayAccent, fontSize = 12.sp)
                         }
                         IconButton(onClick = { birthdays.remove(birthday); persist() }) {
-                            Icon(Icons.Default.Delete, contentDescription = appText("birthday_delete", Locale.getDefault().language), tint = BirthdayMuted)
+                            Icon(Icons.Default.Delete, contentDescription = appText("birthday_delete", language), tint = BirthdayMuted)
                         }
                     }
                     HorizontalDivider(color = BirthdayMuted.copy(alpha = 0.18f))
