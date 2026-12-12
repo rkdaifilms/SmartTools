@@ -1005,11 +1005,15 @@ private fun CalendarScreen(appLanguage: String) {
                             val nepaliDay = if (countryCode == "NP") runCatching {
                                 NepaliDate.ofGregorian(gregorianDate.year, gregorianDate.monthValue, gregorianDate.dayOfMonth).dayOfMonth
                             }.getOrNull() else null
+                            val alternateDay = remember(gregorianDate, calendarSystem, appLanguage, countryCode) {
+                                formatAlternateCalendarDay(gregorianDate, calendarSystem, calendarLocale, countryCode)
+                            }
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text("$day", color = if (gregorianDate == today) Ink else Color.White,
                                     fontWeight = if (gregorianDate == today) FontWeight.Bold else FontWeight.Normal,
                                     fontSize = 13.sp)
                                 if (nepaliDay != null) Text("$nepaliDay", color = if (gregorianDate == today) Ink else Muted, fontSize = 8.sp)
+                                else if (alternateDay != null) Text(alternateDay, color = if (gregorianDate == today) Ink else Color(0xFF9FE3FF), fontSize = 8.sp)
                                 if (!publicHolidays[gregorianDate.toString()].isNullOrEmpty()) Text("•", color = Color(0xFFFF8A80), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             }
                         }
