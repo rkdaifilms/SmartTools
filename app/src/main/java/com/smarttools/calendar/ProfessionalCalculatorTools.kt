@@ -158,7 +158,6 @@ internal fun ProfessionalCalculatorTools() {
                         }.getOrElse { it.message ?: "Conversion failed" }
                     }, modifier = Modifier.fillMaxWidth()) { Text(appText("convert_units", Locale.getDefault().language)) }
                     if (unitResult.isNotBlank()) Text(unitResult, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                    Text("Length · mass · temperature · pressure · energy · power · angle", color = ProMuted, fontSize = 11.sp)
                 }
                 "Statistics" -> {
                     Text(appText("statistics", Locale.getDefault().language), color = ProAccent, fontWeight = FontWeight.Bold)
@@ -197,7 +196,6 @@ internal fun ProfessionalCalculatorTools() {
             }
         }
     }
-    Text("General-purpose calculations · verify critical results.", color = ProMuted, fontSize = 11.sp)
 }
 
 @Composable
