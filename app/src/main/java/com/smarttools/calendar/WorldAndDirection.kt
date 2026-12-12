@@ -252,7 +252,8 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language) {
                     allowedProviders.forEach { provider ->
                         runCatching {
                             locationManager.getLastKnownLocation(provider)?.let { cached ->
-                                if (currentLocation == null || cached.time > currentLocation!!.time) currentLocation = cached
+                                val latestFix = currentLocation
+                                if (latestFix == null || cached.time > latestFix.time) currentLocation = cached
                             }
                             locationManager.requestLocationUpdates(provider, 10000L, 10f, listener)
                         }
@@ -318,8 +319,13 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language) {
     val targetLocation = destination?.let {
         Location("destination").apply { latitude = it.lat; longitude = it.lon }
     }
-    val distanceKm = if (currentLocation != null && targetLocation != null) currentLocation!!.distanceTo(targetLocation!!) / 1000.0 else null
-    val bearing = if (currentLocation != null && targetLocation != null) currentLocation!!.bearingTo(targetLocation!!).let { (it + 360f) % 360f } else null
+    val locationFix = currentLocation
+    val distanceAndBearing = if (locationFix != null && targetLocation != null) {
+        locationFix.distanceTo(targetLocation) / 1000.0 to
+            locationFix.bearingTo(targetLocation).let { (it + 360f) % 360f }
+    } else null
+    val distanceKm = distanceAndBearing?.first
+    val bearing = distanceAndBearing?.second
     val magneticDeclination = currentLocation?.let { fix ->
         runCatching {
             GeomagneticField(fix.latitude.toFloat(), fix.longitude.toFloat(), fix.altitude.toFloat(), fix.time).declination
@@ -490,12 +496,12 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language) {
                 }
             }
             Text(searchStatus, color = WorldMuted, fontSize = 11.sp, softWrap = true)
-            if (destination != null) {
+            destination?.let { selectedDestination ->
                 Divider(color = Color(0xFF34435F))
-                Text("${appText("destination_label", language)} ${destination!!.name}, ${destination!!.country}", color = Color.White, fontWeight = FontWeight.Bold, softWrap = true)
+                Text("${appText("destination_label", language)} ${selectedDestination.name}, ${selectedDestination.country}", color = Color.White, fontWeight = FontWeight.Bold, softWrap = true)
                 OutlinedButton(
                     onClick = {
-                        val place = destination!!
+                        val place = selectedDestination
                         val saved = SavedPlace(place.name, place.country, place.lat, place.lon)
                         if (placesStore.save(saved)) {
                             savedPlaces = placesStore.getAll()
