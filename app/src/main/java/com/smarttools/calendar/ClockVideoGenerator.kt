@@ -65,16 +65,25 @@ object ClockVideoGenerator {
             encoder.start()
             val eglWindow = EglWindow(encoderInputSurface)
             egl = eglWindow
+            val clockSpec = ClockModelCatalog.models.firstOrNull { it.id == styleId } ?: ClockModelCatalog.models.first()
+            val renderer = Clock3DRenderer { clockSpec }
+            renderer.onSurfaceCreated(null, null)
+            renderer.onSurfaceChanged(null, WIDTH, HEIGHT)
+            renderer.preserveColorBuffer = true
             val frameCount = FPS * DURATION_SECONDS
             val capturedTime = LocalDateTime.now()
             for (frame in 0 until frameCount) {
                 val frameTime = capturedTime.plusNanos(frame * 1_000_000_000L / FPS)
-                val bitmap = renderFrame(styleId, frame, frameCount, background, clockX, clockY, clockScale, frameTime)
+                val bitmap = renderBackdrop(styleId, background)
                 try {
-                    eglWindow.draw(bitmap, frame * 1_000_000_000L / FPS)
+                    GLES20.glClear(GLES20.GL_DEPTH_BUFFER_BIT)
+                    eglWindow.draw(bitmap)
                 } finally {
                     bitmap.recycle()
                 }
+                renderer.exportTime = frameTime
+                renderer.onDrawFrame(null)
+                eglWindow.swap(frame * 1_000_000_000L / FPS)
                 drain(encoder, outputMuxer, muxerState, false)
             }
             encoder.signalEndOfInputStream()
@@ -158,6 +167,28 @@ object ClockVideoGenerator {
                 }
             }
         }
+    }
+
+
+    /** Paint only the optional photo/colour backdrop; the clock itself is rendered in OpenGL 3D. */
+    private fun renderBackdrop(styleId: String, background: Bitmap?): Bitmap {
+        val bitmap = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val base = palette(styleId)
+        if (background != null && !background.isRecycled) {
+            drawCenterCrop(canvas, background)
+            canvas.drawRect(0f, 0f, WIDTH.toFloat(), HEIGHT.toFloat(), Paint().apply {
+                color = Color.argb(82, 0, 0, 0)
+            })
+        } else {
+            canvas.drawColor(base.first)
+            val glow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = base.third
+                alpha = 150
+            }
+            canvas.drawCircle(WIDTH * 0.5f, HEIGHT * 0.39f, WIDTH * 0.48f, glow)
+        }
+        return bitmap
     }
 
     private fun renderFrame(styleId: String, frame: Int, total: Int, background: Bitmap?, clockX: Float, clockY: Float, clockScale: Float, capturedTime: LocalDateTime): Bitmap {
@@ -331,7 +362,7 @@ object ClockVideoGenerator {
             GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_MAG_FILTER,GLES20.GL_LINEAR)
             GLES20.glViewport(0,0,WIDTH,HEIGHT)
         }
-        fun draw(bitmap: Bitmap, presentationNs: Long) {
+        fun draw(bitmap: Bitmap) {
             EGL14.eglMakeCurrent(display,window,window,context)
             GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,texture)
             android.opengl.GLUtils.texImage2D(GLES20.GL_TEXTURE_2D,0,bitmap,0)
@@ -344,8 +375,10 @@ object ClockVideoGenerator {
             vertices.position(2); GLES20.glEnableVertexAttribArray(uv)
             GLES20.glVertexAttribPointer(uv,2,GLES20.GL_FLOAT,false,16,vertices)
             GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP,0,4)
-            EGLExt.eglPresentationTimeANDROID(display,window,presentationNs)
-            check(EGL14.eglSwapBuffers(display,window)) { "Frame encode failed" }
+        }
+        fun swap(presentationNs: Long) {
+            EGLExt.eglPresentationTimeANDROID(display, window, presentationNs)
+            check(EGL14.eglSwapBuffers(display, window)) { "Frame encode failed" }
         }
         fun release() {
             runCatching {
