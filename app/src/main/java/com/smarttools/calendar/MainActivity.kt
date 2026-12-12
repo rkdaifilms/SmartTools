@@ -775,11 +775,11 @@ private fun HeroFeatureIcon(
     }
 }
 
-private data class HolidayCountry(val code: String, val name: String)
-private val fallbackHolidayCountries = listOf(
-    HolidayCountry("NP", "Nepal"), HolidayCountry("IN", "India"),
-    HolidayCountry("PK", "Pakistan"), HolidayCountry("BD", "Bangladesh")
-)
+private data class HolidayCountry(val code: String, val name: String, val holidayDataAvailable: Boolean = false)
+private val fallbackHolidayCountries = Locale.getISOCountries().mapNotNull { code ->
+    val countryName = Locale("", code).getDisplayCountry(Locale.ENGLISH)
+    countryName.takeIf { it.isNotBlank() }?.let { HolidayCountry(code, it) }
+}.sortedBy { it.name }
 private val countryHolidayCache = mutableMapOf<String, Map<String, List<String>>>()
 
 private suspend fun fetchAvailableHolidayCountries(): List<HolidayCountry> = withContext(Dispatchers.IO) {
@@ -836,27 +836,54 @@ private suspend fun fetchCountryHolidays(year: Int, countryCode: String): Map<St
 
 @Composable
 private fun CalendarScreen(appLanguage: String) {
+    val context = LocalContext.current
+    val calendarPreferences = remember(context) {
+        context.getSharedPreferences("smarttools_settings", android.content.Context.MODE_PRIVATE)
+    }
+    val calendarLocale = remember(appLanguage) { Locale.forLanguageTag(appLanguage) }
     var month by remember { mutableStateOf(YearMonth.now()) }
     val today = LocalDate.now()
     var selectedDate by remember { mutableStateOf(today) }
-    var countryCode by remember { mutableStateOf(Locale.getDefault().country.takeIf { it.length == 2 } ?: "NP") }
+    var countryCode by remember {
+        mutableStateOf(
+            calendarPreferences.getString(
+                "calendar_country",
+                Locale.getDefault().country.takeIf { it in Locale.getISOCountries() } ?: "NP"
+            ) ?: "NP"
+        )
+    }
     var countryMenu by remember { mutableStateOf(false) }
     var countrySearch by remember { mutableStateOf("") }
-    var countries by remember { mutableStateOf(fallbackHolidayCountries) }
+    var countries by remember {
+        mutableStateOf(Locale.getISOCountries().mapNotNull { code ->
+            val name = Locale("", code).getDisplayCountry(calendarLocale)
+            name.takeIf { it.isNotBlank() }?.let { HolidayCountry(code, it) }
+        }.sortedBy { it.name })
+    }
+    var supportedHolidayCountries by remember { mutableStateOf(emptySet<String>()) }
     var publicHolidays by remember { mutableStateOf<Map<String, List<String>>>(emptyMap()) }
-    var holidayStatus by remember { mutableStateOf("Loading public holidays…") }
-    val context = LocalContext.current
-    val calendarLocale = remember(appLanguage) { Locale.forLanguageTag(appLanguage) }
+    var holidayStatus by remember { mutableStateOf("Loading country calendar…") }
+    LaunchedEffect(appLanguage) {
+        countries = Locale.getISOCountries().mapNotNull { code ->
+            val name = Locale("", code).getDisplayCountry(calendarLocale)
+            name.takeIf { it.isNotBlank() }?.let { HolidayCountry(code, it) }
+        }.sortedBy { it.name }
+    }
     LaunchedEffect(Unit) {
         runCatching { fetchAvailableHolidayCountries() }.onSuccess { available ->
-            if (available.isNotEmpty()) countries = available
+            supportedHolidayCountries = available.map { it.code }.toSet()
         }
     }
     LaunchedEffect(month.year, countryCode) {
         holidayStatus = "Loading " + (countries.firstOrNull { it.code == countryCode }?.name ?: countryCode) + " holidays…"
         try {
-            publicHolidays = fetchCountryHolidays(month.year, countryCode)
-            holidayStatus = "Public holiday data · Nager.Date"
+            if (countryCode in supportedHolidayCountries) {
+                publicHolidays = fetchCountryHolidays(month.year, countryCode)
+                holidayStatus = "Public holidays · Nager.Date"
+            } else {
+                publicHolidays = emptyMap()
+                holidayStatus = "Country selectable · public holiday feed not currently supported"
+            }
         } catch (_: Exception) {
             publicHolidays = emptyMap()
             holidayStatus = "Holiday data unavailable offline. Connect to the internet and retry."
@@ -873,14 +900,22 @@ private fun CalendarScreen(appLanguage: String) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
                     TextButton(onClick = { countryMenu = true }, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)) {
-                        Text(countries.firstOrNull { it.code == countryCode }?.name ?: countryCode, color = Accent, maxLines = 1, softWrap = false)
+                        Text((countries.firstOrNull { it.code == countryCode }?.name ?: countryCode) + if (countryCode in supportedHolidayCountries) " ✓" else " ·", color = Accent, maxLines = 1, softWrap = false)
                     }
                     DropdownMenu(expanded = countryMenu, onDismissRequest = { countryMenu = false }) {
                         Column(Modifier.widthIn(min = 220.dp, max = 300.dp).heightIn(max = 420.dp).verticalScroll(rememberScrollState()).padding(8.dp)) {
                             OutlinedTextField(value = countrySearch, onValueChange = { countrySearch = it }, label = { Text(appText("search_country", Locale.getDefault().language)) }, modifier = Modifier.fillMaxWidth().inputDepth(), textStyle = smartInputTextStyle, colors = smartInputColors(), singleLine = true)
                             countries.filter { it.name.contains(countrySearch, ignoreCase = true) || it.code.contains(countrySearch, ignoreCase = true) }
-                                .take(80).forEach { country ->
-                                    DropdownMenuItem(text = { Text(country.name) }, onClick = { countryCode = country.code; countryMenu = false; countrySearch = "" })
+                                .take(240).forEach { country ->
+                                    DropdownMenuItem(
+                                        text = { Text(country.name + if (country.code in supportedHolidayCountries) " · Holidays" else " · Gregorian only") },
+                                        onClick = {
+                                            countryCode = country.code
+                                            calendarPreferences.edit().putString("calendar_country", country.code).apply()
+                                            countryMenu = false
+                                            countrySearch = ""
+                                        }
+                                    )
                                 }
                         }
                     }
@@ -913,9 +948,9 @@ private fun CalendarScreen(appLanguage: String) {
                         contentAlignment = Alignment.Center) {
                         if (day != null) {
                             val gregorianDate = month.atDay(day)
-                            val nepaliDay = runCatching {
+                            val nepaliDay = if (countryCode == "NP") runCatching {
                                 NepaliDate.ofGregorian(gregorianDate.year, gregorianDate.monthValue, gregorianDate.dayOfMonth).dayOfMonth
-                            }.getOrNull()
+                            }.getOrNull() else null
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text("$day", color = if (gregorianDate == today) Ink else Color.White,
                                     fontWeight = if (gregorianDate == today) FontWeight.Bold else FontWeight.Normal,
@@ -929,12 +964,12 @@ private fun CalendarScreen(appLanguage: String) {
             }
         }
     }
-    val selectedBs = runCatching {
+    val selectedBs = if (countryCode == "NP") runCatching {
         NepaliDate.ofGregorian(selectedDate.year, selectedDate.monthValue, selectedDate.dayOfMonth)
-    }.getOrNull()
+    }.getOrNull() else null
     val selectedPatro = selectedBs?.let { runCatching { Patro.info(it) }.getOrNull() }
-    val patroMonthEvents = remember(month) {
-        (1..month.lengthOfMonth()).flatMap { day ->
+    val patroMonthEvents = remember(month, countryCode) {
+        if (countryCode != "NP") emptyList() else (1..month.lengthOfMonth()).flatMap { day ->
             val date = month.atDay(day)
             val bs = runCatching { NepaliDate.ofGregorian(date.year, date.monthValue, date.dayOfMonth) }.getOrNull()
             val info = bs?.let { runCatching { Patro.info(it) }.getOrNull() }
@@ -947,12 +982,7 @@ private fun CalendarScreen(appLanguage: String) {
         val date = runCatching { LocalDate.parse(dateText) }.getOrNull()
         if (date != null && YearMonth.from(date) == month) names.map { name -> Triple(date, name.substringBefore(" · "), "public") } else emptyList()
     }
-    val sundayItems = (1..month.lengthOfMonth()).mapNotNull { day ->
-        val date = month.atDay(day)
-        if (date.dayOfWeek == java.time.DayOfWeek.SUNDAY) {
-            Triple(date, if (appLanguage == "hi") "रविवार" else "Sunday", "sunday")
-        } else null
-    }
+    val sundayItems = emptyList<Triple<LocalDate, String, String>>()
     val festivalItems = (patroMonthEvents + monthPublicHolidays + sundayItems)
         .distinctBy { it.first.toString() + "|" + it.second }
         .sortedBy { it.first }
