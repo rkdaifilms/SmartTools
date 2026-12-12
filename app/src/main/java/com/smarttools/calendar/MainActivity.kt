@@ -2028,18 +2028,18 @@ private fun ToolsScreen(language: String) {
         DirectionFinderCard(language)
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(appText("currency", Locale.getDefault().language), color = Accent, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                Text(appText("daily_rates", Locale.getDefault().language), color = Muted, fontSize = 12.sp)
+                Text(appText("currency", language), color = Accent, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                Text(appText("daily_rates", language), color = Muted, fontSize = 12.sp)
                 OutlinedTextField(
                     value = amount, onValueChange = { amount = it; result = null },
-                    label = { Text(appText("amount", Locale.getDefault().language)) }, modifier = Modifier.fillMaxWidth().inputDepth(),
+                    label = { Text(appText("amount", language)) }, modifier = Modifier.fillMaxWidth().inputDepth(),
                     textStyle = smartInputTextStyle, colors = smartInputColors(), singleLine = true
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(value = from, onValueChange = { from = it.uppercase().take(3); result = null },
-                        label = { Text(appText("from_iso", Locale.getDefault().language)) }, modifier = Modifier.weight(1f).inputDepth(), textStyle = smartInputTextStyle, colors = smartInputColors(), singleLine = true)
+                        label = { Text(appText("from_iso", language)) }, modifier = Modifier.weight(1f).inputDepth(), textStyle = smartInputTextStyle, colors = smartInputColors(), singleLine = true)
                     OutlinedTextField(value = to, onValueChange = { to = it.uppercase().take(3); result = null },
-                        label = { Text(appText("to_iso", Locale.getDefault().language)) }, modifier = Modifier.weight(1f).inputDepth(), textStyle = smartInputTextStyle, colors = smartInputColors(), singleLine = true)
+                        label = { Text(appText("to_iso", language)) }, modifier = Modifier.weight(1f).inputDepth(), textStyle = smartInputTextStyle, colors = smartInputColors(), singleLine = true)
                 }
                 Button(
                     onClick = {
@@ -2068,13 +2068,13 @@ private fun ToolsScreen(language: String) {
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     if (loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                    else Text(appText("convert", Locale.getDefault().language))
+                    else Text(appText("convert", language))
                 }
                 result?.let { Text(it, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold) }
                 if (rateDate.isNotBlank() && result != null) Text(rateDate, color = Muted, fontSize = 11.sp)
                 error?.let { Text(it, color = Color(0xFFFF8A80), fontSize = 12.sp) }
             }
         }
-        TranslatorCard(appLanguage)
+        TranslatorCard(language)
     }
 }
