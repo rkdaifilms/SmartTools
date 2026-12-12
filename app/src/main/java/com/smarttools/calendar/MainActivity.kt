@@ -1552,7 +1552,7 @@ private fun ToolsScreen() {
     val scope = rememberCoroutineScope()
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        DirectionFinderCard()
+        DirectionFinderCard(appLanguage)
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(appText("currency", Locale.getDefault().language), color = Accent, fontWeight = FontWeight.Bold, fontSize = 18.sp)
