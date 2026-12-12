@@ -1157,9 +1157,9 @@ private fun CalendarScreen(appLanguage: String) {
         }
     }
     Spacer(Modifier.height(10.dp))
-    CalendarReminderCard(selectedDate)
+    CalendarReminderCard(selectedDate, appLanguage)
     Spacer(Modifier.height(6.dp))
-    BirthdayEventsCard()
+    BirthdayEventsCard(appLanguage)
 
 }
 
