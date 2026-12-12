@@ -1265,7 +1265,6 @@ private fun CalculatorScreen(appLanguage: String) {
             }
         }
     }
-    Text(appText("scientific_note", appLanguage), color = Muted, fontSize = 12.sp)
     ProfessionalCalculatorTools(appLanguage)
 }
 
@@ -1480,7 +1479,6 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String) {
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(appText("clock_design", appLanguage), color = Accent, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                    Text(appText("clock_design_note", appLanguage), color = Muted, fontSize = 12.sp)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(selected = selectedClockMode == "ANALOG", onClick = {
                             selectedClockMode = "ANALOG"
@@ -1494,7 +1492,6 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String) {
                         }, label = { Text(appText("digital", appLanguage)) })
                     }
                     Text(appText("photo_clock", appLanguage), color = Color.White, fontWeight = FontWeight.SemiBold)
-                    Text(appText("photo_dial_note", appLanguage), color = Muted, fontSize = 12.sp)
                     if (clockPhotoUri != null) {
                         OutlinedButton(
                             onClick = { photoEditMode = !photoEditMode },
@@ -1546,8 +1543,6 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String) {
                                     color = Color.White, fontSize = 11.sp)
                             }
                         }
-                        Text(appText("photo_gesture_note", appLanguage) + "%.1f".format(photoZoom) + "×",
-                            color = Muted, fontSize = 11.sp)
                         OutlinedButton(
                             onClick = {
                                 photoZoom = 1f
@@ -1599,7 +1594,6 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String) {
                     if (photoStatus.isNotBlank()) Text(photoStatus, color = if (photoStatus == appText("photo_save_failed", appLanguage)) Color(0xFFFF8A80) else Accent, fontSize = 12.sp)
                     Divider(color = Color(0xFF52627D).copy(alpha = .55f))
                     Text(appText("choose_theme", appLanguage), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                    Text(appText("clock_face_note", appLanguage), color = Muted, fontSize = 12.sp)
                     androidx.compose.foundation.layout.FlowRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1656,7 +1650,6 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String) {
             }
             Text(appText(if (wallpaperApplied) "wallpaper_active" else "wallpaper_inactive", appLanguage), color = if (wallpaperApplied) Accent else Muted, fontSize = 12.sp)
             if (wallpaperActionStatus.isNotBlank()) Text(wallpaperActionStatus, color = Muted, fontSize = 11.sp)
-            Text(appText("live_wallpaper_note", appLanguage), color = Muted, fontSize = 11.sp)
         }
     }
     Spacer(Modifier.height(16.dp))
