@@ -274,6 +274,11 @@ object ClockVideoGenerator {
             check(EGL14.eglSwapBuffers(display,window)) { "Frame encode failed" }
         }
         fun release() {
+            runCatching {
+                EGL14.eglMakeCurrent(display,window,window,context)
+                GLES20.glDeleteTextures(1, intArrayOf(texture), 0)
+                GLES20.glDeleteProgram(program)
+            }
             runCatching { EGL14.eglMakeCurrent(display,EGL14.EGL_NO_SURFACE,EGL14.EGL_NO_SURFACE,EGL14.EGL_NO_CONTEXT) }
             runCatching { EGL14.eglDestroySurface(display,window) }
             runCatching { EGL14.eglDestroyContext(display,context) }
