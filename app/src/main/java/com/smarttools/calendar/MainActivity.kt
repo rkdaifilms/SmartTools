@@ -1213,11 +1213,10 @@ private fun CalendarScreen(appLanguage: String) {
                 }
             }
         }
-        Spacer(Modifier.height(10.dp))
-        CalendarReminderCard(selectedDate, appLanguage)
-        Spacer(Modifier.height(6.dp))
-        BirthdayEventsCard(appLanguage)
     }
+    Spacer(Modifier.height(8.dp))
+    CalendarReminderCard(selectedDate, appLanguage)
+    BirthdayEventsCard(appLanguage)
 
 }
 
