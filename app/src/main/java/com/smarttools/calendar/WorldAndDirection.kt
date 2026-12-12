@@ -65,25 +65,49 @@ private val worldTimeZones: List<String> by lazy {
 @Composable
 fun WorldClockCard(language: String = Locale.getDefault().language) {
     var tick by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    var expanded by remember { mutableStateOf(false) }
     var search by remember { mutableStateOf("") }
+    var expanded by remember { mutableStateOf(false) }
+    var visibleCount by remember { mutableIntStateOf(12) }
     val context = LocalContext.current
+    var cities by remember { mutableStateOf(emptyList<OfflineCity>()) }
     val displayLocale = remember(language) { Locale.forLanguageTag(language) }
     val datePattern = remember(displayLocale) { DateTimeFormatter.ofPattern("EEE, dd MMM", displayLocale) }
     val timePattern = remember(displayLocale) { DateTimeFormatter.ofPattern("HH:mm:ss", displayLocale) }
+
+    LaunchedEffect(context) {
+        cities = withContext(Dispatchers.IO) { OfflineCityDatabase.load(context) }
+    }
     LaunchedEffect(Unit) {
         while (true) {
             tick = System.currentTimeMillis()
             delay(1000)
         }
     }
-    val matchingZones = remember(search) {
-        if (search.isBlank()) worldTimeZones else worldTimeZones.filter { zone ->
-            zone.contains(search.trim(), ignoreCase = true) ||
-                zone.substringAfterLast('/').replace('_', ' ').contains(search.trim(), ignoreCase = true)
+    LaunchedEffect(search) { visibleCount = 12 }
+
+    val matchingCities = remember(cities, search, language, expanded) {
+        val term = search.trim()
+        if (term.isBlank()) {
+            val preferred = listOf("Kathmandu", "New Delhi", "Mumbai", "Dhaka", "Islamabad", "Dubai",
+                "Singapore", "Tokyo", "London", "Paris", "New York", "Toronto", "Sydney")
+            if (expanded) cities.take(40)
+            else preferred.mapNotNull { name -> cities.firstOrNull { it.name.equals(name, true) || it.asciiName.equals(name, true) } }
+        } else {
+            cities.asSequence().filter { city ->
+                city.name.contains(term, true) ||
+                    city.asciiName.contains(term, true) ||
+                    city.countryCode.contains(term, true) ||
+                    city.countryName(language).contains(term, true) ||
+                    city.timeZoneId.contains(term, true)
+            }.sortedWith(compareBy<OfflineCity>(
+                { if (it.name.equals(term, true) || it.asciiName.equals(term, true)) 0 else 1 },
+                { if (it.name.startsWith(term, true) || it.asciiName.startsWith(term, true)) 0 else 1 },
+                { it.name }
+            )).take(250).toList()
         }
     }
-    val shownZones = if (expanded || search.isNotBlank()) matchingZones else matchingZones.take(5)
+    val shownCities = matchingCities.take(visibleCount)
+
     Card(colors = CardDefaults.cardColors(containerColor = WorldPanel), shape = RoundedCornerShape(22.dp)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -95,8 +119,8 @@ fun WorldClockCard(language: String = Locale.getDefault().language) {
                 onValueChange = { search = it },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
-                label = { Text(when (language) { "hi" -> "शहर या टाइम ज़ोन खोजें"; "ne" -> "सहर वा समय क्षेत्र खोज्नुहोस्"; "bn" -> "শহর বা সময় অঞ্চল খুঁজুন"; "ur" -> "شہر یا ٹائم زون تلاش کریں"; else -> "Search city or time zone" }) },
-                placeholder = { Text(when (language) { "hi" -> "जैसे Kathmandu, Tokyo, America"; "ne" -> "जस्तै Kathmandu, Tokyo, America"; "bn" -> "যেমন Kathmandu, Tokyo, America"; "ur" -> "مثلاً Kathmandu, Tokyo, America"; else -> "e.g. Kathmandu, Tokyo, America" }) },
+                label = { Text(when (language) { "hi" -> "शहर या देश खोजें"; "ne" -> "सहर वा देश खोज्नुहोस्"; "bn" -> "শহর বা দেশ খুঁজুন"; "ur" -> "شہر یا ملک تلاش کریں"; else -> "Search city or country" }) },
+                placeholder = { Text(when (language) { "hi" -> "जैसे Kathmandu, Tokyo, Nepal"; "ne" -> "जस्तै Kathmandu, Tokyo, Nepal"; "bn" -> "যেমন Kathmandu, Tokyo, Nepal"; "ur" -> "مثلاً Kathmandu, Tokyo, Nepal"; else -> "e.g. Kathmandu, Tokyo, Nepal" }) },
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = Color.White, unfocusedTextColor = Color.White,
                     focusedBorderColor = WorldGold, unfocusedBorderColor = WorldMuted,
@@ -104,65 +128,48 @@ fun WorldClockCard(language: String = Locale.getDefault().language) {
                     cursorColor = WorldGold
                 )
             )
-            shownZones.forEach { zoneId ->
-                val time = remember(tick, zoneId) { ZonedDateTime.now(ZoneId.of(zoneId)) }
-                val cityName = zoneId.substringAfterLast('/').replace('_', ' ')
-                Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(cityName, color = Color.White, fontWeight = FontWeight.SemiBold)
-                        Text(zoneId + " · " + time.format(datePattern), color = WorldMuted, fontSize = 11.sp)
-                    }
-                    Text(time.format(timePattern), color = WorldGold, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            if (cities.isEmpty()) {
+                Text(if (language == "hi") "ऑफ़लाइन शहर सूची लोड हो रही है…" else "Loading offline city list…", color = WorldMuted, fontSize = 12.sp)
+            } else if (shownCities.isEmpty()) {
+                Text(if (language == "hi") "कोई शहर नहीं मिला। दूसरा नाम खोजें।" else "No city found. Try another name.", color = WorldMuted, fontSize = 12.sp)
+            }
+            shownCities.forEach { city ->
+                val time = remember(tick, city.timeZoneId) {
+                    runCatching { ZonedDateTime.now(ZoneId.of(city.timeZoneId)) }.getOrNull()
                 }
-                if (zoneId != shownZones.lastOrNull()) Divider(color = Color(0xFF293750), thickness = 1.dp)
+                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(city.name, color = Color.White, fontWeight = FontWeight.SemiBold)
+                        Text(city.countryName(language) + " · " + city.timeZoneId, color = WorldMuted, fontSize = 10.sp, softWrap = true)
+                        if (time != null) Text(time.format(datePattern), color = WorldMuted, fontSize = 10.sp)
+                    }
+                    Text(time?.format(timePattern) ?: "--:--", color = WorldGold, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                }
+                if (city != shownCities.lastOrNull()) Divider(color = Color(0xFF293750), thickness = 1.dp)
             }
-            if (matchingZones.isEmpty()) {
-                Text(when (language) {
-                    "hi" -> "कोई टाइम ज़ोन नहीं मिला। शहर या क्षेत्र का नाम आज़माएँ।"
-                    "ne" -> "समय क्षेत्र भेटिएन। सहर वा क्षेत्रको नाम प्रयास गर्नुहोस्।"
-                    "bn" -> "কোনো সময় অঞ্চল মেলেনি। শহর বা অঞ্চলের নাম চেষ্টা করুন।"
-                    "ur" -> "کوئی ٹائم زون نہیں ملا۔ شہر یا خطے کا نام آزمائیں۔"
-                    else -> "No matching time zone. Try a city or region name."
-                }, color = WorldMuted, fontSize = 12.sp)
+            if (matchingCities.size > shownCities.size) {
+                TextButton(onClick = { visibleCount = (visibleCount + 20).coerceAtMost(matchingCities.size) }, modifier = Modifier.align(Alignment.End)) {
+                    Text(if (language == "hi") "और शहर दिखाएँ" else "Show more cities", color = WorldGold)
+                }
             }
-            TextButton(onClick = { expanded = !expanded }, modifier = Modifier.align(Alignment.End)) {
-                Text(when (language) {
-                    "hi" -> if (expanded) "कम टाइम ज़ोन दिखाएँ" else "सभी टाइम ज़ोन दिखाएँ"
-                    "ne" -> if (expanded) "कम समय क्षेत्र देखाउनुहोस्" else "सबै समय क्षेत्र देखाउनुहोस्"
-                    "bn" -> if (expanded) "কম সময় অঞ্চল দেখান" else "সব সময় অঞ্চল দেখান"
-                    "ur" -> if (expanded) "کم ٹائم زون دکھائیں" else "تمام ٹائم زون دکھائیں"
-                    else -> if (expanded) "Show fewer time zones" else "Show all time zones"
-                }, color = WorldGold)
+            if (search.isBlank()) {
+                TextButton(onClick = { expanded = !expanded; visibleCount = 40 }, modifier = Modifier.align(Alignment.End)) {
+                    Text(if (expanded) {
+                        if (language == "hi") "मुख्य शहर दिखाएँ" else "Show popular cities"
+                    } else {
+                        if (language == "hi") "और शहर ब्राउज़ करें" else "Browse more cities"
+                    }, color = WorldGold)
+                }
             }
-            Text(when (language) {
-                "hi" -> "फोन की घड़ी और टाइम-ज़ोन डेटाबेस का उपयोग होता है; ऑफलाइन भी काम करता है।"
-                "ne" -> "फोनको घडी र समय क्षेत्र डाटाबेस प्रयोग हुन्छ; अफलाइन पनि चल्छ।"
-                "bn" -> "ফোনের ঘড়ি ও টাইম-জোন ডেটাবেস ব্যবহার করে; অফলাইনেও চলে।"
-                "ur" -> "فون کی گھڑی اور ٹائم زون ڈیٹابیس استعمال ہوتا ہے؛ آف لائن بھی کام کرتا ہے۔"
-                else -> appText("world_note", language)
-            }, color = WorldMuted, fontSize = 11.sp)
+            Text(
+                if (language == "hi") "ऑफ़लाइन शहर डेटाबेस · GeoNames · ${cities.size} शहर" else "Offline city database · GeoNames · ${cities.size} cities",
+                color = WorldMuted, fontSize = 10.sp
+            )
         }
     }
 }
 
 private data class PlacePoint(val name: String, val country: String, val lat: Double, val lon: Double)
-private val offlinePlaces = listOf(
-    PlacePoint("Kathmandu", "Nepal", 27.7172, 85.3240),
-    PlacePoint("Pokhara", "Nepal", 28.2096, 83.9856),
-    PlacePoint("Butwal", "Nepal", 27.7006, 83.4484),
-    PlacePoint("Lumbini", "Nepal", 27.4833, 83.2767),
-    PlacePoint("Biratnagar", "Nepal", 26.4525, 87.2718),
-    PlacePoint("New Delhi", "India", 28.6139, 77.2090),
-    PlacePoint("Mumbai", "India", 19.0760, 72.8777),
-    PlacePoint("Dhaka", "Bangladesh", 23.8103, 90.4125),
-    PlacePoint("Islamabad", "Pakistan", 33.6844, 73.0479),
-    PlacePoint("Dubai", "UAE", 25.2048, 55.2708),
-    PlacePoint("Singapore", "Singapore", 1.3521, 103.8198),
-    PlacePoint("Tokyo", "Japan", 35.6762, 139.6503),
-    PlacePoint("London", "United Kingdom", 51.5072, -0.1276),
-    PlacePoint("New York", "USA", 40.7128, -74.0060),
-    PlacePoint("Sydney", "Australia", -33.8688, 151.2093)
-)
 
 @Composable
 fun DirectionFinderCard(language: String = Locale.getDefault().language) {
@@ -178,6 +185,10 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language) {
     var trackingEnabled by remember { mutableStateOf(hasLocationPermission) }
     var locationStatus by remember { mutableStateOf(appText("location_wait", language)) }
     var destination by remember { mutableStateOf<PlacePoint?>(null) }
+    var offlineCities by remember { mutableStateOf(emptyList<OfflineCity>()) }
+    LaunchedEffect(context) {
+        offlineCities = withContext(Dispatchers.IO) { OfflineCityDatabase.load(context) }
+    }
     var query by remember { mutableStateOf("") }
     var searchStatus by remember { mutableStateOf(appText("offline_search_hint", language)) }
     var searching by remember { mutableStateOf(false) }
@@ -306,7 +317,25 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language) {
         }
     }
 
-        val filtered = offlinePlaces.filter { it.name.contains(query, true) || it.country.contains(query, true) }
+        val filtered = remember(offlineCities, query, language) {
+            val term = query.trim()
+            offlineCities.asSequence()
+                .filter { city ->
+                    term.isBlank() ||
+                        city.name.contains(term, true) ||
+                        city.asciiName.contains(term, true) ||
+                        city.countryCode.contains(term, true) ||
+                        city.countryName(language).contains(term, true)
+                }
+                .sortedWith(compareBy<OfflineCity>(
+                    { if (it.name.equals(term, true) || it.asciiName.equals(term, true)) 0 else 1 },
+                    { if (it.name.startsWith(term, true) || it.asciiName.startsWith(term, true)) 0 else 1 },
+                    { it.name }
+                ))
+                .take(12)
+                .map { PlacePoint(it.name, it.countryName(language), it.latitude, it.longitude) }
+                .toList()
+        }
     val targetLocation = destination?.let {
         Location("destination").apply { latitude = it.lat; longitude = it.lon }
     }
@@ -417,9 +446,14 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language) {
             fun searchDestination(searchText: String = query) {
                 val searchTerm = searchText.trim()
                 if (searchTerm.isBlank() || searching) return
-                val exactOffline = offlinePlaces.firstOrNull {
-                    it.name.equals(searchTerm, ignoreCase = true) ||
-                        (it.name + ", " + it.country).equals(searchTerm, ignoreCase = true)
+                val exactCity = offlineCities.firstOrNull { city ->
+                    city.name.equals(searchTerm, ignoreCase = true) ||
+                        city.asciiName.equals(searchTerm, ignoreCase = true) ||
+                        (city.name + ", " + city.countryName(language)).equals(searchTerm, ignoreCase = true) ||
+                        (city.name + ", " + city.countryCode).equals(searchTerm, ignoreCase = true)
+                }
+                val exactOffline = exactCity?.let {
+                    PlacePoint(it.name, it.countryName(language), it.latitude, it.longitude)
                 }
                 if (exactOffline != null) {
                     destination = exactOffline
@@ -478,7 +512,7 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language) {
                     }
                 }
             )
-            Text(appText("offline_places", language), color = WorldGold, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+            Text(appText("offline_places", language) + if (offlineCities.isNotEmpty()) " · ${offlineCities.size}" else "", color = WorldGold, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
             filtered.take(6).forEach { place ->
                 TextButton(onClick = { destination = place; searchStatus = appText("offline_place_selected", language).replace("{place}", "${place.name}, ${place.country}") }, modifier = Modifier.fillMaxWidth()) {
                     Text("${place.name}, ${place.country}", color = if (destination == place) WorldGold else Color.White)
