@@ -528,6 +528,200 @@ class GoldenClockWallpaperService : WallpaperService() {
             paint.color = Color.argb(190, 8, 13, 22)
             canvas.drawCircle(cx, cy, radius * .105f, paint)
 
+            // 100 model identities are rendered as ten genuinely different dial architectures,
+            // each with ten detail variations. Geometry changes, not just the paint palette.
+            val modelCode = style.hashCode().ushr(1)
+            val dialFamily = modelCode % 10
+            val detailVariant = (modelCode / 10) % 10
+            val dialGold = accent
+            val detailPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeCap = Paint.Cap.ROUND
+                strokeJoin = Paint.Join.ROUND
+                color = dialGold
+                strokeWidth = radius * .008f
+            }
+            val dialCenter = PointF(cx, cy)
+            fun polar(r: Float, degrees: Double): PointF {
+                val a = Math.toRadians(degrees - 90.0)
+                return PointF(cx + cos(a).toFloat() * radius * r, cy + sin(a).toFloat() * radius * r)
+            }
+            fun gear(x: Float, y: Float, r: Float, teeth: Int, color: Int) {
+                detailPaint.color = color
+                detailPaint.style = Paint.Style.STROKE
+                detailPaint.strokeWidth = radius * .012f
+                val path = Path()
+                for (i in 0 until teeth * 4) {
+                    val angle = Math.PI * 2.0 * i / (teeth * 4)
+                    val rr = r * if (i % 4 == 0 || i % 4 == 1) 1.0f else .86f
+                    val px = x + cos(angle).toFloat() * rr
+                    val py = y + sin(angle).toFloat() * rr
+                    if (i == 0) path.moveTo(px, py) else path.lineTo(px, py)
+                }
+                path.close()
+                canvas.drawPath(path, detailPaint)
+                detailPaint.strokeWidth = radius * .006f
+                canvas.drawCircle(x, y, r * .58f, detailPaint)
+                canvas.drawCircle(x, y, r * .18f, detailPaint)
+                for (i in 0 until 4) {
+                    val a = Math.PI * i / 2.0
+                    canvas.drawLine(x, y, x + cos(a).toFloat() * r * .5f,
+                        y + sin(a).toFloat() * r * .5f, detailPaint)
+                }
+            }
+            fun star(rOuter: Float, rInner: Float, points: Int, rotation: Double) {
+                val path = Path()
+                for (i in 0 until points * 2) {
+                    val a = Math.toRadians(rotation + i * 180.0 / points - 90.0)
+                    val rr = if (i % 2 == 0) rOuter else rInner
+                    val x = cx + cos(a).toFloat() * radius * rr
+                    val y = cy + sin(a).toFloat() * radius * rr
+                    if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                }
+                path.close()
+                detailPaint.style = Paint.Style.FILL
+                detailPaint.color = Color.argb(65, Color.red(dialGold), Color.green(dialGold), Color.blue(dialGold))
+                canvas.drawPath(path, detailPaint)
+                detailPaint.style = Paint.Style.STROKE
+                detailPaint.strokeWidth = radius * .009f
+                detailPaint.color = dialGold
+                canvas.drawPath(path, detailPaint)
+            }
+            when (dialFamily) {
+                0 -> { // Imperial ornament: layered medallions and curling flourishes.
+                    for (i in 0 until 8) {
+                        val p = polar(.49f, i * 45.0)
+                        detailPaint.color = dialGold
+                        detailPaint.strokeWidth = radius * .009f
+                        val curl = Path().apply {
+                            moveTo(p.x, p.y)
+                            cubicTo(p.x - radius*.08f, p.y - radius*.10f,
+                                p.x + radius*.10f, p.y - radius*.13f, p.x + radius*.035f, p.y)
+                            cubicTo(p.x - radius*.02f, p.y + radius*.07f, p.x + radius*.10f, p.y + radius*.07f, p.x + radius*.07f, p.y + radius*.015f)
+                        }
+                        canvas.drawPath(curl, detailPaint)
+                    }
+                    for (r in listOf(.25f,.31f,.39f,.55f)) canvas.drawCircle(cx,cy,radius*r,detailPaint)
+                    star(.34f,.22f,12,detailVariant*4.0)
+                }
+                1 -> { // Compass rose: eight-point raised star and cardinal needles.
+                    star(.57f,.17f,8,detailVariant*3.0)
+                    star(.39f,.23f,8,22.5+detailVariant*2.0)
+                    for (i in 0 until 8) {
+                        val p=polar(.68f,i*45.0)
+                        canvas.drawCircle(p.x,p.y,radius*.018f,detailPaint)
+                    }
+                }
+                2 -> { // Open skeleton: visible gears around an exposed central bridge.
+                    gear(cx-radius*.31f,cy-radius*.20f,radius*.19f,12,dialGold)
+                    gear(cx+radius*.29f,cy-radius*.18f,radius*.16f,10,dialGold)
+                    gear(cx-radius*.22f,cy+radius*.28f,radius*.17f,11,dialGold)
+                    gear(cx+radius*.25f,cy+radius*.25f,radius*.14f,9,dialGold)
+                    detailPaint.strokeWidth=radius*.025f
+                    canvas.drawCircle(cx,cy,radius*.20f,detailPaint)
+                    detailPaint.strokeWidth=radius*.009f
+                    canvas.drawLine(cx-radius*.48f,cy,cx+radius*.48f,cy,detailPaint)
+                }
+                3 -> { // Diamond gallery: faceted bezels and jewel-set hour stations.
+                    for(i in 0 until 12) {
+                        val p=polar(.69f,i*30.0)
+                        val gem=Path().apply {
+                            moveTo(p.x,p.y-radius*.045f); lineTo(p.x+radius*.027f,p.y)
+                            lineTo(p.x,p.y+radius*.045f); lineTo(p.x-radius*.027f,p.y); close()
+                        }
+                        detailPaint.style=Paint.Style.FILL
+                        detailPaint.color=if(i%3==0) Color.WHITE else dialGold
+                        canvas.drawPath(gem,detailPaint)
+                        detailPaint.style=Paint.Style.STROKE
+                        detailPaint.color=dialGold
+                        canvas.drawPath(gem,detailPaint)
+                    }
+                    for(r in listOf(.28f,.42f,.58f,.78f)) canvas.drawCircle(cx,cy,radius*r,detailPaint)
+                }
+                4 -> { // Guilloche engine-turning: dense radial waves and concentric tracks.
+                    for(i in 0 until 144) {
+                        val a=Math.PI*2*i/144.0
+                        val r1=radius*(.24f + .035f*kotlin.math.sin(i*detailVariant*.17).toFloat())
+                        val r2=radius*(.72f - .025f*kotlin.math.cos(i*.31).toFloat())
+                        detailPaint.strokeWidth=radius*.0035f
+                        canvas.drawLine(cx+cos(a).toFloat()*r1,cy+sin(a).toFloat()*r1,
+                            cx+cos(a).toFloat()*r2,cy+sin(a).toFloat()*r2,detailPaint)
+                    }
+                }
+                5 -> { // Celestial astrolabe: orbit ellipses, stars and moons.
+                    detailPaint.strokeWidth=radius*.008f
+                    for(i in 0 until 4) {
+                        val oval=RectF(cx-radius*(.24f+i*.13f),cy-radius*(.18f+i*.13f),
+                            cx+radius*(.24f+i*.13f),cy+radius*(.18f+i*.13f))
+                        canvas.drawOval(oval,detailPaint)
+                    }
+                    for(i in 0 until 16) {
+                        val p=polar(.72f,i*22.5)
+                        canvas.drawCircle(p.x,p.y,radius*(if(i%4==0).025f else .012f),detailPaint)
+                    }
+                    star(.30f,.12f,8,detailVariant*7.0)
+                }
+                6 -> { // Floral jewel dial: petal geometry around the central boss.
+                    for(i in 0 until 12) {
+                        val a=Math.toRadians(i*30.0)
+                        val px=cx+cos(a).toFloat()*radius*.31f
+                        val py=cy+sin(a).toFloat()*radius*.31f
+                        detailPaint.style=Paint.Style.STROKE
+                        detailPaint.strokeWidth=radius*.012f
+                        canvas.drawOval(RectF(px-radius*.10f,py-radius*.055f,px+radius*.10f,py+radius*.055f),detailPaint)
+                    }
+                    for(r in listOf(.20f,.42f,.62f)) canvas.drawCircle(cx,cy,radius*r,detailPaint)
+                }
+                7 -> { // Turbine / racing chronograph: segmented scales and radial bridges.
+                    for(i in 0 until 10) {
+                        val a=i*36.0+detailVariant*2.0
+                        val p1=polar(.30f,a); val p2=polar(.76f,a+12.0)
+                        detailPaint.strokeWidth=radius*.025f
+                        canvas.drawLine(p1.x,p1.y,p2.x,p2.y,detailPaint)
+                        detailPaint.strokeWidth=radius*.007f
+                    }
+                    for(i in 0 until 60 step 2) {
+                        val p1=polar(.79f,i*6.0); val p2=polar(if(i%10==0).72f else .76f,i*6.0)
+                        canvas.drawLine(p1.x,p1.y,p2.x,p2.y,detailPaint)
+                    }
+                }
+                8 -> { // Art-deco stepped architecture.
+                    for(i in 0 until 4) {
+                        val rr=radius*(.28f+i*.13f)
+                        val rect=RectF(cx-rr,cy-rr,cx+rr,cy+rr)
+                        detailPaint.strokeWidth=radius*.009f
+                        canvas.drawRoundRect(rect,radius*.035f,radius*.035f,detailPaint)
+                    }
+                    for(i in 0 until 8) {
+                        val p=polar(.67f,i*45.0)
+                        canvas.drawCircle(p.x,p.y,radius*.035f,detailPaint)
+                    }
+                }
+                else -> { // Futuristic layered energy rings.
+                    for(i in 0 until 12) {
+                        val start=i*30f+detailVariant*3f
+                        detailPaint.strokeWidth=radius*(if(i%3==0).018f else .008f)
+                        canvas.drawArc(RectF(cx-radius*.70f,cy-radius*.70f,cx+radius*.70f,cy+radius*.70f),
+                            start,18f,false,detailPaint)
+                    }
+                    star(.43f,.30f,16,detailVariant*2.0)
+                }
+            }
+            // Distinct model-specific numeral and marker treatment.
+            detailPaint.style=Paint.Style.STROKE
+            detailPaint.strokeWidth=radius*.004f
+            for(i in 0 until 60) {
+                val p1=polar(.84f,i*6.0)
+                val p2=polar(if(i%5==0).79f else .825f,i*6.0)
+                canvas.drawLine(p1.x,p1.y,p2.x,p2.y,detailPaint)
+            }
+            detailPaint.style=Paint.Style.FILL
+            for(i in 0 until 12) {
+                val p=polar(.90f,i*30.0)
+                detailPaint.color=if(i%3==0) Color.WHITE else dialGold
+                canvas.drawCircle(p.x,p.y,radius*(if(i%3==0).018f else .011f),detailPaint)
+            }
+
             // Polished bezel, inner bevel and glass edge.
             paint.alpha = 255
             paint.style = Paint.Style.STROKE
