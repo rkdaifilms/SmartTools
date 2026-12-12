@@ -907,6 +907,18 @@ private suspend fun fetchCountryHolidays(
     }
 }
 
+private fun calendarStatusText(key: String, language: String, country: String = ""): String {
+    val messages = mapOf(
+        "en" to mapOf("loading" to "Loading country calendar…", "checking" to "Checking worldwide holiday coverage…", "loading_country" to "Loading {country} holidays…", "saved" to "Public holidays · saved on this phone", "unsupported" to "Country selectable · public holiday feed not currently supported", "offline" to "Holiday data unavailable offline. Connect to the internet and retry.", "holidays" to "Holidays", "no_feed" to "No holiday feed", "festivals" to "Festivals & Holidays", "none" to "No festivals are listed for this month."),
+        "hi" to mapOf("loading" to "देश का कैलेंडर लोड हो रहा है…", "checking" to "दुनिया भर की छुट्टियों की उपलब्धता जाँची जा रही है…", "loading_country" to "{country} की छुट्टियाँ लोड हो रही हैं…", "saved" to "सार्वजनिक छुट्टियाँ · इस फोन में सेव हैं", "unsupported" to "देश चुना जा सकता है · छुट्टियों की सूची उपलब्ध नहीं", "offline" to "ऑफलाइन छुट्टियों का डेटा उपलब्ध नहीं। इंटरनेट से जुड़कर फिर कोशिश करें।", "holidays" to "छुट्टियाँ", "no_feed" to "छुट्टियों की सूची नहीं", "festivals" to "त्योहार और छुट्टियाँ", "none" to "इस महीने के लिए कोई त्योहार सूचीबद्ध नहीं है।"),
+        "ne" to mapOf("loading" to "देशको पात्रो लोड हुँदैछ…", "checking" to "विश्वव्यापी बिदाको उपलब्धता जाँच हुँदैछ…", "loading_country" to "{country} का बिदाहरू लोड हुँदैछन्…", "saved" to "सार्वजनिक बिदा · यस फोनमा सुरक्षित", "unsupported" to "देश छान्न सकिन्छ · बिदा सूची उपलब्ध छैन", "offline" to "अफलाइन बिदा डेटा उपलब्ध छैन। इन्टरनेट जोडेर फेरि प्रयास गर्नुहोस्।", "holidays" to "बिदाहरू", "no_feed" to "बिदा सूची छैन", "festivals" to "चाडपर्व र बिदाहरू", "none" to "यो महिनाका लागि कुनै चाडपर्व सूचीबद्ध छैन।"),
+        "bn" to mapOf("loading" to "দেশের ক্যালেন্ডার লোড হচ্ছে…", "checking" to "বিশ্বব্যাপী ছুটির তথ্য পরীক্ষা হচ্ছে…", "loading_country" to "{country} ছুটি লোড হচ্ছে…", "saved" to "সরকারি ছুটি · এই ফোনে সংরক্ষিত", "unsupported" to "দেশ নির্বাচন করা যাবে · ছুটির তালিকা নেই", "offline" to "অফলাইনে ছুটির তথ্য নেই। ইন্টারনেটে যুক্ত হয়ে আবার চেষ্টা করুন।", "holidays" to "ছুটি", "no_feed" to "ছুটির তালিকা নেই", "festivals" to "উৎসব ও ছুটি", "none" to "এই মাসের জন্য কোনো উৎসব তালিকাভুক্ত নেই।"),
+        "ur" to mapOf("loading" to "ملک کا کیلنڈر لوڈ ہو رہا ہے…", "checking" to "دنیا بھر کی تعطیلات کی دستیابی دیکھی جا رہی ہے…", "loading_country" to "{country} کی تعطیلات لوڈ ہو رہی ہیں…", "saved" to "سرکاری تعطیلات · اس فون میں محفوظ", "unsupported" to "ملک منتخب کیا جا سکتا ہے · تعطیلات کی فہرست دستیاب نہیں", "offline" to "آف لائن تعطیلات کا ڈیٹا دستیاب نہیں۔ انٹرنیٹ سے جڑ کر دوبارہ کوشش کریں۔", "holidays" to "تعطیلات", "no_feed" to "تعطیلات کی فہرست نہیں", "festivals" to "تہوار اور تعطیلات", "none" to "اس مہینے کے لیے کوئی تہوار درج نہیں۔")
+    )
+    val template = messages[language]?.get(key) ?: messages["en"]?.get(key) ?: key
+    return template.replace("{country}", country)
+}
+
 @Composable
 private fun CalendarScreen(appLanguage: String) {
     val context = LocalContext.current
@@ -940,7 +952,7 @@ private fun CalendarScreen(appLanguage: String) {
     var supportedHolidayCountries by remember { mutableStateOf(calendarPreferences.getStringSet("supported_holiday_countries", emptySet())?.toSet().orEmpty()) }
     var holidayDirectoryReady by remember { mutableStateOf(false) }
     var publicHolidays by remember { mutableStateOf<Map<String, List<String>>>(emptyMap()) }
-    var holidayStatus by remember { mutableStateOf("Loading country calendar…") }
+    var holidayStatus by remember { mutableStateOf(calendarStatusText("loading", appLanguage)) }
     LaunchedEffect(appLanguage) {
         countries = Locale.getISOCountries().mapNotNull { code ->
             val name = Locale("", code).getDisplayCountry(calendarLocale)
@@ -958,21 +970,21 @@ private fun CalendarScreen(appLanguage: String) {
     }
     LaunchedEffect(month.year, countryCode, holidayDirectoryReady) {
         if (!holidayDirectoryReady) {
-            holidayStatus = "Checking worldwide holiday coverage…"
+            holidayStatus = calendarStatusText("checking", appLanguage)
             return@LaunchedEffect
         }
-        holidayStatus = "Loading " + (countries.firstOrNull { it.code == countryCode }?.name ?: countryCode) + " holidays…"
+        holidayStatus = calendarStatusText("loading_country", appLanguage, countries.firstOrNull { it.code == countryCode }?.name ?: countryCode)
         try {
             if (countryCode in supportedHolidayCountries) {
                 publicHolidays = fetchCountryHolidays(month.year, countryCode, calendarPreferences)
-                holidayStatus = "Public holidays · saved on this phone"
+                holidayStatus = calendarStatusText("saved", appLanguage)
             } else {
                 publicHolidays = emptyMap()
-                holidayStatus = "Country selectable · public holiday feed not currently supported"
+                holidayStatus = calendarStatusText("unsupported", appLanguage)
             }
         } catch (_: Exception) {
             publicHolidays = emptyMap()
-            holidayStatus = "Holiday data unavailable offline. Connect to the internet and retry."
+            holidayStatus = calendarStatusText("offline", appLanguage)
         }
     }
     LaunchedEffect(month) {
@@ -994,7 +1006,7 @@ private fun CalendarScreen(appLanguage: String) {
                             countries.filter { it.name.contains(countrySearch, ignoreCase = true) || it.code.contains(countrySearch, ignoreCase = true) }
                                 .take(240).forEach { country ->
                                     DropdownMenuItem(
-                                        text = { Text(country.name + if (country.code in supportedHolidayCountries) " · Holidays" else " · No holiday feed") },
+                                        text = { Text(country.name + " · " + calendarStatusText(if (country.code in supportedHolidayCountries) "holidays" else "no_feed", appLanguage)) },
                                         onClick = {
                                             countryCode = country.code
                                             calendarPreferences.edit().putString("calendar_country", country.code).apply()
@@ -1143,9 +1155,9 @@ private fun CalendarScreen(appLanguage: String) {
     }
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(if (appLanguage == "hi") "इस महीने के त्योहार और छुट्टियाँ" else "Festivals & Holidays", color = Accent, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            Text(calendarStatusText("festivals", appLanguage), color = Accent, fontSize = 15.sp, fontWeight = FontWeight.Bold)
             if (festivalItems.isEmpty()) {
-                Text(if (appLanguage == "hi") "इस महीने के लिए कोई त्योहार सूचीबद्ध नहीं है।" else "No festivals are listed for this month.", color = Muted, fontSize = 12.sp)
+                Text(calendarStatusText("none", appLanguage), color = Muted, fontSize = 12.sp)
             } else {
                 festivalItems.forEach { (date, name, _) ->
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
