@@ -200,6 +200,8 @@ private class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) :
             val baseAngle = i * 360f / spec.orbitCount.coerceAtLeast(1)
             draw("orbit$i", baseAngle + spec.motionProfile * 3f + elapsed * direction * (0.6f + motion * 0.025f), 0f, 0f, 0f, 1f)
         }
+        draw("innerDial", 0f, 0f, 0f, 0f, 1f)
+        draw("dialEngraving", 0f, 0f, 0f, 0f, 1f)
         draw("markers", 0f, 0f, 0f, 0f, 1f)
         draw("gemMarkers", 0f, 0f, 0f, 0f, 1f)
         val seconds = now / 1000.0
@@ -261,6 +263,8 @@ private class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) :
             val width = .009f + ((spec.mazeTopology + i) % 4) * .003f
             meshes["orbit$i"] = ring(radius, radius - width, .035f + i * .009f, if (i % 2 == 0) accent else floatArrayOf(.72f,.78f,.88f,1f))
         }
+        meshes["innerDial"] = disc(.615f, .088f, floatArrayOf(.055f,.068f,.085f,1f))
+        meshes["dialEngraving"] = dialEngraving(spec.layoutCode)
         meshes["markers"] = markers(spec.layoutCode, spec.mazeTopology)
         meshes["gemMarkers"] = gemMarkers(spec.layoutCode, spec.mazeTopology)
         meshes["hourHand"] = hand(.48f, .052f, .12f, .14f, floatArrayOf(.98f,.84f,.58f,1f))
@@ -345,6 +349,40 @@ private class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) :
             val ax=cos(a).toFloat(); val ay=sin(a).toFloat(); val bx=cos(b).toFloat(); val by=sin(b).toFloat()
             vertex(v,ax*r,ay*r,z,gold); vertex(v,ax*inner,ay*inner,z,gold); vertex(v,bx*r,by*r,z,gold)
             vertex(v,bx*r,by*r,z,gold); vertex(v,ax*inner,ay*inner,z,gold); vertex(v,bx*inner,by*inner,z,gold)
+        }
+        return mesh(v)
+    }
+
+    /** Fine minute graduations engraved into the recessed central dial. */
+    private fun dialEngraving(layoutCode: Int): Mesh {
+        val v = ArrayList<Float>()
+        val bright = floatArrayOf(.68f,.57f,.39f,1f)
+        val muted = floatArrayOf(.28f,.30f,.32f,1f)
+        val divisions = 120
+        for (i in 0 until divisions) {
+            val a = i * Math.PI * 2.0 / divisions - Math.PI / 2.0
+            val major = i % 10 == 0
+            val medium = i % 5 == 0
+            val outer = .585f
+            val inner = when {
+                major -> .535f
+                medium -> .552f
+                else -> .568f
+            }
+            val width = if (major) .0022f else .00115f
+            val x1 = cos(a).toFloat() * inner
+            val y1 = sin(a).toFloat() * inner
+            val x2 = cos(a).toFloat() * outer
+            val y2 = sin(a).toFloat() * outer
+            val px = -sin(a).toFloat() * width
+            val py = cos(a).toFloat() * width
+            val tint = if (major || (medium && layoutCode % 2 == 0)) bright else muted
+            vertex(v, x1-px,y1-py,.145f,tint)
+            vertex(v, x1+px,y1+py,.145f,tint)
+            vertex(v, x2+px,y2+py,.145f,tint)
+            vertex(v, x1-px,y1-py,.145f,tint)
+            vertex(v, x2+px,y2+py,.145f,tint)
+            vertex(v, x2-px,y2-py,.145f,tint)
         }
         return mesh(v)
     }
