@@ -114,6 +114,9 @@ internal class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) 
     /** Set by the offline MP4 exporter; null keeps the live preview on device time. */
     @Volatile var exportTime: LocalDateTime? = null
     @Volatile var preserveColorBuffer: Boolean = false
+    @Volatile var exportScale: Float = 1f
+    @Volatile var exportOffsetX: Float = 0f
+    @Volatile var exportOffsetY: Float = 0f
     private data class Mesh(val buffer: FloatBuffer, val count: Int, val mode: Int = GLES20.GL_TRIANGLES)
     private val meshes = mutableMapOf<String, Mesh>()
     private var program = 0
@@ -247,6 +250,10 @@ internal class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) 
     private fun draw(name: String, rotation: Float, x: Float, y: Float, z: Float, scale: Float) {
         val mesh = meshes[name] ?: return
         Matrix.setIdentityM(model, 0)
+        if (exportTime != null) {
+            Matrix.translateM(model, 0, exportOffsetX, exportOffsetY, 0f)
+            Matrix.scaleM(model, 0, exportScale, exportScale, exportScale)
+        }
         Matrix.translateM(model, 0, x, y, z)
         Matrix.rotateM(model, 0, -13f, 1f, 0f, 0f)
         Matrix.rotateM(model, 0, rotation, 0f, 0f, 1f)
