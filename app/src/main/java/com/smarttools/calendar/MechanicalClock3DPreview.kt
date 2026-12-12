@@ -14,6 +14,8 @@ import androidx.lifecycle.LifecycleOwner
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
+import java.time.LocalDateTime
+import java.time.ZoneId
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 import kotlin.math.cos
@@ -108,7 +110,10 @@ private class Clock3DGlSurface(context: Context) : GLSurfaceView(context) {
     }
 }
 
-private class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) : GLSurfaceView.Renderer {
+internal class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) : GLSurfaceView.Renderer {
+    /** Set by the offline MP4 exporter; null keeps the live preview on device time. */
+    @Volatile var exportTime: LocalDateTime? = null
+    @Volatile var preserveColorBuffer: Boolean = false
     private data class Mesh(val buffer: FloatBuffer, val count: Int, val mode: Int = GLES20.GL_TRIANGLES)
     private val meshes = mutableMapOf<String, Mesh>()
     private var program = 0
@@ -175,7 +180,8 @@ private class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) :
     }
 
     override fun onDrawFrame(gl: GL10?) {
-        GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
+        if (preserveColorBuffer) GLES20.glClear(GLES20.GL_DEPTH_BUFFER_BIT)
+        else GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
         val spec = modelProvider()
         val style = spec.paletteKey
         val palette = when {
@@ -200,7 +206,8 @@ private class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) :
         draw("bezelHighlight", 0f, 0f, 0f, 0f, 1f)
         draw("caseScrews", 0f, 0f, 0f, 0f, 1f)
         draw("caseScrewSlots", 0f, 0f, 0f, 0f, 1f)
-        val now = System.currentTimeMillis()
+        val frameTime = exportTime
+        val now = frameTime?.atZone(ZoneId.systemDefault())?.toInstant()?.toEpochMilli() ?: System.currentTimeMillis()
         val elapsed = now / 1000f
         val motion = spec.motionProfile.coerceIn(0, 22) + 1
         draw("outer", sin(elapsed * 0.025f) * 0.8f, 0f, 0f, 0f, 1f)
@@ -222,11 +229,15 @@ private class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) :
         draw("mazeTrack", elapsed * (if (spec.layoutCode % 2 == 0) 1.8f else -1.8f), 0f, 0f, 0f, 1f)
         draw("markers", 0f, 0f, 0f, 0f, 1f)
         draw("gemMarkers", 0f, 0f, 0f, 0f, 1f)
-        val seconds = now / 1000.0
-        val calendar = java.util.Calendar.getInstance()
-        val sec = calendar.get(java.util.Calendar.SECOND) + (now % 1000) / 1000f
-        val minute = calendar.get(java.util.Calendar.MINUTE) + sec / 60f
-        val hour = calendar.get(java.util.Calendar.HOUR) + minute / 60f
+        val calendar = frameTime
+        val sec = if (calendar != null) calendar.second + calendar.nano / 1_000_000_000f else {
+            val current = java.util.Calendar.getInstance()
+            current.get(java.util.Calendar.SECOND) + (now % 1000) / 1000f
+        }
+        val minuteBase = calendar?.minute ?: java.util.Calendar.getInstance().get(java.util.Calendar.MINUTE)
+        val hourBase = calendar?.let { it.hour % 12 } ?: java.util.Calendar.getInstance().get(java.util.Calendar.HOUR)
+        val minute = minuteBase + sec / 60f
+        val hour = hourBase + minute / 60f
         draw("hourHand", -hour * 30f, 0f, 0f, 0f, 1f)
         draw("minuteHand", -minute * 6f, 0f, 0f, 0f, 1f)
         draw("secondHand", -sec * 6f, 0f, 0f, 0f, 1f)
