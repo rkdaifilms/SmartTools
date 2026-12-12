@@ -918,7 +918,7 @@ private fun CalendarScreen(appLanguage: String) {
                             countries.filter { it.name.contains(countrySearch, ignoreCase = true) || it.code.contains(countrySearch, ignoreCase = true) }
                                 .take(240).forEach { country ->
                                     DropdownMenuItem(
-                                        text = { Text(country.name + if (country.code in supportedHolidayCountries) " · Holidays" else " · Gregorian only") },
+                                        text = { Text(country.name + if (country.code in supportedHolidayCountries) " · Holidays" else " · No holiday feed") },
                                         onClick = {
                                             countryCode = country.code
                                             calendarPreferences.edit().putString("calendar_country", country.code).apply()
@@ -942,7 +942,7 @@ private fun CalendarScreen(appLanguage: String) {
                                 "chinese" -> "Chinese"
                                 "buddhist" -> "Buddhist"
                                 "indian" -> "Indian National"
-                                else -> "Auto / Gregorian"
+                                else -> "Country default"
                             },
                             color = Accent,
                             fontSize = 12.sp
@@ -950,7 +950,7 @@ private fun CalendarScreen(appLanguage: String) {
                     }
                     DropdownMenu(expanded = calendarSystemMenu, onDismissRequest = { calendarSystemMenu = false }) {
                         listOf(
-                            "auto" to "Auto / Gregorian",
+                            "auto" to "Country default",
                             "islamic" to "Islamic (Hijri)",
                             "hebrew" to "Hebrew",
                             "chinese" to "Chinese",
