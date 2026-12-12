@@ -19,6 +19,16 @@
             </intent-filter>
             <meta-data android:name="android.service.wallpaper" android:resource="@xml/golden_clock_wallpaper" />
         </service>
+        <service
+            android:name=".VideoClockWallpaperService"
+            android:label="SmartTools Video Clock"
+            android:permission="android.permission.BIND_WALLPAPER"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data android:name="android.service.wallpaper" android:resource="@xml/video_clock_wallpaper" />
+        </service>
         <receiver
             android:name=".SmartToolsClockWidgetProvider"
             android:label="SmartTools Clock"
