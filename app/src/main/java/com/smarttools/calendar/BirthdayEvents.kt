@@ -1,6 +1,7 @@
 package com.smarttools.calendar
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -70,12 +71,10 @@ internal fun BirthdayEventsCard(language: String) {
     }
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = BirthdayPanel), shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().clickable { expanded = !expanded }, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 Icon(Icons.Default.Cake, contentDescription = null, tint = BirthdayAccent)
                 Text(appText("birthday_events", language), modifier = Modifier.weight(1f).padding(start = 10.dp), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                IconButton(onClick = { expanded = !expanded }) {
-                    Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, contentDescription = if (expanded) "Collapse birthdays" else "Add or view birthdays", tint = BirthdayAccent)
-                }
+                Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, contentDescription = if (expanded) "Collapse birthdays" else "Add or view birthdays", tint = BirthdayAccent)
             }
             if (expanded) {
             OutlinedTextField(value = name, onValueChange = { name = it; error = null }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text(appText("person_name", language)) })
