@@ -1943,7 +1943,6 @@ private fun ToolsScreen(language: String) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(appText("currency", Locale.getDefault().language), color = Accent, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                 Text(appText("daily_rates", Locale.getDefault().language), color = Muted, fontSize = 12.sp)
-                Text("Rates by ExchangeRate-API · https://www.exchangerate-api.com", color = Muted, fontSize = 10.sp)
                 OutlinedTextField(
                     value = amount, onValueChange = { amount = it; result = null },
                     label = { Text(appText("amount", Locale.getDefault().language)) }, modifier = Modifier.fillMaxWidth().inputDepth(),
