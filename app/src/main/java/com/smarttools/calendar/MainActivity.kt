@@ -1887,7 +1887,7 @@ private fun TranslatorCard() {
             }
             if (conversationMode) {
                 ConversationSideCard(
-                    title = "PERSON A · " + (supportedTranslationLanguages.first { it.code == sourceCode }.name),
+                    title = appText("person_a", Locale.getDefault().language).uppercase() + " · " + (supportedTranslationLanguages.first { it.code == sourceCode }.name),
                     text = sourceText,
                     output = sourceOutput,
                     placeholder = appText("type_or_speak", Locale.getDefault().language),
@@ -1900,7 +1900,7 @@ private fun TranslatorCard() {
                 )
                 Icon(Icons.Default.South, contentDescription = appText("translation_direction", Locale.getDefault().language), tint = Accent, modifier = Modifier.align(Alignment.CenterHorizontally))
                 ConversationSideCard(
-                    title = "PERSON B · " + (supportedTranslationLanguages.first { it.code == targetCode }.name),
+                    title = appText("person_b", Locale.getDefault().language).uppercase() + " · " + (supportedTranslationLanguages.first { it.code == targetCode }.name),
                     text = targetText,
                     output = targetOutput,
                     placeholder = appText("type_or_speak", Locale.getDefault().language),
