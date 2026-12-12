@@ -1452,6 +1452,11 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String) {
     var wallpaperClockY by remember {
         mutableFloatStateOf(context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE).getFloat("wallpaper_clock_y", 0.39f))
     }
+    // Gesture editor keeps draft values separate; nothing is committed until Save is pressed.
+    var draftClockScale by remember { mutableFloatStateOf(wallpaperClockScale) }
+    var draftClockX by remember { mutableFloatStateOf(wallpaperClockX) }
+    var draftClockY by remember { mutableFloatStateOf(wallpaperClockY) }
+    var clockLayoutSaved by remember { mutableStateOf(true) }
     var photoZoom by remember {
         mutableStateOf(context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE).getFloat("photo_zoom", 1f))
     }
@@ -1864,30 +1869,71 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String) {
             }
             Column(
                 Modifier.fillMaxWidth().background(Color(0xFF101827), RoundedCornerShape(18.dp)).padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text(if (appLanguage == "hi") "लॉक स्क्रीन घड़ी का आकार और जगह" else "Lock-screen clock size & position",
+                Text(if (appLanguage == "hi") "घड़ी को उँगलियों से सेट करें" else "Position your clock with touch",
                     color = Color.White, fontWeight = FontWeight.Bold)
-                Text(if (appLanguage == "hi") "आकार" else "Size", color = Muted, fontSize = 12.sp)
-                Slider(value = wallpaperClockScale, onValueChange = {
-                    wallpaperClockScale = it
-                    context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE).edit().putFloat("wallpaper_clock_scale", it).apply()
-                }, valueRange = 0.45f..1.35f)
-                Text(if (appLanguage == "hi") "बाएँ ↔ दाएँ" else "Left ↔ Right", color = Muted, fontSize = 12.sp)
-                Slider(value = wallpaperClockX, onValueChange = {
-                    wallpaperClockX = it
-                    context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE).edit().putFloat("wallpaper_clock_x", it).apply()
-                }, valueRange = 0.12f..0.88f)
-                Text(if (appLanguage == "hi") "ऊपर ↕ नीचे" else "Up ↕ Down", color = Muted, fontSize = 12.sp)
-                Slider(value = wallpaperClockY, onValueChange = {
-                    wallpaperClockY = it
-                    context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE).edit().putFloat("wallpaper_clock_y", it).apply()
-                }, valueRange = 0.16f..0.78f)
-                Text(if (appLanguage == "hi")
-                    "होम स्क्रीन पर movable घड़ी जोड़ने के लिए Home screen को देर तक दबाएँ → Widgets → SmartTools Clock। फिर उसे खिसकाएँ और किनारों से resize करें।"
+                Text(
+                    if (appLanguage == "hi") "एक उँगली से घड़ी खिसकाएँ • दो उँगलियों से छोटा-बड़ा करें। पहले प्रीव्यू में सेट करें, फिर सेव करें।"
+                    else "Drag with one finger • pinch with two fingers to resize. Set it in the preview first, then save.",
+                    color = Muted, fontSize = 12.sp, lineHeight = 17.sp
+                )
+                InteractiveClockWallpaperPreview(
+                    photoUri = clockPhotoUri,
+                    style = selectedWallpaperStyle,
+                    now = now,
+                    clockX = draftClockX,
+                    clockY = draftClockY,
+                    clockScale = draftClockScale,
+                    onTransform = { x, y, scale ->
+                        draftClockX = x
+                        draftClockY = y
+                        draftClockScale = scale
+                        clockLayoutSaved = false
+                    }
+                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            draftClockX = 0.5f
+                            draftClockY = 0.39f
+                            draftClockScale = 1f
+                            clockLayoutSaved = false
+                        }
+                    ) { Text(if (appLanguage == "hi") "रीसेट" else "Reset") }
+                    Button(
+                        modifier = Modifier.weight(1.35f),
+                        onClick = {
+                            wallpaperClockX = draftClockX
+                            wallpaperClockY = draftClockY
+                            wallpaperClockScale = draftClockScale
+                            context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE)
+                                .edit()
+                                .putFloat("wallpaper_clock_x", draftClockX)
+                                .putFloat("wallpaper_clock_y", draftClockY)
+                                .putFloat("wallpaper_clock_scale", draftClockScale)
+                                .apply()
+                            clockLayoutSaved = true
+                            wallpaperActionStatus = if (appLanguage == "hi") "घड़ी की जगह और आकार सेव हो गए।" else "Clock position and size saved."
+                        }
+                    ) { Icon(Icons.Default.Save, null); Spacer(Modifier.width(6.dp)); Text(if (appLanguage == "hi") "सेव करें" else "Save layout") }
+                }
+                Text(
+                    if (clockLayoutSaved) {
+                        if (appLanguage == "hi") "सेटिंग सेव है। बदलाव करने के बाद फिर सेव करें।" else "Layout saved. Save again after making changes."
+                    } else {
+                        if (appLanguage == "hi") "प्रीव्यू में बदलाव अभी सेव नहीं हुए हैं।" else "Preview changes are not saved yet."
+                    },
+                    color = if (clockLayoutSaved) Accent else Color(0xFFFFC66D), fontSize = 11.sp
+                )
+                Text(
+                    if (appLanguage == "hi")
+                        "होम स्क्रीन विजेट को होम स्क्रीन पर देर तक दबाकर खिसकाएँ और resize करें। लॉक स्क्रीन पर विकल्प फोन के Android सपोर्ट पर निर्भर है।"
                     else
-                    "For a movable home-screen clock: long-press the Home screen → Widgets → SmartTools Clock. Drag it anywhere and resize it with the launcher handles.",
-                    color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+                        "Move and resize the home-screen widget by long-pressing it. Lock-screen wallpaper options depend on Android and your phone maker.",
+                    color = Muted, fontSize = 11.sp, lineHeight = 16.sp
+                )
             }
             OutlinedButton(
                 onClick = {
@@ -2387,5 +2433,162 @@ private fun ToolsScreen(language: String) {
             }
             else -> TranslatorCard(language)
         }
+    }
+}
+
+@Composable
+private fun InteractiveClockWallpaperPreview(
+    photoUri: Uri?,
+    style: String,
+    now: java.time.LocalDateTime,
+    clockX: Float,
+    clockY: Float,
+    clockScale: Float,
+    onTransform: (Float, Float, Float) -> Unit
+) {
+    val latestX by rememberUpdatedState(clockX)
+    val latestY by rememberUpdatedState(clockY)
+    val latestScale by rememberUpdatedState(clockScale)
+    val latestTransform by rememberUpdatedState(onTransform)
+    val silver = style in setOf("SILVER", "PLATINUM", "ICE", "ARCTIC", "PEARL") ||
+        style.startsWith("ICEBLUE") || style.startsWith("GRAPHITE")
+    val rose = style in setOf("ROSE", "COPPER", "BRONZE") || style.startsWith("CORAL")
+    val metal = when {
+        silver -> Color(0xFFDCE8F2)
+        rose -> Color(0xFFE9A28F)
+        style.startsWith("CRIMSON") || style == "RUBY" -> Color(0xFFFF7188)
+        style.startsWith("JADE") || style.startsWith("MINT") || style == "EMERALD" -> Color(0xFF83E6B2)
+        style.startsWith("VIOLET") || style == "AMETHYST" -> Color(0xFFC49AFF)
+        else -> Color(0xFFFFD778)
+    }
+    Box(
+        Modifier.fillMaxWidth().height(420.dp)
+            .clip(RoundedCornerShape(22.dp))
+            .background(Brush.linearGradient(listOf(Color(0xFF101A2B), Color(0xFF050811))))
+            .pointerInput(Unit) {
+                detectTransformGestures { _, pan, zoom, _ ->
+                    latestTransform(
+                        (latestX + pan.x / size.width.coerceAtLeast(1)).coerceIn(0.12f, 0.88f),
+                        (latestY + pan.y / size.height.coerceAtLeast(1)).coerceIn(0.16f, 0.84f),
+                        (latestScale * zoom).coerceIn(0.45f, 1.35f)
+                    )
+                }
+            }
+    ) {
+        if (photoUri != null) {
+            AsyncImage(
+                model = photoUri,
+                contentDescription = "Wallpaper photo preview",
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop
+            )
+            Box(Modifier.fillMaxSize().background(Color(0x66040A15)))
+        } else {
+            Box(
+                Modifier.fillMaxSize().background(
+                    Brush.radialGradient(
+                        listOf(Color(0xFF263B59), Color(0xFF111C30), Color(0xFF050811))
+                    )
+                )
+            )
+        }
+        Canvas(Modifier.fillMaxSize()) {
+            val cx = size.width * clockX
+            val cy = size.height * clockY
+            val radius = minOf(size.width * 0.235f, size.height * 0.235f) * clockScale
+            val center = androidx.compose.ui.geometry.Offset(cx, cy)
+            drawCircle(
+                brush = Brush.radialGradient(listOf(metal.copy(alpha = .42f), Color.Transparent), center, radius * 1.55f),
+                radius = radius * 1.55f,
+                center = center
+            )
+            drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF2C9), metal, Color(0xFF4C3420))), radius * 1.06f, center)
+            drawCircle(Color(0xFF080D17), radius * 1.005f, center)
+            drawCircle(Brush.radialGradient(listOf(Color(0xFF68788C), Color(0xFF202B3C), Color(0xFF070B12))), radius * .975f, center)
+            drawCircle(Color(0xFF101827), radius * .91f, center)
+            drawCircle(Brush.radialGradient(listOf(Color(0xFF34445A), Color(0xFF111A29), Color(0xFF070C15))), radius * .875f, center)
+            for (ring in listOf(.99f, .94f, .88f, .82f)) {
+                drawCircle(metal.copy(alpha = if (ring == .94f) .8f else .36f), radius * ring, center,
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = if (ring == .94f) 2.2.dp.toPx() else 1.dp.toPx()))
+            }
+            for (i in 0 until 96) {
+                val a = Math.PI * i / 48.0 - Math.PI / 2.0
+                val r1 = radius * .25f
+                val r2 = radius * if (i % 4 == 0) .79f else .73f
+                drawLine(
+                    metal.copy(alpha = if (i % 4 == 0) .17f else .07f),
+                    androidx.compose.ui.geometry.Offset(cx + kotlin.math.cos(a).toFloat() * r1, cy + kotlin.math.sin(a).toFloat() * r1),
+                    androidx.compose.ui.geometry.Offset(cx + kotlin.math.cos(a).toFloat() * r2, cy + kotlin.math.sin(a).toFloat() * r2),
+                    strokeWidth = if (i % 4 == 0) 1.2.dp.toPx() else .6.dp.toPx()
+                )
+            }
+            for (i in 0 until 60) {
+                val a = Math.PI * i / 30.0 - Math.PI / 2.0
+                val outer = radius * .84f
+                val inner = radius * if (i % 5 == 0) .75f else .80f
+                drawLine(
+                    if (i % 5 == 0) metal else Color.White.copy(alpha = .55f),
+                    androidx.compose.ui.geometry.Offset(cx + kotlin.math.cos(a).toFloat() * inner, cy + kotlin.math.sin(a).toFloat() * inner),
+                    androidx.compose.ui.geometry.Offset(cx + kotlin.math.cos(a).toFloat() * outer, cy + kotlin.math.sin(a).toFloat() * outer),
+                    strokeWidth = if (i % 5 == 0) 2.4.dp.toPx() else .9.dp.toPx()
+                )
+            }
+            val native = drawContext.canvas.nativeCanvas
+            val numeral = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                color = android.graphics.Color.WHITE
+                textAlign = android.graphics.Paint.Align.CENTER
+                textSize = radius * .115f
+                typeface = android.graphics.Typeface.create("serif", android.graphics.Typeface.BOLD)
+                setShadowLayer(radius * .015f, 0f, radius * .008f, android.graphics.Color.BLACK)
+            }
+            for (n in 1..12) {
+                val a = Math.PI * n / 6.0 - Math.PI / 2.0
+                native.drawText(n.toString(), cx + kotlin.math.cos(a).toFloat() * radius * .64f,
+                    cy + kotlin.math.sin(a).toFloat() * radius * .64f + numeral.textSize * .34f, numeral)
+            }
+            val dateBox = android.graphics.RectF(cx - radius * .22f, cy + radius * .68f, cx + radius * .22f, cy + radius * .79f)
+            val datePaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                color = android.graphics.Color.rgb(8, 13, 22)
+                style = android.graphics.Paint.Style.FILL
+            }
+            native.drawRoundRect(dateBox, radius * .025f, radius * .025f, datePaint)
+            datePaint.color = metal.copy(alpha = .9f).toArgb()
+            datePaint.style = android.graphics.Paint.Style.STROKE
+            datePaint.strokeWidth = radius * .006f
+            native.drawRoundRect(dateBox, radius * .025f, radius * .025f, datePaint)
+            datePaint.style = android.graphics.Paint.Style.FILL
+            datePaint.color = android.graphics.Color.WHITE
+            datePaint.textAlign = android.graphics.Paint.Align.CENTER
+            datePaint.textSize = radius * .052f
+            native.drawText(now.format(java.time.format.DateTimeFormatter.ofPattern("dd MMM")), cx, cy + radius * .755f, datePaint)
+            fun hand(value: Float, max: Float, length: Float, width: Float, color: Color) {
+                val angle = value / max * (2.0 * Math.PI) - Math.PI / 2.0
+                val end = androidx.compose.ui.geometry.Offset(cx + kotlin.math.cos(angle).toFloat() * radius * length,
+                    cy + kotlin.math.sin(angle).toFloat() * radius * length)
+                drawLine(Color.Black.copy(alpha = .75f), center + androidx.compose.ui.geometry.Offset(2.dp.toPx(), 2.dp.toPx()),
+                    end + androidx.compose.ui.geometry.Offset(2.dp.toPx(), 2.dp.toPx()), width * 1.8f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                drawLine(color, center, end, width, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                drawLine(Color.White.copy(alpha = .62f), center, end, maxOf(1f, width * .14f), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            }
+            hand(now.hour % 12 + now.minute / 60f, 12f, .48f, radius * .045f, metal)
+            hand(now.minute + now.second / 60f, 60f, .67f, radius * .026f, Color(0xFFFFE9B0))
+            hand(now.second.toFloat(), 60f, .76f, radius * .009f, Color(0xFFFF6D61))
+            drawCircle(Brush.radialGradient(listOf(Color.White, metal, Color(0xFF493018))), radius * .065f, center)
+            drawCircle(Color(0xFF0B111C), radius * .022f, center)
+            // Small faceted crystal markers at the four cardinal points.
+            for (i in 0 until 12) {
+                val a = Math.PI * i / 6.0 - Math.PI / 2.0
+                val x = cx + kotlin.math.cos(a).toFloat() * radius * 1.025f
+                val y = cy + kotlin.math.sin(a).toFloat() * radius * 1.025f
+                drawCircle(if (i % 3 == 0) Color.White else metal, radius * if (i % 3 == 0) .018f else .011f,
+                    androidx.compose.ui.geometry.Offset(x, y))
+            }
+        }
+        Text(
+            if (clockScale < .72f) "SMALL" else if (clockScale > 1.18f) "LARGE" else "DRAG  •  PINCH TO RESIZE",
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp)
+                .background(Color(0x99050A14), RoundedCornerShape(50)).padding(horizontal = 14.dp, vertical = 7.dp),
+            color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp
+        )
     }
 }
