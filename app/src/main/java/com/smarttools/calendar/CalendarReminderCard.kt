@@ -48,7 +48,7 @@ private val ReminderAccent = Color(0xFFFFB84D)
 private val ReminderMuted = Color(0xFF9EABC2)
 
 @Composable
-internal fun CalendarReminderCard(selectedDate: LocalDate) {
+internal fun CalendarReminderCard(selectedDate: LocalDate, language: String) {
     val context = LocalContext.current
     val store = remember(context) { CalendarReminderStore(context) }
     val reminders = remember(store) { mutableStateListOf<CalendarReminder>().apply { addAll(store.getAll()) } }
@@ -69,13 +69,13 @@ internal fun CalendarReminderCard(selectedDate: LocalDate) {
             status = if (Build.VERSION.SDK_INT >= 33 &&
                 ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
             ) {
-                appText("reminder_permission_note", Locale.getDefault().language)
+                appText("reminder_permission_note", language)
             } else {
-                appText("reminder_saved_status", Locale.getDefault().language)
+                appText("reminder_saved_status", language)
             }
             title = ""
         } else {
-            status = appText("reminder_failed_status", Locale.getDefault().language)
+            status = appText("reminder_failed_status", language)
         }
         pendingTitle = null
         pendingDateTime = null
@@ -96,39 +96,39 @@ internal fun CalendarReminderCard(selectedDate: LocalDate) {
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 Icon(Icons.Default.EventNote, contentDescription = null, tint = ReminderAccent)
-                Text(appText("calendar_reminders", Locale.getDefault().language), modifier = Modifier.weight(1f).padding(start = 10.dp), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text(appText("calendar_reminders", language), modifier = Modifier.weight(1f).padding(start = 10.dp), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 IconButton(onClick = { expanded = !expanded }) {
                     Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, contentDescription = if (expanded) "Collapse events" else "Add or view events", tint = ReminderAccent)
                 }
             }
             if (expanded) {
             Column(Modifier.fillMaxWidth()) {
-                Text(appText("reminder_date_label", Locale.getDefault().language) + " " + selectedDate.format(DateTimeFormatter.ofPattern("dd MMM yyyy")), color = Color.White, fontWeight = FontWeight.SemiBold)
+                Text(appText("reminder_date_label", language) + " " + selectedDate.format(DateTimeFormatter.ofPattern("dd MMM yyyy")), color = Color.White, fontWeight = FontWeight.SemiBold)
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it; status = null },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    label = { Text(appText("reminder_name", Locale.getDefault().language)) }
+                    label = { Text(appText("reminder_name", language)) }
                 )
                 OutlinedTextField(
                     value = time,
                     onValueChange = { time = it.take(5); status = null },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    label = { Text(appText("reminder_time", Locale.getDefault().language)) },
+                    label = { Text(appText("reminder_time", language)) },
                     placeholder = { Text("09:30") }
                 )
                 Button(
                     onClick = {
                         val parsedTime = runCatching { LocalTime.parse(time.trim(), DateTimeFormatter.ofPattern("HH:mm")) }.getOrNull()
                         when {
-                            title.isBlank() -> status = appText("reminder_name_required", Locale.getDefault().language)
-                            parsedTime == null -> status = appText("reminder_time_format", Locale.getDefault().language)
+                            title.isBlank() -> status = appText("reminder_name_required", language)
+                            parsedTime == null -> status = appText("reminder_time_format", language)
                             else -> {
                                 val dateTime = LocalDateTime.of(selectedDate, parsedTime)
                                 if (!dateTime.isAfter(LocalDateTime.now())) {
-                                    status = appText("reminder_future_required", Locale.getDefault().language)
+                                    status = appText("reminder_future_required", language)
                                 } else {
                                     pendingTitle = title.trim()
                                     pendingDateTime = dateTime
@@ -144,11 +144,11 @@ internal fun CalendarReminderCard(selectedDate: LocalDate) {
                         }
                     },
                     modifier = Modifier.fillMaxWidth()
-                ) { Text(appText("save_reminder", Locale.getDefault().language)) }
+                ) { Text(appText("save_reminder", language)) }
                 status?.let { Text(it, color = ReminderAccent, fontSize = 12.sp) }
             }
             if (reminders.isNotEmpty()) {
-                Text(appText("saved_reminders", Locale.getDefault().language), color = ReminderAccent, fontWeight = FontWeight.SemiBold)
+                Text(appText("saved_reminders", language), color = ReminderAccent, fontWeight = FontWeight.SemiBold)
                 reminders.forEach { reminder ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Column(Modifier.weight(1f)) {
@@ -164,9 +164,9 @@ internal fun CalendarReminderCard(selectedDate: LocalDate) {
                         IconButton(onClick = {
                             store.delete(reminder)
                             reminders.remove(reminder)
-                            status = appText("reminder_deleted_status", Locale.getDefault().language)
+                            status = appText("reminder_deleted_status", language)
                         }) {
-                            Icon(Icons.Default.Delete, contentDescription = appText("reminder_delete_action", Locale.getDefault().language), tint = ReminderMuted)
+                            Icon(Icons.Default.Delete, contentDescription = appText("reminder_delete_action", language), tint = ReminderMuted)
                         }
                     }
                 }
