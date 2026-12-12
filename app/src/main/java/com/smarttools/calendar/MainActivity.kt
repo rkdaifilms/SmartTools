@@ -799,11 +799,32 @@ private suspend fun fetchAvailableHolidayCountries(): List<HolidayCountry> = wit
     } finally { connection.disconnect() }
 }
 
-private suspend fun fetchCountryHolidays(year: Int, countryCode: String): Map<String, List<String>> = withContext(Dispatchers.IO) {
+private suspend fun fetchCountryHolidays(
+    year: Int,
+    countryCode: String,
+    preferences: android.content.SharedPreferences
+): Map<String, List<String>> = withContext(Dispatchers.IO) {
     val cacheKey = countryCode + "-" + year
-    synchronized(countryHolidayCache) { countryHolidayCache[cacheKey] } ?: run {
+    val memoryCache = synchronized(countryHolidayCache) { countryHolidayCache[cacheKey] }
+    if (memoryCache != null) return@withContext memoryCache
+
+    val preferenceKey = "holiday_cache_" + cacheKey
+    val savedCache = runCatching {
+        val raw = preferences.getString(preferenceKey, null) ?: return@runCatching emptyMap()
+        val json = org.json.JSONObject(raw)
+        val restored = mutableMapOf<String, List<String>>()
+        val keys = json.keys()
+        while (keys.hasNext()) {
+            val date = keys.next()
+            val values = json.optJSONArray(date) ?: org.json.JSONArray()
+            restored[date] = (0 until values.length()).map { values.optString(it) }
+        }
+        restored
+    }.getOrDefault(emptyMap())
+
+    try {
         val connection = URL("https://date.nager.at/api/v3/PublicHolidays/" + countryCode + "/" + year).openConnection() as HttpURLConnection
-        try {
+        val result = try {
             connection.requestMethod = "GET"
             connection.connectTimeout = 10000
             connection.readTimeout = 10000
@@ -827,10 +848,23 @@ private suspend fun fetchCountryHolidays(year: Int, countryCode: String): Map<St
                     holidays.getOrPut(date) { mutableListOf() }.add("$name · $typeLabel · $scope")
                 }
             }
-            val result = holidays.mapValues { it.value.toList() }
-            synchronized(countryHolidayCache) { countryHolidayCache[cacheKey] = result }
-            result
-        } finally { connection.disconnect() }
+            holidays.mapValues { it.value.toList() }
+        } finally {
+            connection.disconnect()
+        }
+        val encoded = org.json.JSONObject().apply {
+            result.forEach { (date, names) -> put(date, org.json.JSONArray(names)) }
+        }
+        preferences.edit().putString(preferenceKey, encoded.toString()).apply()
+        synchronized(countryHolidayCache) { countryHolidayCache[cacheKey] = result }
+        result
+    } catch (error: Exception) {
+        if (savedCache.isNotEmpty()) {
+            synchronized(countryHolidayCache) { countryHolidayCache[cacheKey] = savedCache }
+            savedCache
+        } else {
+            throw error
+        }
     }
 }
 
@@ -864,7 +898,7 @@ private fun CalendarScreen(appLanguage: String) {
             name.takeIf { it.isNotBlank() }?.let { HolidayCountry(code, it) }
         }.sortedBy { it.name })
     }
-    var supportedHolidayCountries by remember { mutableStateOf(emptySet<String>()) }
+    var supportedHolidayCountries by remember { mutableStateOf(calendarPreferences.getStringSet("supported_holiday_countries", emptySet())?.toSet().orEmpty()) }
     var holidayDirectoryReady by remember { mutableStateOf(false) }
     var publicHolidays by remember { mutableStateOf<Map<String, List<String>>>(emptyMap()) }
     var holidayStatus by remember { mutableStateOf("Loading country calendar…") }
@@ -877,6 +911,9 @@ private fun CalendarScreen(appLanguage: String) {
     LaunchedEffect(Unit) {
         runCatching { fetchAvailableHolidayCountries() }.onSuccess { available ->
             supportedHolidayCountries = available.map { it.code }.toSet()
+            calendarPreferences.edit().putStringSet("supported_holiday_countries", supportedHolidayCountries).apply()
+        }.onFailure {
+            supportedHolidayCountries = calendarPreferences.getStringSet("supported_holiday_countries", emptySet())?.toSet().orEmpty()
         }
         holidayDirectoryReady = true
     }
@@ -888,8 +925,8 @@ private fun CalendarScreen(appLanguage: String) {
         holidayStatus = "Loading " + (countries.firstOrNull { it.code == countryCode }?.name ?: countryCode) + " holidays…"
         try {
             if (countryCode in supportedHolidayCountries) {
-                publicHolidays = fetchCountryHolidays(month.year, countryCode)
-                holidayStatus = "Public holidays · Nager.Date"
+                publicHolidays = fetchCountryHolidays(month.year, countryCode, calendarPreferences)
+                holidayStatus = "Public holidays · saved on this phone"
             } else {
                 publicHolidays = emptyMap()
                 holidayStatus = "Country selectable · public holiday feed not currently supported"
