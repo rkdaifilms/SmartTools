@@ -125,6 +125,11 @@ class MainActivity : ComponentActivity() {
     private var speaker: TextToSpeech? = null
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Apply the saved app locale before the first Compose frame so every
+        // Locale.getDefault()-based date, number and language lookup is consistent.
+        val savedLanguage = getSharedPreferences("smarttools_settings", MODE_PRIVATE)
+            .getString("app_language", "en") ?: "en"
+        Locale.setDefault(Locale.forLanguageTag(savedLanguage))
         speaker = TextToSpeech(this) { }
         setContent {
             SmartToolsApp(onSpeak = { spokenText ->
