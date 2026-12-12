@@ -182,6 +182,8 @@ private class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) :
         draw("caseSide", 0f, 0f, 0f, 0f, 1f)
         draw("bezelOuter", 0f, 0f, 0f, 0f, 1f)
         draw("bezelHighlight", 0f, 0f, 0f, 0f, 1f)
+        draw("caseScrews", 0f, 0f, 0f, 0f, 1f)
+        draw("caseScrewSlots", 0f, 0f, 0f, 0f, 1f)
         val now = System.currentTimeMillis()
         val elapsed = now / 1000f
         val motion = spec.motionProfile.coerceIn(0, 22) + 1
@@ -239,6 +241,9 @@ private class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) :
         meshes["caseSide"] = ring(.985f, .925f, -.075f, floatArrayOf(.20f,.22f,.27f,1f))
         meshes["bezelOuter"] = ring(.965f, .925f, -.005f, floatArrayOf(.48f,.34f,.19f,1f))
         meshes["bezelHighlight"] = ring(.957f, .941f, .012f, floatArrayOf(.98f,.78f,.43f,1f))
+        val screwMeshes = bezelScrews(spec.layoutCode)
+        meshes["caseScrews"] = screwMeshes.first
+        meshes["caseScrewSlots"] = screwMeshes.second
         meshes["outer"] = ring(.91f, .82f, -.04f, accent)
         meshes["inner"] = ring(.78f, .73f, .015f, floatArrayOf(.58f,.39f,.17f,1f))
         meshes["innerBevel"] = ring(.738f, .718f, .052f, floatArrayOf(.91f,.75f,.48f,1f))
@@ -262,6 +267,50 @@ private class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) :
         meshes["minuteHand"] = hand(.66f, .027f, .10f, .18f, floatArrayOf(.93f,.91f,.82f,1f))
         meshes["secondHand"] = hand(.73f, .010f, .06f, .22f, floatArrayOf(1f,.25f,.20f,1f))
         meshes["hub"] = disc(.075f, .25f, accent)
+    }
+
+    /** Small recessed fasteners around the bezel, with contrasting cross-cut slots. */
+    private fun bezelScrews(layoutCode: Int): Pair<Mesh, Mesh> {
+        val heads = ArrayList<Float>()
+        val slots = ArrayList<Float>()
+        val count = 8 + (layoutCode % 5)
+        val radius = .943f
+        val headColor = floatArrayOf(.82f,.70f,.49f,1f)
+        val darkSlot = floatArrayOf(.12f,.10f,.08f,1f)
+        for (i in 0 until count) {
+            val a = i * Math.PI * 2.0 / count - Math.PI / 2.0
+            val cx = cos(a).toFloat() * radius
+            val cy = sin(a).toFloat() * radius
+            val r = .014f
+            for (j in 0 until 16) {
+                val a0 = j * Math.PI * 2.0 / 16.0
+                val a1 = (j + 1) * Math.PI * 2.0 / 16.0
+                vertex(heads, cx, cy, .035f, headColor)
+                vertex(heads, cx + cos(a0).toFloat() * r, cy + sin(a0).toFloat() * r, .035f, headColor)
+                vertex(heads, cx + cos(a1).toFloat() * r, cy + sin(a1).toFloat() * r, .035f, headColor)
+            }
+            val slotHalf = .008f
+            val slotWidth = .0022f
+            fun quad(angle: Double) {
+                val dx = cos(angle).toFloat()
+                val dy = sin(angle).toFloat()
+                val px = -dy * slotWidth
+                val py = dx * slotWidth
+                val x1 = cx - dx * slotHalf
+                val y1 = cy - dy * slotHalf
+                val x2 = cx + dx * slotHalf
+                val y2 = cy + dy * slotHalf
+                vertex(slots, x1 - px, y1 - py, .041f, darkSlot)
+                vertex(slots, x1 + px, y1 + py, .041f, darkSlot)
+                vertex(slots, x2 + px, y2 + py, .041f, darkSlot)
+                vertex(slots, x1 - px, y1 - py, .041f, darkSlot)
+                vertex(slots, x2 + px, y2 + py, .041f, darkSlot)
+                vertex(slots, x2 - px, y2 - py, .041f, darkSlot)
+            }
+            quad(a + Math.PI / 4.0)
+            quad(a + Math.PI / 4.0 + Math.PI / 2.0)
+        }
+        return mesh(heads) to mesh(slots)
     }
 
     private fun disc(radius: Float, z: Float, rgba: FloatArray): Mesh {
