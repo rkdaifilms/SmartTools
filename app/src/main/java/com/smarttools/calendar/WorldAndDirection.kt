@@ -353,13 +353,10 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language) {
         }.getOrDefault(0f)
     } ?: 0f
     // Convert magnetic sensor heading to true north before comparing with GPS bearing.
-    val trueHeading = (azimuth + magneticDeclination + 360f) % 360f
-    val relativeArrow = if (bearing != null) ((bearing - trueHeading + 540f) % 360f) - 180f else 0f
+    val trueHeading = normalizeHeading(azimuth + magneticDeclination)
+    val relativeArrow = bearing?.let { relativeBearingDegrees(it, trueHeading) } ?: 0f
     val alignmentError = abs(relativeArrow)
-    val phoneDirection = when (((trueHeading + 22.5f) / 45f).toInt() % 8) {
-        0 -> "N"; 1 -> "NE"; 2 -> "E"; 3 -> "SE"
-        4 -> "S"; 5 -> "SW"; 6 -> "W"; else -> "NW"
-    }
+    val phoneDirection = compassPoint(trueHeading)
     val alignmentColor = when {
         bearing == null -> WorldGold
         alignmentError <= 10f -> Color(0xFF35D07F)
