@@ -330,6 +330,109 @@ class GoldenClockWallpaperService : WallpaperService() {
             )
             canvas.drawCircle(cx, cy, radius * .985f, paint)
             paint.shader = null
+
+            // Eight distinct machined-bezel treatments, selected deterministically per theme.
+            // These details are drawn locally on the phone and add no network/backend work.
+            val bezelVariant = (style.hashCode() and Int.MAX_VALUE) % 8
+            paint.style = Paint.Style.STROKE
+            paint.strokeCap = Paint.Cap.ROUND
+            when (bezelVariant) {
+                0 -> { // Diamond-set luxury bezel
+                    paint.strokeWidth = radius * .008f
+                    paint.color = Color.argb(210, 255, 255, 255)
+                    canvas.drawCircle(cx, cy, radius * 1.012f, paint)
+                    for (i in 0 until 12) {
+                        val a = Math.PI * i / 6.0 - Math.PI / 2.0
+                        val gx = cx + cos(a).toFloat() * radius * 1.018f
+                        val gy = cy + sin(a).toFloat() * radius * 1.018f
+                        val gem = Path().apply {
+                            moveTo(gx, gy - radius * .018f); lineTo(gx + radius * .012f, gy)
+                            lineTo(gx, gy + radius * .018f); lineTo(gx - radius * .012f, gy); close()
+                        }
+                        paint.style = Paint.Style.FILL
+                        paint.color = if (i % 2 == 0) Color.WHITE else accent
+                        canvas.drawPath(gem, paint)
+                    }
+                }
+                1 -> { // Precision screw heads
+                    paint.strokeWidth = radius * .009f
+                    paint.color = accent
+                    canvas.drawCircle(cx, cy, radius * 1.012f, paint)
+                    for (i in 0 until 8) {
+                        val a = Math.PI * i / 4.0 - Math.PI / 2.0
+                        val x = cx + cos(a).toFloat() * radius * 1.018f
+                        val y = cy + sin(a).toFloat() * radius * 1.018f
+                        paint.style = Paint.Style.FILL
+                        paint.color = Color.rgb(18, 22, 30)
+                        canvas.drawCircle(x, y, radius * .014f, paint)
+                        paint.style = Paint.Style.STROKE
+                        paint.strokeWidth = radius * .004f
+                        paint.color = Color.WHITE
+                        canvas.drawLine(x - radius * .008f, y, x + radius * .008f, y, paint)
+                    }
+                }
+                2 -> { // Double polished ring
+                    paint.strokeWidth = radius * .012f
+                    paint.color = accent
+                    canvas.drawCircle(cx, cy, radius * 1.008f, paint)
+                    paint.strokeWidth = radius * .004f
+                    paint.color = Color.argb(220, 255, 255, 255)
+                    canvas.drawCircle(cx, cy, radius * 1.027f, paint)
+                }
+                3 -> { // Fluted metal edge
+                    paint.strokeWidth = radius * .009f
+                    paint.color = accent
+                    for (i in 0 until 120) {
+                        val a = Math.PI * i / 60.0 - Math.PI / 2.0
+                        val inner = radius * if (i % 5 == 0) 1.001f else 1.008f
+                        val outer = radius * 1.026f
+                        canvas.drawLine(cx + cos(a).toFloat() * inner, cy + sin(a).toFloat() * inner,
+                            cx + cos(a).toFloat() * outer, cy + sin(a).toFloat() * outer, paint)
+                    }
+                }
+                4 -> { // Crystal hour markers around the outer bezel
+                    for (i in 0 until 12) {
+                        val a = Math.PI * i / 6.0 - Math.PI / 2.0
+                        val x = cx + cos(a).toFloat() * radius * 1.018f
+                        val y = cy + sin(a).toFloat() * radius * 1.018f
+                        paint.style = Paint.Style.FILL
+                        paint.color = if (i % 3 == 0) Color.WHITE else accent
+                        canvas.drawCircle(x, y, radius * if (i % 3 == 0) .014f else .009f, paint)
+                    }
+                }
+                5 -> { // Sport tachymeter-style segmented markings
+                    paint.strokeWidth = radius * .007f
+                    paint.color = accent
+                    for (i in 0 until 60 step 2) {
+                        val a = Math.PI * i / 30.0 - Math.PI / 2.0
+                        val inner = radius * 1.004f
+                        val outer = radius * if (i % 10 == 0) 1.029f else 1.018f
+                        canvas.drawLine(cx + cos(a).toFloat() * inner, cy + sin(a).toFloat() * inner,
+                            cx + cos(a).toFloat() * outer, cy + sin(a).toFloat() * outer, paint)
+                    }
+                }
+                6 -> { // Octagonal-inspired indexed accents
+                    paint.strokeWidth = radius * .008f
+                    paint.color = accent
+                    for (i in 0 until 8) {
+                        val a = Math.PI * i / 4.0 - Math.PI / 2.0
+                        val x = cx + cos(a).toFloat() * radius * 1.017f
+                        val y = cy + sin(a).toFloat() * radius * 1.017f
+                        paint.style = Paint.Style.STROKE
+                        canvas.drawRoundRect(RectF(x-radius*.014f,y-radius*.014f,x+radius*.014f,y+radius*.014f), radius*.004f, radius*.004f, paint)
+                    }
+                }
+                else -> { // Minimalist brushed titanium ring
+                    paint.strokeWidth = radius * .005f
+                    paint.color = Color.argb(175, 235, 240, 248)
+                    canvas.drawCircle(cx, cy, radius * 1.014f, paint)
+                    paint.strokeWidth = radius * .0025f
+                    paint.color = minor
+                    canvas.drawCircle(cx, cy, radius * 1.031f, paint)
+                }
+            }
+            paint.style = Paint.Style.FILL
+            paint.strokeCap = Paint.Cap.BUTT
             paint.color = face
             canvas.drawCircle(cx, cy, radius * .925f, paint)
 
