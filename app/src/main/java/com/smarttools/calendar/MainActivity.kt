@@ -124,7 +124,14 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         speaker = TextToSpeech(this) { }
-        setContent { SmartToolsApp(onSpeak = { speaker?.speak(it, TextToSpeech.QUEUE_FLUSH, null, "smarttools-clock") }) }
+        setContent {
+            SmartToolsApp(onSpeak = { spokenText ->
+                val selectedLanguage = getSharedPreferences("smarttools_settings", MODE_PRIVATE)
+                    .getString("app_language", "en") ?: "en"
+                speaker?.setLanguage(Locale.forLanguageTag(selectedLanguage))
+                speaker?.speak(spokenText, TextToSpeech.QUEUE_FLUSH, null, "smarttools-clock")
+            })
+        }
     }
     override fun onResume() {
         super.onResume()
