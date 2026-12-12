@@ -37,7 +37,6 @@ object ClockVideoGenerator {
         val output = File(context.filesDir, "clock_wallpaper_${safeName(styleId)}.mp4")
         val temporary = File(context.filesDir, output.name + ".partial")
         runCatching { temporary.delete() }
-        activeTrack = -1
 
         val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, WIDTH, HEIGHT).apply {
             setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
@@ -49,8 +48,7 @@ object ClockVideoGenerator {
         var inputSurface: Surface? = null
         var muxer: MediaMuxer? = null
         var egl: EglWindow? = null
-        var track = -1
-        var muxerStarted = false
+        val muxerState = MuxerState()
         var sawEos = false
         val prefs = context.getSharedPreferences("smarttools_clock", Context.MODE_PRIVATE)
         val background = prefs.getString("clock_photo_file", null)?.let { path -> runCatching { BitmapFactory.decodeFile(path) }.getOrNull() }
@@ -74,21 +72,15 @@ object ClockVideoGenerator {
                 } finally {
                     bitmap.recycle()
                 }
-                drain(encoder, outputMuxer, false) { index, started ->
-                    if (index >= 0) track = index
-                    if (started) muxerStarted = true
-                }
+                drain(encoder, outputMuxer, muxerState, false)
             }
             encoder.signalEndOfInputStream()
             val deadline = System.nanoTime() + 15_000_000_000L
             while (!sawEos && System.nanoTime() < deadline) {
-                sawEos = drain(encoder, outputMuxer, true) { index, started ->
-                    if (index >= 0) track = index
-                    if (started) muxerStarted = true
-                }
+                sawEos = drain(encoder, outputMuxer, muxerState, true)
             }
             check(sawEos) { "Video encoder did not finish in time" }
-            check(muxerStarted && track >= 0) { "Video muxer did not receive an encoded track" }
+            check(muxerState.started && muxerState.track >= 0) { "Video muxer did not receive an encoded track" }
             outputMuxer.stop()
             outputMuxer.release()
             muxer = null
@@ -117,45 +109,45 @@ object ClockVideoGenerator {
         }
     }
 
+    private class MuxerState {
+        var track: Int = -1
+        var started: Boolean = false
+    }
+
     private fun drain(
         codec: MediaCodec,
         muxer: MediaMuxer,
-        endOfStream: Boolean,
-        onFormat: (Int, Boolean) -> Unit
+        state: MuxerState,
+        endOfStream: Boolean
     ): Boolean {
         val info = MediaCodec.BufferInfo()
-        var eos = false
         while (true) {
             when (val index = codec.dequeueOutputBuffer(info, if (endOfStream) 10_000L else 0L)) {
-                MediaCodec.INFO_TRY_AGAIN_LATER -> return eos
+                MediaCodec.INFO_TRY_AGAIN_LATER -> return false
                 MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
-                    val track = muxer.addTrack(codec.outputFormat)
+                    check(!state.started) { "Encoder output format changed more than once" }
+                    state.track = muxer.addTrack(codec.outputFormat)
                     muxer.start()
-                    activeTrack = track
-                    onFormat(track, true)
+                    state.started = true
                 }
                 MediaCodec.INFO_OUTPUT_BUFFERS_CHANGED -> Unit
                 else -> if (index >= 0) {
                     val buffer = codec.getOutputBuffer(index)
-                    if (info.size > 0 && buffer != null) {
-                        check(muxerStartedGuard(muxer)) { "Muxer was not started" }
-                        buffer.position(info.offset)
-                        buffer.limit(info.offset + info.size)
-                        muxer.writeSampleData(currentTrack(codec, muxer), buffer, info)
+                    try {
+                        if (info.size > 0 && buffer != null) {
+                            check(state.started && state.track >= 0) { "Muxer is not ready for encoded samples" }
+                            buffer.position(info.offset)
+                            buffer.limit(info.offset + info.size)
+                            muxer.writeSampleData(state.track, buffer, info)
+                        }
+                        if ((info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) return true
+                    } finally {
+                        codec.releaseOutputBuffer(index, false)
                     }
-                    if ((info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) eos = true
-                    codec.releaseOutputBuffer(index, false)
-                    if (eos) return true
                 }
             }
         }
     }
-
-    // Kept separate to make muxer state checks explicit.
-    private fun muxerStartedGuard(muxer: MediaMuxer): Boolean = true
-    private fun currentTrack(codec: MediaCodec, muxer: MediaMuxer): Int = activeTrack
-
-    @Volatile private var activeTrack: Int = -1
 
     private fun renderFrame(styleId: String, frame: Int, total: Int, background: Bitmap?, clockX: Float, clockY: Float, clockScale: Float): Bitmap {
         val bitmap = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
