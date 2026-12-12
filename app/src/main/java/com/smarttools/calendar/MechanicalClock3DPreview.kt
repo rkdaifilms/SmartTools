@@ -179,11 +179,15 @@ private class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) :
         GLES20.glUseProgram(program)
         draw("shadow", 0f, 0f, 0f, 0f, 1f)
         draw("body", 0f, 0f, 0f, 0f, 1f)
+        draw("caseSide", 0f, 0f, 0f, 0f, 1f)
+        draw("bezelOuter", 0f, 0f, 0f, 0f, 1f)
+        draw("bezelHighlight", 0f, 0f, 0f, 0f, 1f)
         val now = System.currentTimeMillis()
         val elapsed = now / 1000f
         val motion = spec.motionProfile.coerceIn(0, 22) + 1
         draw("outer", sin(elapsed * 0.025f) * 0.8f, 0f, 0f, 0f, 1f)
         draw("inner", -sin(elapsed * 0.035f) * 1.1f, 0f, 0f, 0f, 1f)
+        draw("innerBevel", 0f, 0f, 0f, 0f, 1f)
         draw("gear", elapsed * (if (spec.layoutCode % 2 == 0) 7f else -7f), 0f, 0f, 0f, 1f)
         for (i in 0 until spec.ringCount.coerceIn(2, 6)) {
             val direction = if ((i + spec.layoutCode) % 2 == 0) 1f else -1f
@@ -195,6 +199,7 @@ private class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) :
             draw("orbit$i", baseAngle + spec.motionProfile * 3f + elapsed * direction * (0.6f + motion * 0.025f), 0f, 0f, 0f, 1f)
         }
         draw("markers", 0f, 0f, 0f, 0f, 1f)
+        draw("gemMarkers", 0f, 0f, 0f, 0f, 1f)
         val seconds = now / 1000.0
         val calendar = java.util.Calendar.getInstance()
         val sec = calendar.get(java.util.Calendar.SECOND) + (now % 1000) / 1000f
@@ -231,8 +236,12 @@ private class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) :
         meshes.clear()
         meshes["shadow"] = disc(.99f, -.28f, floatArrayOf(.005f,.008f,.014f,1f))
         meshes["body"] = disc(.94f, -.16f, floatArrayOf(.12f,.14f,.18f,1f))
+        meshes["caseSide"] = ring(.985f, .925f, -.075f, floatArrayOf(.20f,.22f,.27f,1f))
+        meshes["bezelOuter"] = ring(.965f, .925f, -.005f, floatArrayOf(.48f,.34f,.19f,1f))
+        meshes["bezelHighlight"] = ring(.957f, .941f, .012f, floatArrayOf(.98f,.78f,.43f,1f))
         meshes["outer"] = ring(.91f, .82f, -.04f, accent)
         meshes["inner"] = ring(.78f, .73f, .015f, floatArrayOf(.58f,.39f,.17f,1f))
+        meshes["innerBevel"] = ring(.738f, .718f, .052f, floatArrayOf(.91f,.75f,.48f,1f))
         meshes["gear"] = gearRing(.70f, .63f, .075f, spec.gearCount.coerceIn(6, 24))
         val extraRings = spec.ringCount.coerceIn(2, 6)
         for (i in 0 until extraRings) {
@@ -248,6 +257,7 @@ private class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) :
             meshes["orbit$i"] = ring(radius, radius - width, .035f + i * .009f, if (i % 2 == 0) accent else floatArrayOf(.72f,.78f,.88f,1f))
         }
         meshes["markers"] = markers(spec.layoutCode, spec.mazeTopology)
+        meshes["gemMarkers"] = gemMarkers(spec.layoutCode, spec.mazeTopology)
         meshes["hourHand"] = hand(.48f, .052f, .12f, .14f, floatArrayOf(.98f,.84f,.58f,1f))
         meshes["minuteHand"] = hand(.66f, .027f, .10f, .18f, floatArrayOf(.93f,.91f,.82f,1f))
         meshes["secondHand"] = hand(.73f, .010f, .06f, .22f, floatArrayOf(1f,.25f,.20f,1f))
@@ -305,6 +315,43 @@ private class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) :
             val px=-sin(a).toFloat()*w; val py=cos(a).toFloat()*w
             vertex(v,x1-px,y1-py,.13f,white); vertex(v,x1+px,y1+py,.13f,white); vertex(v,x2+px,y2+py,.13f,white)
             vertex(v,x1-px,y1-py,.13f,white); vertex(v,x2+px,y2+py,.13f,white); vertex(v,x2-px,y2-py,.13f,white)
+        }
+        return mesh(v)
+    }
+
+    private fun gemMarkers(layoutCode: Int, mazeTopology: Int): Mesh {
+        val v = ArrayList<Float>()
+        val radius = .855f
+        val count = 12 + (layoutCode % 3) * 4
+        val size = .012f + (mazeTopology % 4) * .0015f
+        val topColor = floatArrayOf(.35f,.82f,.76f,1f)
+        val sideColor = floatArrayOf(.10f,.42f,.43f,1f)
+        for (i in 0 until count) {
+            val a = i * Math.PI * 2 / count - Math.PI / 2
+            val cx = cos(a).toFloat() * radius
+            val cy = sin(a).toFloat() * radius
+            val rx = cos(a).toFloat()
+            val ry = sin(a).toFloat()
+            val tx = -ry
+            val ty = rx
+            val topX = cx + rx * size * .25f
+            val topY = cy + ry * size * .25f
+            val p1x = cx + rx * size; val p1y = cy + ry * size
+            val p2x = cx + tx * size; val p2y = cy + ty * size
+            val p3x = cx - rx * size; val p3y = cy - ry * size
+            val p4x = cx - tx * size; val p4y = cy - ty * size
+            vertex(v, topX, topY, .17f, topColor)
+            vertex(v, p1x, p1y, .115f, sideColor)
+            vertex(v, p2x, p2y, .115f, topColor)
+            vertex(v, topX, topY, .17f, topColor)
+            vertex(v, p2x, p2y, .115f, topColor)
+            vertex(v, p3x, p3y, .115f, sideColor)
+            vertex(v, topX, topY, .17f, topColor)
+            vertex(v, p3x, p3y, .115f, sideColor)
+            vertex(v, p4x, p4y, .115f, topColor)
+            vertex(v, topX, topY, .17f, topColor)
+            vertex(v, p4x, p4y, .115f, topColor)
+            vertex(v, p1x, p1y, .115f, sideColor)
         }
         return mesh(v)
     }
