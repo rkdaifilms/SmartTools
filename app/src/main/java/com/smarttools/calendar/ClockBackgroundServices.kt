@@ -327,8 +327,8 @@ class GoldenClockWallpaperService : WallpaperService() {
             // A recessed, legible time window integrated into the lower part of the watch face.
             paint.style = Paint.Style.FILL
             val timeWindow = RectF(
-                cx - radius * .49f, cy + radius * .605f,
-                cx + radius * .49f, cy + radius * .785f
+                cx - radius * .49f, cy + radius * .795f,
+                cx + radius * .49f, cy + radius * .955f
             )
             paint.color = Color.argb(220, 7, 12, 20)
             canvas.drawRoundRect(timeWindow, radius * .075f, radius * .075f, paint)
@@ -348,7 +348,7 @@ class GoldenClockWallpaperService : WallpaperService() {
             paint.color = Color.WHITE
             canvas.drawText(
                 now.format(java.time.format.DateTimeFormatter.ofPattern("hh:mm:ss a", Locale.getDefault())),
-                cx, cy + radius * .725f, paint
+                cx, cy + radius * .905f, paint
             )
             fun hand(value: Float, max: Float, length: Float, stroke: Float, color: Int) {
                 val angle = value / max * (2.0 * Math.PI) - Math.PI / 2.0
