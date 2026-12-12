@@ -63,7 +63,7 @@ private val worldTimeZones: List<String> by lazy {
 }
 
 @Composable
-fun WorldClockCard() {
+fun WorldClockCard(language: String = Locale.getDefault().language) {
     var tick by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var expanded by remember { mutableStateOf(false) }
     var search by remember { mutableStateOf("") }
@@ -90,8 +90,8 @@ fun WorldClockCard() {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(appText("world", Locale.getDefault().language), color = WorldGold, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
-                    Text(appText("world_sub", Locale.getDefault().language), color = WorldMuted, fontSize = 12.sp)
+                    Text(appText("world", language), color = WorldGold, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
+                    Text(appText("world_sub", language), color = WorldMuted, fontSize = 12.sp)
                 }
                 Icon(if (online) Icons.Default.Wifi else Icons.Default.WifiOff, null, tint = if (online) Color(0xFF75D69A) else WorldGold)
                 Text(if (online) appText("online", Locale.getDefault().language) else appText("offline", Locale.getDefault().language), color = if (online) Color(0xFF75D69A) else WorldGold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -101,8 +101,8 @@ fun WorldClockCard() {
                 onValueChange = { search = it },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
-                label = { Text("Search city or time zone") },
-                placeholder = { Text("e.g. Kathmandu, Tokyo, America") },
+                label = { Text(when (language) { "hi" -> "शहर या टाइम ज़ोन खोजें"; "ne" -> "सहर वा समय क्षेत्र खोज्नुहोस्"; "bn" -> "শহর বা সময় অঞ্চল খুঁজুন"; "ur" -> "شہر یا ٹائم زون تلاش کریں"; else -> "Search city or time zone" }) },
+                placeholder = { Text(when (language) { "hi" -> "जैसे Kathmandu, Tokyo, America"; "ne" -> "जस्तै Kathmandu, Tokyo, America"; "bn" -> "যেমন Kathmandu, Tokyo, America"; "ur" -> "مثلاً Kathmandu, Tokyo, America"; else -> "e.g. Kathmandu, Tokyo, America" }) },
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = Color.White, unfocusedTextColor = Color.White,
                     focusedBorderColor = WorldGold, unfocusedBorderColor = WorldMuted,
@@ -110,7 +110,13 @@ fun WorldClockCard() {
                     cursorColor = WorldGold
                 )
             )
-            Text("${worldTimeZones.size} available time zones · device time-zone database", color = WorldMuted, fontSize = 11.sp)
+            Text(when (language) {
+                "hi" -> "${worldTimeZones.size} टाइम ज़ोन उपलब्ध · फोन का टाइम-ज़ोन डेटाबेस"
+                "ne" -> "${worldTimeZones.size} समय क्षेत्र उपलब्ध · फोनको समय क्षेत्र डाटाबेस"
+                "bn" -> "${worldTimeZones.size}টি সময় অঞ্চল · ফোনের টাইম-জোন ডেটাবেস"
+                "ur" -> "${worldTimeZones.size} ٹائم زون دستیاب · فون کا ٹائم زون ڈیٹابیس"
+                else -> "${worldTimeZones.size} available time zones · device time-zone database"
+            }, color = WorldMuted, fontSize = 11.sp)
             shownZones.forEach { zoneId ->
                 val time = remember(tick, zoneId) { ZonedDateTime.now(ZoneId.of(zoneId)) }
                 val cityName = zoneId.substringAfterLast('/').replace('_', ' ')
@@ -123,12 +129,30 @@ fun WorldClockCard() {
                 }
             }
             if (matchingZones.isEmpty()) {
-                Text("No matching time zone. Try a city or region name.", color = WorldMuted, fontSize = 12.sp)
+                Text(when (language) {
+                    "hi" -> "कोई टाइम ज़ोन नहीं मिला। शहर या क्षेत्र का नाम आज़माएँ।"
+                    "ne" -> "समय क्षेत्र भेटिएन। सहर वा क्षेत्रको नाम प्रयास गर्नुहोस्।"
+                    "bn" -> "কোনো সময় অঞ্চল মেলেনি। শহর বা অঞ্চলের নাম চেষ্টা করুন।"
+                    "ur" -> "کوئی ٹائم زون نہیں ملا۔ شہر یا خطے کا نام آزمائیں۔"
+                    else -> "No matching time zone. Try a city or region name."
+                }, color = WorldMuted, fontSize = 12.sp)
             }
             TextButton(onClick = { expanded = !expanded }, modifier = Modifier.align(Alignment.End)) {
-                Text(if (expanded) "Show fewer time zones" else "Show all time zones", color = WorldGold)
+                Text(when (language) {
+                    "hi" -> if (expanded) "कम टाइम ज़ोन दिखाएँ" else "सभी टाइम ज़ोन दिखाएँ"
+                    "ne" -> if (expanded) "कम समय क्षेत्र देखाउनुहोस्" else "सबै समय क्षेत्र देखाउनुहोस्"
+                    "bn" -> if (expanded) "কম সময় অঞ্চল দেখান" else "সব সময় অঞ্চল দেখান"
+                    "ur" -> if (expanded) "کم ٹائم زون دکھائیں" else "تمام ٹائم زون دکھائیں"
+                    else -> if (expanded) "Show fewer time zones" else "Show all time zones"
+                }, color = WorldGold)
             }
-            Text(appText("world_note", Locale.getDefault().language), color = WorldMuted, fontSize = 11.sp)
+            Text(when (language) {
+                "hi" -> "फोन की घड़ी और टाइम-ज़ोन डेटाबेस का उपयोग होता है; ऑफलाइन भी काम करता है।"
+                "ne" -> "फोनको घडी र समय क्षेत्र डाटाबेस प्रयोग हुन्छ; अफलाइन पनि चल्छ।"
+                "bn" -> "ফোনের ঘড়ি ও টাইম-জোন ডেটাবেস ব্যবহার করে; অফলাইনেও চলে।"
+                "ur" -> "فون کی گھڑی اور ٹائم زون ڈیٹابیس استعمال ہوتا ہے؛ آف لائن بھی کام کرتا ہے۔"
+                else -> appText("world_note", language)
+            }, color = WorldMuted, fontSize = 11.sp)
         }
     }
 }
