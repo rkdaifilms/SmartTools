@@ -19,7 +19,7 @@ import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
-import java.time.LocalTime
+import java.time.LocalDateTime
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -66,7 +66,7 @@ object ClockVideoGenerator {
             val eglWindow = EglWindow(encoderInputSurface)
             egl = eglWindow
             val frameCount = FPS * DURATION_SECONDS
-            val capturedTime = LocalTime.now()
+            val capturedTime = LocalDateTime.now()
             for (frame in 0 until frameCount) {
                 val bitmap = renderFrame(styleId, frame, frameCount, background, clockX, clockY, clockScale, capturedTime)
                 try {
@@ -151,7 +151,7 @@ object ClockVideoGenerator {
         }
     }
 
-    private fun renderFrame(styleId: String, frame: Int, total: Int, background: Bitmap?, clockX: Float, clockY: Float, clockScale: Float, capturedTime: LocalTime): Bitmap {
+    private fun renderFrame(styleId: String, frame: Int, total: Int, background: Bitmap?, clockX: Float, clockY: Float, clockScale: Float, capturedTime: LocalDateTime): Bitmap {
         val bitmap = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val palette = palette(styleId)
