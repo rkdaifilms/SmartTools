@@ -1331,7 +1331,9 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String) {
         model.id to "${model.id.removePrefix("CLOCK_")} · ${model.name} — ${model.collection}"
     }
     var selectedWallpaperStyle by remember {
-        mutableStateOf(context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE).getString("wallpaper_style", "GOLD") ?: "GOLD")
+        val savedStyle = context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE)
+            .getString("wallpaper_style", "CLOCK_001") ?: "CLOCK_001"
+        mutableStateOf(if (ClockModelCatalog.models.any { it.id == savedStyle }) savedStyle else "CLOCK_001")
     }
     var wallpaperThemeSearch by remember { mutableStateOf("") }
     var selectedClockMode by remember {
