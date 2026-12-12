@@ -180,7 +180,7 @@ private val offlinePlaces = listOf(
 )
 
 @Composable
-fun DirectionFinderCard() {
+fun DirectionFinderCard(language: String = language) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val placesStore = remember(context) { LocalPlacesStore(context) }
@@ -191,22 +191,27 @@ fun DirectionFinderCard() {
     }
     var currentLocation by remember { mutableStateOf<Location?>(null) }
     var trackingEnabled by remember { mutableStateOf(hasLocationPermission) }
-    var locationStatus by remember { mutableStateOf(appText("location_wait", Locale.getDefault().language)) }
+    var locationStatus by remember { mutableStateOf(appText("location_wait", language)) }
     var destination by remember { mutableStateOf<PlacePoint?>(null) }
     var query by remember { mutableStateOf("") }
-    var searchStatus by remember { mutableStateOf(appText("offline_search_hint", Locale.getDefault().language)) }
+    var searchStatus by remember { mutableStateOf(appText("offline_search_hint", language)) }
     var searching by remember { mutableStateOf(false) }
     var azimuth by remember { mutableFloatStateOf(0f) }
     var compassAvailable by remember { mutableStateOf(false) }
+    val internetAvailable = remember(currentLocation, query, destination, searching) {
+        val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val active = connectivity.activeNetwork
+        active != null && connectivity.getNetworkCapabilities(active)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+    }
 
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
         hasLocationPermission = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true || grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
         if (hasLocationPermission) {
             trackingEnabled = true
-            searchStatus = appText("location_granted", Locale.getDefault().language)
+            searchStatus = appText("location_granted", language)
         } else {
             trackingEnabled = false
-            searchStatus = appText("location_denied", Locale.getDefault().language)
+            searchStatus = appText("location_denied", language)
         }
     }
 
@@ -225,9 +230,9 @@ fun DirectionFinderCard() {
                 currentLocation = location
                 val source = if (location.provider == LocationManager.GPS_PROVIDER) "GPS" else "अन्य Location provider"
                 locationStatus = when {
-                    location.accuracy > 50f -> appText("gps_source_weak", Locale.getDefault().language).replace("{source}", source).replace("{accuracy}", location.accuracy.toInt().toString())
-                    location.accuracy > 20f -> appText("gps_source_medium", Locale.getDefault().language).replace("{source}", source).replace("{accuracy}", location.accuracy.toInt().toString())
-                    else -> appText("gps_source_good", Locale.getDefault().language).replace("{source}", source).replace("{accuracy}", location.accuracy.toInt().toString())
+                    location.accuracy > 50f -> appText("gps_source_weak", language).replace("{source}", source).replace("{accuracy}", location.accuracy.toInt().toString())
+                    location.accuracy > 20f -> appText("gps_source_medium", language).replace("{source}", source).replace("{accuracy}", location.accuracy.toInt().toString())
+                    else -> appText("gps_source_good", language).replace("{source}", source).replace("{accuracy}", location.accuracy.toInt().toString())
                 }
             }
         }
@@ -250,20 +255,20 @@ fun DirectionFinderCard() {
                         }
                     }
                     locationStatus = when {
-                        allowedProviders.isEmpty() -> appText("location_enable_phone", Locale.getDefault().language)
-                        currentLocation != null -> appText("last_location", Locale.getDefault().language)
-                        else -> appText("gps_fix", Locale.getDefault().language)
+                        allowedProviders.isEmpty() -> appText("location_enable_phone", language)
+                        currentLocation != null -> appText("last_location", language)
+                        else -> appText("gps_fix", language)
                     }
                 } catch (_: SecurityException) {
-                    locationStatus = appText("location_permission_missing", Locale.getDefault().language)
+                    locationStatus = appText("location_permission_missing", language)
                 } catch (_: Exception) {
-                    locationStatus = appText("location_service_missing", Locale.getDefault().language)
+                    locationStatus = appText("location_service_missing", language)
                 }
             }
         } else if (!hasLocationPermission) {
-            locationStatus = appText("location_denied", Locale.getDefault().language)
+            locationStatus = appText("location_denied", language)
         } else {
-            locationStatus = appText("gps_disabled", Locale.getDefault().language)
+            locationStatus = appText("gps_disabled", language)
         }
         onDispose { runCatching { locationManager.removeUpdates(listener) } }
     }
@@ -301,7 +306,7 @@ fun DirectionFinderCard() {
             delay(5000)
             val fix = currentLocation ?: break
             if (System.currentTimeMillis() - fix.time > 30000L) {
-                locationStatus = appText("gps_stale", Locale.getDefault().language)
+                locationStatus = appText("gps_stale", language)
             }
         }
     }
@@ -339,18 +344,18 @@ fun DirectionFinderCard() {
                 Icon(Icons.Default.Explore, null, tint = WorldGold, modifier = Modifier.size(28.dp))
                 Spacer(Modifier.width(8.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(appText("direction", Locale.getDefault().language), color = WorldGold, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
-                    Text(appText("direction_sub", Locale.getDefault().language), color = WorldMuted, fontSize = 12.sp)
+                    Text(appText("direction", language), color = WorldGold, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+                    Text(appText("direction_sub", language), color = WorldMuted, fontSize = 12.sp)
                 }
             }
             if (savedPlaces.isNotEmpty()) {
-                Text(appText("saved_places", Locale.getDefault().language), color = WorldGold, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                Text(appText("saved_places", language), color = WorldGold, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
                 savedPlaces.forEach { saved ->
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         TextButton(
                             onClick = {
                                 destination = PlacePoint(saved.name, saved.country, saved.latitude, saved.longitude)
-                                searchStatus = appText("saved_place_selected", Locale.getDefault().language)
+                                searchStatus = appText("saved_place_selected", language)
                             },
                             modifier = Modifier.weight(1f)
                         ) { Text(saved.name + ", " + saved.country, color = Color.White) }
@@ -362,8 +367,30 @@ fun DirectionFinderCard() {
                     }
                 }
             }
+            Text(
+                if (internetAvailable) {
+                    when (language) {
+                        "hi" -> "ऑनलाइन: रोड मैप और सड़क का रूट बाहरी मैप ऐप में खुलेगा।"
+                        "ne" -> "अनलाइन: सडक नक्सा र मार्ग बाहिरी नक्सा एपमा खुल्नेछ।"
+                        "bn" -> "অনলাইন: রাস্তার মানচিত্র ও রুট বাইরের ম্যাপ অ্যাপে খুলবে।"
+                        "ur" -> "آن لائن: سڑک کا نقشہ اور راستہ بیرونی میپ ایپ میں کھلے گا۔"
+                        else -> "ONLINE: Road map and turn-by-turn route open in your maps app."
+                    }
+                } else {
+                    when (language) {
+                        "hi" -> "ऑफलाइन: GPS + कम्पास से सीधी दूरी और दिशा उपलब्ध। रोड मैप के लिए इंटरनेट चाहिए।"
+                        "ne" -> "अफलाइन: GPS + कम्पासबाट सीधा दूरी र दिशा उपलब्ध। सडक नक्साका लागि इन्टरनेट चाहिन्छ।"
+                        "bn" -> "অফলাইন: GPS + কম্পাসে সরাসরি দূরত্ব ও দিক পাওয়া যাবে। রাস্তার মানচিত্রে ইন্টারনেট লাগবে।"
+                        "ur" -> "آف لائن: GPS اور کمپاس سے سیدھا فاصلہ اور سمت دستیاب ہے۔ سڑک کے نقشے کے لیے انٹرنیٹ چاہیے۔"
+                        else -> "OFFLINE: GPS + compass straight-line distance and direction are available. Road maps need internet."
+                    }
+                },
+                color = if (internetAvailable) Color(0xFF75D69A) else WorldGold,
+                fontSize = 11.sp,
+                softWrap = true
+            )
             if (!hasLocationPermission) {
-                Text(appText("location_permission", Locale.getDefault().language), color = WorldMuted, fontSize = 12.sp)
+                Text(appText("location_permission", language), color = WorldMuted, fontSize = 12.sp)
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
@@ -378,11 +405,11 @@ fun DirectionFinderCard() {
                 ) {
                     Icon(Icons.Default.LocationOn, null)
                     Spacer(Modifier.width(6.dp))
-                    Text(if (trackingEnabled) appText("stop_gps", Locale.getDefault().language) else appText("start_gps", Locale.getDefault().language))
+                    Text(if (trackingEnabled) appText("stop_gps", language) else appText("start_gps", language))
                 }
                 if (trackingEnabled) {
-                    OutlinedButton(onClick = { currentLocation = null; locationStatus = appText("searching_location", Locale.getDefault().language) }) {
-                        Text(appText("refresh", Locale.getDefault().language))
+                    OutlinedButton(onClick = { currentLocation = null; locationStatus = appText("searching_location", language) }) {
+                        Text(appText("refresh", language))
                     }
                 }
             }
@@ -396,7 +423,7 @@ fun DirectionFinderCard() {
                 }
                 if (exactOffline != null) {
                     destination = exactOffline
-                    searchStatus = appText("destination_selected", Locale.getDefault().language).replace("{place}", "${exactOffline.name}, ${exactOffline.country}")
+                    searchStatus = appText("destination_selected", language).replace("{place}", "${exactOffline.name}, ${exactOffline.country}")
                     return
                 }
                 searching = true
@@ -415,12 +442,12 @@ fun DirectionFinderCard() {
                                     address.countryName ?: "Search result",
                                     address.latitude, address.longitude
                                 )
-                                searchStatus = appText("destination_compass", Locale.getDefault().language)
-                            } else searchStatus = appText("place_not_found", Locale.getDefault().language)
+                                searchStatus = appText("destination_compass", language)
+                            } else searchStatus = appText("place_not_found", language)
                         }
                     } catch (_: Exception) {
                         if (query.trim() == searchTerm) {
-                            searchStatus = appText("online_search_unavailable", Locale.getDefault().language)
+                            searchStatus = appText("online_search_unavailable", language)
                         }
                     } finally { searching = false }
                 }
@@ -441,7 +468,7 @@ fun DirectionFinderCard() {
                     destination = null
                 },
                 modifier = Modifier.fillMaxWidth(), singleLine = true,
-                label = { Text(appText("destination_hint", Locale.getDefault().language)) },
+                label = { Text(appText("destination_hint", language)) },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { searchDestination() }),
                 trailingIcon = {
@@ -451,29 +478,29 @@ fun DirectionFinderCard() {
                     }
                 }
             )
-            Text(appText("offline_places", Locale.getDefault().language), color = WorldGold, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+            Text(appText("offline_places", language), color = WorldGold, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
             filtered.take(6).forEach { place ->
-                TextButton(onClick = { destination = place; searchStatus = appText("offline_place_selected", Locale.getDefault().language).replace("{place}", "${place.name}, ${place.country}") }, modifier = Modifier.fillMaxWidth()) {
+                TextButton(onClick = { destination = place; searchStatus = appText("offline_place_selected", language).replace("{place}", "${place.name}, ${place.country}") }, modifier = Modifier.fillMaxWidth()) {
                     Text("${place.name}, ${place.country}", color = if (destination == place) WorldGold else Color.White)
                     Spacer(Modifier.weight(1f))
-                    if (destination == place) Text(appText("selected", Locale.getDefault().language), color = WorldGold, fontSize = 10.sp)
+                    if (destination == place) Text(appText("selected", language), color = WorldGold, fontSize = 10.sp)
                 }
             }
             Text(searchStatus, color = WorldMuted, fontSize = 11.sp, softWrap = true)
             if (destination != null) {
                 Divider(color = Color(0xFF34435F))
-                Text("${appText("destination_label", Locale.getDefault().language)} ${destination!!.name}, ${destination!!.country}", color = Color.White, fontWeight = FontWeight.Bold, softWrap = true)
+                Text("${appText("destination_label", language)} ${destination!!.name}, ${destination!!.country}", color = Color.White, fontWeight = FontWeight.Bold, softWrap = true)
                 OutlinedButton(
                     onClick = {
                         val place = destination!!
                         val saved = SavedPlace(place.name, place.country, place.lat, place.lon)
                         if (placesStore.save(saved)) {
                             savedPlaces = placesStore.getAll()
-                            searchStatus = appText("place_saved", Locale.getDefault().language)
-                        } else searchStatus = appText("place_save_failed", Locale.getDefault().language)
+                            searchStatus = appText("place_saved", language)
+                        } else searchStatus = appText("place_save_failed", language)
                     },
                     modifier = Modifier.fillMaxWidth()
-                ) { Text(appText("save_place", Locale.getDefault().language)) }
+                ) { Text(appText("save_place", language)) }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Box(Modifier.size(96.dp).background(WorldInk, RoundedCornerShape(48.dp)), contentAlignment = Alignment.Center) {
                         Text("N", color = WorldGold, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.TopCenter).padding(top = 6.dp), fontSize = 12.sp)
@@ -484,8 +511,8 @@ fun DirectionFinderCard() {
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(directionName ?: "दिशा की प्रतीक्षा…", color = WorldGold, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 2, softWrap = true)
-                        Text(if (distanceKm != null) String.format(Locale.US, "%.2f km", distanceKm) else appText("need_gps", Locale.getDefault().language), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 2, softWrap = true)
-                        Text(if (bearing != null) appText("bearing_note", Locale.getDefault().language).replace("{bearing}", bearing.toInt().toString()) else appText("waiting_signal", Locale.getDefault().language), color = WorldMuted, fontSize = 11.sp, softWrap = true)
+                        Text(if (distanceKm != null) String.format(Locale.US, "%.2f km", distanceKm) else appText("need_gps", language), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 2, softWrap = true)
+                        Text(if (bearing != null) appText("bearing_note", language).replace("{bearing}", bearing.toInt().toString()) else appText("waiting_signal", language), color = WorldMuted, fontSize = 11.sp, softWrap = true)
                         if (bearing != null) Text(
                             when {
                                 alignmentError <= 10f -> "● सही दिशा में — आगे बढ़ें"
@@ -496,14 +523,33 @@ fun DirectionFinderCard() {
                         )
                     }
                 }
-                Text(appText("compass_note", Locale.getDefault().language), color = WorldMuted, fontSize = 11.sp)
-                OutlinedButton(onClick = {
-                    val uri = android.net.Uri.parse("google.navigation:q=${destination!!.lat},${destination!!.lon}")
-                    val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, uri)
-                    runCatching { context.startActivity(intent) }
-                }, modifier = Modifier.fillMaxWidth()) { Text(appText("open_map", Locale.getDefault().language)) }
+                Text(appText("compass_note", language), color = WorldMuted, fontSize = 11.sp)
+                OutlinedButton(
+                    enabled = internetAvailable,
+                    onClick = {
+                        val place = destination ?: return@OutlinedButton
+                        val navigationUri = android.net.Uri.parse("google.navigation:q=${place.lat},${place.lon}&mode=d")
+                        val navigationIntent = android.content.Intent(android.content.Intent.ACTION_VIEW, navigationUri)
+                        val opened = runCatching { context.startActivity(navigationIntent) }.isSuccess
+                        if (!opened) {
+                            val webUri = android.net.Uri.parse("https://www.google.com/maps/dir/?api=1&destination=${place.lat},${place.lon}&travelmode=driving")
+                            runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, webUri)) }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        when (language) {
+                            "hi" -> "ऑनलाइन रोड मैप और रास्ता खोलें"
+                            "ne" -> "अनलाइन सडक नक्सा र मार्ग खोल्नुहोस्"
+                            "bn" -> "অনলাইন রাস্তার মানচিত্র ও পথ খুলুন"
+                            "ur" -> "آن لائن سڑک کا نقشہ اور راستہ کھولیں"
+                            else -> "Open online road map & route"
+                        }
+                    )
+                }
             }
-            if (!compassAvailable) Text(appText("no_sensor", Locale.getDefault().language), color = WorldGold, fontSize = 11.sp)
+            if (!compassAvailable) Text(appText("no_sensor", language), color = WorldGold, fontSize = 11.sp)
         }
     }
 }
