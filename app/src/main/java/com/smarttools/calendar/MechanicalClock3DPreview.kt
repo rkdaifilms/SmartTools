@@ -133,12 +133,28 @@ private class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) :
             attribute vec3 aPosition;
             attribute vec4 aColor;
             varying vec4 vColor;
-            void main(){ gl_Position=uMvp*vec4(aPosition,1.0); vColor=aColor; }
+            varying float vLight;
+            varying float vSheen;
+            void main(){
+                gl_Position=uMvp*vec4(aPosition,1.0);
+                vColor=aColor;
+                // Procedural directional shading adds depth without external textures.
+                vec3 fauxNormal=normalize(vec3(aPosition.xy*0.42,0.90));
+                vec3 keyLight=normalize(vec3(-0.45,0.62,0.85));
+                vec3 sheenLight=normalize(vec3(-0.55,0.70,0.45));
+                vLight=0.74+0.26*max(dot(fauxNormal,keyLight),0.0);
+                vSheen=0.055*pow(max(dot(fauxNormal,sheenLight),0.0),5.0);
+            }
         """.trimIndent()
         val fragment = """
             precision mediump float;
             varying vec4 vColor;
-            void main(){ gl_FragColor=vColor; }
+            varying float vLight;
+            varying float vSheen;
+            void main(){
+                vec3 litColor=vColor.rgb*vLight+vec3(vSheen);
+                gl_FragColor=vec4(min(litColor,vec3(1.0)),vColor.a);
+            }
         """.trimIndent()
         val vs = shader(GLES20.GL_VERTEX_SHADER, vertex)
         val fs = shader(GLES20.GL_FRAGMENT_SHADER, fragment)
