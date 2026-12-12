@@ -515,7 +515,7 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
                 Spacer(Modifier.height(10.dp))
                 when (tab) {
                     0 -> CalendarScreen(appLanguage)
-                    1 -> CalculatorScreen()
+                    1 -> CalculatorScreen(appLanguage)
                     2 -> ClockScreen(onSpeak, appLanguage)
                     else -> ToolsScreen(appLanguage)
                 }
@@ -1164,7 +1164,7 @@ private fun CalendarScreen(appLanguage: String) {
 }
 
 @Composable
-private fun CalculatorScreen() {
+private fun CalculatorScreen(appLanguage: String) {
     var expression by remember { mutableStateOf("") }
     var result by remember { mutableStateOf("0") }
     val context = LocalContext.current
@@ -1241,8 +1241,8 @@ private fun CalculatorScreen() {
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(appText("history", Locale.getDefault().language), color = Accent, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { history.clear(); saveHistory() }) { Text(appText("clear", Locale.getDefault().language), color = Muted) }
+                    Text(appText("history", appLanguage), color = Accent, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { history.clear(); saveHistory() }) { Text(appText("clear", appLanguage), color = Muted) }
                 }
                 history.forEach { (input, output) ->
                     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -1253,8 +1253,8 @@ private fun CalculatorScreen() {
             }
         }
     }
-    Text(appText("scientific_note", Locale.getDefault().language), color = Muted, fontSize = 12.sp)
-    ProfessionalCalculatorTools()
+    Text(appText("scientific_note", appLanguage), color = Muted, fontSize = 12.sp)
+    ProfessionalCalculatorTools(appLanguage)
 }
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
