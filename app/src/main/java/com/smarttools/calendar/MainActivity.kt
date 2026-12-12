@@ -943,6 +943,7 @@ private fun CalendarScreen(appLanguage: String) {
         mutableStateOf(calendarPreferences.getString("calendar_system", "auto") ?: "auto")
     }
     var calendarSystemMenu by remember { mutableStateOf(false) }
+    var showCalendarDetails by rememberSaveable { mutableStateOf(false) }
     var countries by remember {
         mutableStateOf(Locale.getISOCountries().mapNotNull { code ->
             val name = Locale("", code).getDisplayCountry(calendarLocale)
@@ -1153,25 +1154,39 @@ private fun CalendarScreen(appLanguage: String) {
             }
         }
     }
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
-        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(calendarStatusText("festivals", appLanguage), color = Accent, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-            if (festivalItems.isEmpty()) {
-                Text(calendarStatusText("none", appLanguage), color = Muted, fontSize = 12.sp)
-            } else {
-                festivalItems.forEach { (date, name, _) ->
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text(date.format(java.time.format.DateTimeFormatter.ofPattern("dd MMM")), color = Accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(62.dp))
-                        Text(name, color = Color.White, fontSize = 13.sp)
+    TextButton(
+        onClick = { showCalendarDetails = !showCalendarDetails },
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+    ) {
+        Icon(
+            if (showCalendarDetails) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+            contentDescription = null,
+            tint = Accent
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(calendarStatusText("festivals", appLanguage), color = Accent, modifier = Modifier.weight(1f))
+    }
+    if (showCalendarDetails) {
+        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
+            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (festivalItems.isEmpty()) {
+                    Text(calendarStatusText("none", appLanguage), color = Muted, fontSize = 12.sp)
+                } else {
+                    festivalItems.forEach { (date, name, _) ->
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(date.format(java.time.format.DateTimeFormatter.ofPattern("dd MMM")), color = Accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(62.dp))
+                            Text(name, color = Color.White, fontSize = 13.sp)
+                        }
                     }
                 }
             }
         }
+        Spacer(Modifier.height(10.dp))
+        CalendarReminderCard(selectedDate, appLanguage)
+        Spacer(Modifier.height(6.dp))
+        BirthdayEventsCard(appLanguage)
     }
-    Spacer(Modifier.height(10.dp))
-    CalendarReminderCard(selectedDate, appLanguage)
-    Spacer(Modifier.height(6.dp))
-    BirthdayEventsCard(appLanguage)
 
 }
 
