@@ -861,6 +861,7 @@ private fun CalendarScreen(appLanguage: String) {
         }.sortedBy { it.name })
     }
     var supportedHolidayCountries by remember { mutableStateOf(emptySet<String>()) }
+    var holidayDirectoryReady by remember { mutableStateOf(false) }
     var publicHolidays by remember { mutableStateOf<Map<String, List<String>>>(emptyMap()) }
     var holidayStatus by remember { mutableStateOf("Loading country calendar…") }
     LaunchedEffect(appLanguage) {
@@ -873,8 +874,13 @@ private fun CalendarScreen(appLanguage: String) {
         runCatching { fetchAvailableHolidayCountries() }.onSuccess { available ->
             supportedHolidayCountries = available.map { it.code }.toSet()
         }
+        holidayDirectoryReady = true
     }
-    LaunchedEffect(month.year, countryCode) {
+    LaunchedEffect(month.year, countryCode, holidayDirectoryReady) {
+        if (!holidayDirectoryReady) {
+            holidayStatus = "Checking worldwide holiday coverage…"
+            return@LaunchedEffect
+        }
         holidayStatus = "Loading " + (countries.firstOrNull { it.code == countryCode }?.name ?: countryCode) + " holidays…"
         try {
             if (countryCode in supportedHolidayCountries) {
@@ -921,6 +927,12 @@ private fun CalendarScreen(appLanguage: String) {
                     }
                 }
             }
+            Text(
+                holidayStatus,
+                color = if (countryCode in supportedHolidayCountries) Color(0xFF75D69A) else Muted,
+                fontSize = 10.sp,
+                lineHeight = 14.sp
+            )
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 IconButton(onClick = { month = month.minusMonths(1) }) { Icon(Icons.Default.ChevronLeft, "Previous month", tint = Color.White) }
                 Text(month.month.getDisplayName(TextStyle.FULL, calendarLocale) + " " + month.year,
