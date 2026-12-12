@@ -1325,7 +1325,17 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String) {
             .getBoolean("hourly_chime", false))
     }
     var chimeStatus by remember { mutableStateOf(appText("chime_off", appLanguage)) }
-    val wallpaperStyles = listOf("GOLD" to appText("theme_gold", appLanguage), "SILVER" to appText("theme_silver", appLanguage), "NEON" to appText("theme_neon", appLanguage), "CLASSIC" to appText("theme_classic", appLanguage), "MIDNIGHT" to appText("theme_midnight", appLanguage), "SPORT" to appText("theme_sport", appLanguage))
+    val wallpaperStyles = listOf(
+        "GOLD" to "01 · Royal Gold", "SILVER" to "02 · Silver", "NEON" to "03 · Neon",
+        "CLASSIC" to "04 · Classic", "MIDNIGHT" to "05 · Midnight", "SPORT" to "06 · Sport",
+        "SAPPHIRE" to "07 · Sapphire", "ROSE" to "08 · Rose Gold", "EMERALD" to "09 · Emerald",
+        "COPPER" to "10 · Copper", "PLATINUM" to "11 · Platinum", "RUBY" to "12 · Ruby",
+        "AMETHYST" to "13 · Amethyst", "ICE" to "14 · Ice Crystal", "CARBON" to "15 · Carbon",
+        "BRONZE" to "16 · Bronze", "OCEAN" to "17 · Ocean", "FOREST" to "18 · Forest",
+        "SUNSET" to "19 · Sunset", "ARCTIC" to "20 · Arctic", "ROYAL" to "21 · Royal",
+        "ONYX" to "22 · Onyx", "PEARL" to "23 · Pearl", "LAVA" to "24 · Lava",
+        "AURORA" to "25 · Aurora"
+    )
     var selectedWallpaperStyle by remember {
         mutableStateOf(context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE).getString("wallpaper_style", "GOLD") ?: "GOLD")
     }
