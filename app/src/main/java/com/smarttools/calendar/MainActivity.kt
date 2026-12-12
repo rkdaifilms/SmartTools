@@ -574,10 +574,13 @@ private fun SettingsDialog(
                     )
                 }
                 Text(
-                    if (language in setOf("en", "hi", "ne", "bn", "ur")) {
-                        "Full app interface translation is available for this language."
-                    } else {
-                        "Language selected. Until its translation pack is added, untranslated app text will appear in English."
+                    when {
+                        language in setOf("en", "hi", "ne", "bn", "ur") ->
+                            "Full app interface translation is available for this language."
+                        language in TranslateLanguage.getAllLanguages() || (language == "he" && "iw" in TranslateLanguage.getAllLanguages()) || (language == "id" && "in" in TranslateLanguage.getAllLanguages()) ->
+                            "On-device UI translation pack downloads over Wi-Fi. Labels appear as each translation is ready."
+                        else ->
+                            "This language is selectable, but an on-device translation model is not available. Untranslated text stays in English."
                     },
                     color = Muted,
                     fontSize = 11.sp,
