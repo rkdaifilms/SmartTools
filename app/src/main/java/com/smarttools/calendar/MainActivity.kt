@@ -1544,14 +1544,41 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String) {
                     val cx = size.width / 2f
                     val cy = size.height / 2f
                     val radius = minOf(cx, cy) * 0.91f
-                    drawCircle(brush = Brush.radialGradient(listOf(Color(0xFF4B3A1D), Color(0xFF171D2A), Color(0xFF080D16)), center = androidx.compose.ui.geometry.Offset(cx, cy), radius = radius), radius = radius, center = androidx.compose.ui.geometry.Offset(cx, cy))
-                    drawCircle(color = Color(0xFFFFD778), radius = radius, center = androidx.compose.ui.geometry.Offset(cx, cy), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 5.dp.toPx()))
-                    drawCircle(color = Color(0xFF9D762D), radius = radius * 0.94f, center = androidx.compose.ui.geometry.Offset(cx, cy), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5.dp.toPx()))
+                    val previewAccent = when {
+                        selectedWallpaperStyle.startsWith("CRIMSON") || selectedWallpaperStyle == "RUBY" || selectedWallpaperStyle == "LAVA" -> Color(0xFFFF6378)
+                        selectedWallpaperStyle.startsWith("VIOLET") || selectedWallpaperStyle.startsWith("LILAC") || selectedWallpaperStyle == "AMETHYST" -> Color(0xFFC28AFF)
+                        selectedWallpaperStyle.startsWith("TURQUOISE") || selectedWallpaperStyle.startsWith("TEAL") || selectedWallpaperStyle == "OCEAN" -> Color(0xFF62E6E8)
+                        selectedWallpaperStyle.startsWith("CHAMPAGNE") || selectedWallpaperStyle.startsWith("AMBER") || selectedWallpaperStyle == "GOLD" || selectedWallpaperStyle == "BRONZE" -> Color(0xFFFFD778)
+                        selectedWallpaperStyle.startsWith("INDIGO") || selectedWallpaperStyle == "MIDNIGHT" || selectedWallpaperStyle == "SAPPHIRE" -> Color(0xFF8EA8FF)
+                        selectedWallpaperStyle.startsWith("CORAL") || selectedWallpaperStyle == "SUNSET" || selectedWallpaperStyle == "COPPER" -> Color(0xFFFFA16E)
+                        selectedWallpaperStyle.startsWith("JADE") || selectedWallpaperStyle.startsWith("MINT") || selectedWallpaperStyle == "EMERALD" || selectedWallpaperStyle == "FOREST" -> Color(0xFF83E6A8)
+                        selectedWallpaperStyle.startsWith("ICEBLUE") || selectedWallpaperStyle == "ICE" || selectedWallpaperStyle == "ARCTIC" || selectedWallpaperStyle == "SILVER" || selectedWallpaperStyle == "PLATINUM" -> Color(0xFFB9E5FF)
+                        selectedWallpaperStyle.startsWith("MAGENTA") || selectedWallpaperStyle == "ROSE" -> Color(0xFFFF91C8)
+                        else -> Color(0xFFFFD778)
+                    }
+                    val bezelVariant = (selectedWallpaperStyle.hashCode() and Int.MAX_VALUE) % 8
+                    drawCircle(brush = Brush.radialGradient(listOf(previewAccent.copy(alpha = .75f), Color(0xFF171D2A), Color(0xFF080D16)), center = androidx.compose.ui.geometry.Offset(cx, cy), radius = radius), radius = radius, center = androidx.compose.ui.geometry.Offset(cx, cy))
+                    drawCircle(color = previewAccent, radius = radius, center = androidx.compose.ui.geometry.Offset(cx, cy), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 5.dp.toPx()))
+                    drawCircle(color = previewAccent.copy(alpha = .65f), radius = radius * 0.94f, center = androidx.compose.ui.geometry.Offset(cx, cy), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5.dp.toPx()))
+                    when (bezelVariant) {
+                        0, 4 -> for (i in 0 until 12) {
+                            val a = Math.PI * i / 6.0 - Math.PI / 2.0
+                            drawCircle(if (i % 2 == 0) Color.White else previewAccent, radius = if (bezelVariant == 0) 3.dp.toPx() else 2.dp.toPx(), center = androidx.compose.ui.geometry.Offset(cx + kotlin.math.cos(a).toFloat() * radius * 1.025f, cy + kotlin.math.sin(a).toFloat() * radius * 1.025f))
+                        }
+                        1, 5 -> for (i in 0 until 8) {
+                            val a = Math.PI * i / 4.0 - Math.PI / 2.0
+                            val x = cx + kotlin.math.cos(a).toFloat() * radius * 1.02f
+                            val y = cy + kotlin.math.sin(a).toFloat() * radius * 1.02f
+                            drawCircle(previewAccent, radius = 2.5.dp.toPx(), center = androidx.compose.ui.geometry.Offset(x, y))
+                        }
+                        2, 6 -> drawCircle(color = Color.White.copy(alpha = .7f), radius = radius * 1.035f, center = androidx.compose.ui.geometry.Offset(cx, cy), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.dp.toPx()))
+                        else -> drawCircle(color = previewAccent.copy(alpha = .8f), radius = radius * 1.02f, center = androidx.compose.ui.geometry.Offset(cx, cy), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()))
+                    }
                     for (i in 0 until 60) {
                         val angle = Math.PI * i / 30.0 - Math.PI / 2.0
                         val outer = radius * 0.86f
                         val inner = radius * if (i % 5 == 0) 0.74f else 0.81f
-                        val color = if (i % 5 == 0) Color(0xFFFFD778) else Color(0xFFB58A3B)
+                        val color = if (i % 5 == 0) previewAccent else previewAccent.copy(alpha = .55f)
                         drawLine(color, androidx.compose.ui.geometry.Offset(cx + kotlin.math.cos(angle).toFloat() * inner, cy + kotlin.math.sin(angle).toFloat() * inner), androidx.compose.ui.geometry.Offset(cx + kotlin.math.cos(angle).toFloat() * outer, cy + kotlin.math.sin(angle).toFloat() * outer), strokeWidth = if (i % 5 == 0) 3.dp.toPx() else 1.dp.toPx())
                     }
                     val hour = now.hour % 12 + now.minute / 60f
@@ -1561,10 +1588,10 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String) {
                         val angle = (value / max * (2.0 * Math.PI)) - Math.PI / 2.0
                         drawLine(color, androidx.compose.ui.geometry.Offset(cx, cy), androidx.compose.ui.geometry.Offset(cx + kotlin.math.cos(angle).toFloat() * radius * length, cy + kotlin.math.sin(angle).toFloat() * radius * length), strokeWidth = width.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
                     }
-                    hand(hour, 12f, 0.48f, 7f, Color(0xFFFFD778))
+                    hand(hour, 12f, 0.48f, 7f, previewAccent)
                     hand(minute, 60f, 0.68f, 4f, Color(0xFFFFE6A6))
                     hand(second, 60f, 0.77f, 1.6f, Color(0xFFFF654F))
-                    drawCircle(Color(0xFFFFD778), radius = 8.dp.toPx(), center = androidx.compose.ui.geometry.Offset(cx, cy))
+                    drawCircle(previewAccent, radius = 8.dp.toPx(), center = androidx.compose.ui.geometry.Offset(cx, cy))
                     drawCircle(Color(0xFF402D12), radius = 3.dp.toPx(), center = androidx.compose.ui.geometry.Offset(cx, cy))
                 }
                 Text(now.format(formatter), color = Color(0xFFFFD778), fontSize = 27.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, maxLines = 1, softWrap = false)
