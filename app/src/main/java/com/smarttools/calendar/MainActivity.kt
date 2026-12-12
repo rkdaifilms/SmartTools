@@ -1166,7 +1166,7 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String) {
         }
     }
     Spacer(Modifier.height(16.dp))
-    WorldClockCard()
+    WorldClockCard(appLanguage)
 }
 
 private data class FxQuote(val rate: Double, val date: String)
