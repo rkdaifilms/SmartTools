@@ -7,6 +7,10 @@ import android.opengl.Matrix
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ViewTreeLifecycleOwner
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
@@ -32,11 +36,55 @@ internal fun MechanicalClock3DPreview(spec: ClockModelSpec, modifier: Modifier =
 private class Clock3DGlSurface(context: Context) : GLSurfaceView(context) {
     @Volatile var clockModel: ClockModelSpec = ClockModelCatalog.models.first()
     private val clockRenderer = Clock3DRenderer { clockModel }
+    private var attachedLifecycleOwner: LifecycleOwner? = null
+    private var isGlResumed = false
+
+    private val lifecycleObserver = LifecycleEventObserver { _, event ->
+        when (event) {
+            Lifecycle.Event.ON_RESUME -> resumeGlSafely()
+            Lifecycle.Event.ON_PAUSE, Lifecycle.Event.ON_STOP, Lifecycle.Event.ON_DESTROY -> pauseGlSafely()
+            else -> Unit
+        }
+    }
+
     init {
         setEGLContextClientVersion(2)
         setRenderer(clockRenderer)
         renderMode = RENDERMODE_CONTINUOUSLY
         preserveEGLContextOnPause = true
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        val owner = ViewTreeLifecycleOwner.get(this) ?: return
+        attachedLifecycleOwner = owner
+        owner.lifecycle.addObserver(lifecycleObserver)
+        if (owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+            resumeGlSafely()
+        } else {
+            pauseGlSafely()
+        }
+    }
+
+    override fun onDetachedFromWindow() {
+        attachedLifecycleOwner?.lifecycle?.removeObserver(lifecycleObserver)
+        attachedLifecycleOwner = null
+        pauseGlSafely()
+        super.onDetachedFromWindow()
+    }
+
+    private fun resumeGlSafely() {
+        if (!isGlResumed && isAttachedToWindow) {
+            isGlResumed = true
+            onResume()
+        }
+    }
+
+    private fun pauseGlSafely() {
+        if (isGlResumed) {
+            isGlResumed = false
+            onPause()
+        }
     }
 }
 
