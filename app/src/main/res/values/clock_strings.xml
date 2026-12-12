@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="golden_clock_wallpaper_description">SmartTools Golden Clock Live Wallpaper</string>
+    <string name="smarttools_clock_widget_description">Movable and resizable SmartTools clock for your home screen</string>
 </resources>
