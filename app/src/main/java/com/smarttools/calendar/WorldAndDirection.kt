@@ -147,7 +147,7 @@ fun DirectionFinderCard() {
             ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED)
     }
     var currentLocation by remember { mutableStateOf<Location?>(null) }
-    var trackingEnabled by remember { mutableStateOf(false) }
+    var trackingEnabled by remember { mutableStateOf(hasLocationPermission) }
     var locationStatus by remember { mutableStateOf(appText("location_wait", Locale.getDefault().language)) }
     var destination by remember { mutableStateOf<PlacePoint?>(null) }
     var query by remember { mutableStateOf("") }
@@ -164,6 +164,14 @@ fun DirectionFinderCard() {
         } else {
             trackingEnabled = false
             searchStatus = appText("location_denied", Locale.getDefault().language)
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        if (hasLocationPermission) {
+            trackingEnabled = true
+        } else {
+            permissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
         }
     }
 
@@ -368,6 +376,13 @@ fun DirectionFinderCard() {
                     } catch (_: Exception) {
                         searchStatus = appText("online_search_unavailable", Locale.getDefault().language)
                     } finally { searching = false }
+                }
+            }
+            LaunchedEffect(query) {
+                val typed = query.trim()
+                if (typed.length >= 3) {
+                    delay(700)
+                    if (typed == query.trim()) searchDestination()
                 }
             }
             OutlinedTextField(
