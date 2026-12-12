@@ -1459,7 +1459,7 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String) {
                 }
                 }
             }
-            Button(onClick = { onSpeak("The time is " + now.format(formatter)) }, modifier = Modifier.fillMaxWidth()) {
+            Button(onClick = { onSpeak(spokenTimePrefix(appLanguage) + now.format(formatter)) }, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Default.VolumeUp, null); Spacer(Modifier.width(8.dp)); Text(appText("current_time_speak", appLanguage))
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
