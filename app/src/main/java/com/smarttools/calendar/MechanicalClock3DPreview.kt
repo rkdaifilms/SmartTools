@@ -21,17 +21,17 @@ import kotlin.math.sin
  * gear teeth and tapered hands); this is independent of the 2D wallpaper renderer.
  */
 @Composable
-internal fun MechanicalClock3DPreview(style: String, paletteKey: String, modifier: Modifier = Modifier) {
+internal fun MechanicalClock3DPreview(spec: ClockModelSpec, modifier: Modifier = Modifier) {
     AndroidView(
         modifier = modifier,
-        factory = { context -> Clock3DGlSurface(context).apply { clockStyle = paletteKey } },
-        update = { it.clockStyle = paletteKey }
+        factory = { context -> Clock3DGlSurface(context).apply { clockModel = spec } },
+        update = { it.clockModel = spec }
     )
 }
 
 private class Clock3DGlSurface(context: Context) : GLSurfaceView(context) {
-    @Volatile var clockStyle: String = "CLOCK_001"
-    private val clockRenderer = Clock3DRenderer { clockStyle }
+    @Volatile var clockModel: ClockModelSpec = ClockModelCatalog.models.first()
+    private val clockRenderer = Clock3DRenderer { clockModel }
     init {
         setEGLContextClientVersion(2)
         setRenderer(clockRenderer)
@@ -40,7 +40,7 @@ private class Clock3DGlSurface(context: Context) : GLSurfaceView(context) {
     }
 }
 
-private class Clock3DRenderer(private val styleProvider: () -> String) : GLSurfaceView.Renderer {
+private class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) : GLSurfaceView.Renderer {
     private data class Mesh(val buffer: FloatBuffer, val count: Int, val mode: Int = GLES20.GL_TRIANGLES)
     private val meshes = mutableMapOf<String, Mesh>()
     private var program = 0
@@ -92,18 +92,20 @@ private class Clock3DRenderer(private val styleProvider: () -> String) : GLSurfa
 
     override fun onDrawFrame(gl: GL10?) {
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
-        val style = styleProvider()
+        val spec = modelProvider()
+        val style = spec.paletteKey
         val palette = when {
             style.contains("JADE", true) || style.contains("EMERALD", true) -> floatArrayOf(.24f,.78f,.52f,1f)
             style.contains("SAPPHIRE", true) || style.contains("ICE", true) -> floatArrayOf(.35f,.68f,.98f,1f)
             style.contains("CRIMSON", true) || style.contains("RUBY", true) -> floatArrayOf(.94f,.25f,.34f,1f)
             style.contains("SILVER", true) || style.contains("PLATINUM", true) -> floatArrayOf(.72f,.82f,.91f,1f)
+            style.contains("COPPER", true) -> floatArrayOf(.83f,.43f,.22f,1f)
             else -> floatArrayOf(.96f,.68f,.28f,1f)
         }
-        if (style != lastStyle) {
+        if (spec.id != lastStyle) {
             System.arraycopy(palette, 0, accent, 0, 4)
-            buildMeshes()
-            lastStyle = style
+            buildMeshes(spec)
+            lastStyle = spec.id
         }
         Matrix.multiplyMM(vp, 0, projection, 0, view, 0)
         GLES20.glUseProgram(program)
@@ -112,6 +114,8 @@ private class Clock3DRenderer(private val styleProvider: () -> String) : GLSurfa
         draw("outer", 0f, 0f, 0f, 0f, 1f)
         draw("inner", 0f, 0f, 0f, 0f, 1f)
         draw("gear", 0f, 0f, 0f, 0f, 1f)
+        for (i in 0 until spec.ringCount.coerceIn(2, 6)) draw("catalogRing$i", 0f, 0f, 0f, 0f, 1f)
+        for (i in 0 until spec.orbitCount.coerceIn(1, 7)) draw("orbit$i", (i * 360f / spec.orbitCount.coerceAtLeast(1)) + (spec.motionProfile * 3f), 0f, 0f, 0f, 1f)
         draw("markers", 0f, 0f, 0f, 0f, 1f)
         val now = System.currentTimeMillis()
         val seconds = now / 1000.0
@@ -146,13 +150,27 @@ private class Clock3DRenderer(private val styleProvider: () -> String) : GLSurfa
         GLES20.glDisableVertexAttribArray(color)
     }
 
-    private fun buildMeshes() {
+    private fun buildMeshes(spec: ClockModelSpec) {
+        meshes.clear()
         meshes["shadow"] = disc(.99f, -.28f, floatArrayOf(.005f,.008f,.014f,1f))
         meshes["body"] = disc(.94f, -.16f, floatArrayOf(.12f,.14f,.18f,1f))
         meshes["outer"] = ring(.91f, .82f, -.04f, accent)
         meshes["inner"] = ring(.78f, .73f, .015f, floatArrayOf(.58f,.39f,.17f,1f))
-        meshes["gear"] = gearRing(.70f, .63f, .075f)
-        meshes["markers"] = markers()
+        meshes["gear"] = gearRing(.70f, .63f, .075f, spec.gearCount.coerceIn(6, 24))
+        val extraRings = spec.ringCount.coerceIn(2, 6)
+        for (i in 0 until extraRings) {
+            val outerRadius = .88f - i * .105f
+            val innerRadius = outerRadius - (.018f + (spec.layoutCode % 4) * .003f)
+            val tint = if ((i + spec.layoutCode) % 2 == 0) accent else floatArrayOf(.58f,.39f,.17f,1f)
+            meshes["catalogRing$i"] = ring(outerRadius, innerRadius, .025f + i * .012f, tint)
+        }
+        val orbitCount = spec.orbitCount.coerceIn(1, 7)
+        for (i in 0 until orbitCount) {
+            val radius = .47f - i * .045f
+            val width = .009f + ((spec.mazeTopology + i) % 4) * .003f
+            meshes["orbit$i"] = ring(radius, radius - width, .035f + i * .009f, if (i % 2 == 0) accent else floatArrayOf(.72f,.78f,.88f,1f))
+        }
+        meshes["markers"] = markers(spec.layoutCode, spec.mazeTopology)
         meshes["hourHand"] = hand(.48f, .052f, .12f, .14f, floatArrayOf(.98f,.84f,.58f,1f))
         meshes["minuteHand"] = hand(.66f, .027f, .10f, .18f, floatArrayOf(.93f,.91f,.82f,1f))
         meshes["secondHand"] = hand(.73f, .010f, .06f, .22f, floatArrayOf(1f,.25f,.20f,1f))
@@ -181,11 +199,12 @@ private class Clock3DRenderer(private val styleProvider: () -> String) : GLSurfa
         return mesh(v)
     }
 
-    private fun gearRing(outer: Float, inner: Float, z: Float): Mesh {
+    private fun gearRing(outer: Float, inner: Float, z: Float, teeth: Int): Mesh {
         val v = ArrayList<Float>()
         val gold=floatArrayOf(.78f,.52f,.22f,1f)
-        for(i in 0 until 48) {
-            val a=i*Math.PI*2/48; val b=(i+1)*Math.PI*2/48
+        val toothCount = teeth.coerceIn(6, 24) * 2
+        for(i in 0 until toothCount) {
+            val a=i*Math.PI*2/toothCount; val b=(i+1)*Math.PI*2/toothCount
             val r=if(i%2==0) outer else outer*.965f
             val ax=cos(a).toFloat(); val ay=sin(a).toFloat(); val bx=cos(b).toFloat(); val by=sin(b).toFloat()
             vertex(v,ax*r,ay*r,z,gold); vertex(v,ax*inner,ay*inner,z,gold); vertex(v,bx*r,by*r,z,gold)
@@ -194,13 +213,16 @@ private class Clock3DRenderer(private val styleProvider: () -> String) : GLSurfa
         return mesh(v)
     }
 
-    private fun markers(): Mesh {
+    private fun markers(layoutCode: Int, mazeTopology: Int): Mesh {
         val v=ArrayList<Float>()
         val white=floatArrayOf(.94f,.83f,.62f,1f)
-        for(i in 0 until 60) {
-            val a=i*Math.PI*2/60-Math.PI/2
-            val r1=if(i%5==0).70f else .735f; val r2=.77f
-            val w=if(i%5==0).012f else .004f
+        val divisions = 48 + (layoutCode % 5) * 12
+        val majorEvery = 4 + (mazeTopology % 3)
+        for(i in 0 until divisions) {
+            val a=i*Math.PI*2/divisions-Math.PI/2
+            val major = i % majorEvery == 0
+            val r1=if(major).70f else .735f; val r2=.77f
+            val w=if(major).012f else .004f
             val x1=cos(a).toFloat()*r1; val y1=sin(a).toFloat()*r1
             val x2=cos(a).toFloat()*r2; val y2=sin(a).toFloat()*r2
             val px=-sin(a).toFloat()*w; val py=cos(a).toFloat()*w
