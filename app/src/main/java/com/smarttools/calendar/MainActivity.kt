@@ -360,38 +360,6 @@ private fun SettingsDialog(
                     lineHeight = 15.sp
                 )
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Icon(Icons.Default.Language, contentDescription = null, tint = Accent)
-                    Text(appText("app_language", language), color = Color.White, fontWeight = FontWeight.SemiBold)
-                }
-                Box {
-                    OutlinedButton(onClick = { languageMenu = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text(languages.firstOrNull { it.first == language }?.second ?: "English")
-                        Spacer(Modifier.weight(1f))
-                        Icon(Icons.Default.ArrowDropDown, contentDescription = null)
-                    }
-                    DropdownMenu(expanded = languageMenu, onDismissRequest = { languageMenu = false }) {
-                        languages.forEach { (code, label) ->
-                            DropdownMenuItem(
-                                text = { Text(label) },
-                                leadingIcon = { Icon(Icons.Default.Translate, contentDescription = null) },
-                                onClick = { onLanguageChange(code); languageMenu = false }
-                            )
-                        }
-                    }
-                }
-                Text(
-                    when (language) {
-                        "hi" -> "अभी पूरे ऐप का अनुवाद 5 भाषाओं में उपलब्ध है।"
-                        "ne" -> "हाल एपको पूर्ण अनुवाद ५ भाषामा उपलब्ध छ।"
-                        "bn" -> "এখন পুরো অ্যাপের অনুবাদ ৫টি ভাষায় পাওয়া যায়।"
-                        "ur" -> "فی الحال پوری ایپ کا ترجمہ ۵ زبانوں میں دستیاب ہے۔"
-                        else -> "Full app interface translation is currently available in 5 languages."
-                    },
-                    color = Muted,
-                    fontSize = 11.sp,
-                    lineHeight = 15.sp
-                )
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Icon(Icons.Default.FormatSize, contentDescription = null, tint = Accent)
                     Text("${appText("text_size", language)} · ${(fontScale * 100).toInt()}%", color = Color.White, fontWeight = FontWeight.SemiBold)
                 }
