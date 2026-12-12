@@ -555,13 +555,31 @@ private fun SettingsDialog(
     var languageSearch by remember { mutableStateOf("") }
     var privacyExpanded by remember { mutableStateOf(false) }
     var aboutExpanded by remember { mutableStateOf(false) }
-    // Android's ISO-639 catalog replaces the former five-language hardcoded picker.
-    val languages = remember {
-        Locale.getISOLanguages().map { code ->
-            val locale = Locale.forLanguageTag(code)
-            code to locale.getDisplayLanguage(locale).ifBlank { code }
-        }.distinctBy { it.first }.sortedBy { it.second.lowercase(Locale.ROOT) }
+    // Show every ISO country with its flag and the language selected for that country.
+    // Language names are always displayed in English, never in native scripts.
+    val countries = remember {
+        val preferredLanguages = mapOf(
+            "NP" to "ne", "IN" to "hi", "CN" to "zh", "TW" to "zh", "HK" to "zh",
+            "JP" to "ja", "KR" to "ko", "US" to "en", "GB" to "en", "CA" to "en",
+            "AU" to "en", "NZ" to "en", "FR" to "fr", "DE" to "de", "ES" to "es",
+            "MX" to "es", "BR" to "pt", "PT" to "pt", "RU" to "ru", "BD" to "bn",
+            "PK" to "ur", "SA" to "ar", "AE" to "ar", "ID" to "id", "TR" to "tr",
+            "IT" to "it", "NL" to "nl", "TH" to "th", "VN" to "vi", "IR" to "fa"
+        )
+        val availableByCountry = Locale.getAvailableLocales()
+            .filter { it.country in Locale.getISOCountries() && it.language.isNotBlank() && it.language != "und" }
+            .groupBy { it.country }
+        Locale.getISOCountries().map { countryCode ->
+            val countryName = Locale("", countryCode).getDisplayCountry(Locale.ENGLISH).ifBlank { countryCode }
+            val languageCode = preferredLanguages[countryCode]
+                ?: availableByCountry[countryCode]?.map { it.language }?.distinct()?.sorted()?.firstOrNull()
+                ?: "en"
+            val languageName = Locale.forLanguageTag(languageCode).getDisplayLanguage(Locale.ENGLISH).ifBlank { languageCode }
+            Triple(countryCode, countryName, languageCode to languageName)
+        }.sortedBy { it.second.lowercase(Locale.ROOT) }
     }
+    fun flagEmoji(countryCode: String): String = countryCode.uppercase(Locale.ROOT)
+        .take(2).map { char -> String(Character.toChars(0x1F1E6 + (char.code - 'A'.code))) }.joinToString("")
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
@@ -585,7 +603,9 @@ private fun SettingsDialog(
                 }
                 OutlinedButton(onClick = { languageMenu = true }, modifier = Modifier.fillMaxWidth()) {
                     val selectedLocale = Locale.forLanguageTag(language)
-                    Text(languages.firstOrNull { it.first == language }?.second ?: selectedLocale.getDisplayLanguage(selectedLocale).ifBlank { language })
+                    val selectedOption = countries.firstOrNull { it.third.first == language }
+                    Text((selectedOption?.let { flagEmoji(it.first) + "  " } ?: "🌐  ") +
+                        Locale.forLanguageTag(language).getDisplayLanguage(Locale.ENGLISH).ifBlank { selectedLocale.language })
                     Spacer(Modifier.weight(1f))
                     Icon(Icons.Default.Search, contentDescription = null)
                 }
@@ -604,14 +624,25 @@ private fun SettingsDialog(
                                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) }
                                 )
                                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-                                    languages.filter { (code, name) ->
-                                        languageSearch.isBlank() || name.contains(languageSearch, ignoreCase = true) || code.contains(languageSearch, ignoreCase = true)
-                                    }.forEach { (code, label) ->
+                                    countries.filter { (countryCode, countryName, languageInfo) ->
+                                        languageSearch.isBlank() ||
+                                            countryName.contains(languageSearch, ignoreCase = true) ||
+                                            languageInfo.second.contains(languageSearch, ignoreCase = true) ||
+                                            countryCode.contains(languageSearch, ignoreCase = true) ||
+                                            languageInfo.first.contains(languageSearch, ignoreCase = true)
+                                    }.forEach { (countryCode, countryName, languageInfo) ->
                                         DropdownMenuItem(
-                                            text = { Text("$label ($code)") },
-                                            leadingIcon = { Icon(Icons.Default.Translate, contentDescription = null) },
+                                            text = {
+                                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                                    Text(flagEmoji(countryCode), fontSize = 20.sp)
+                                                    Column {
+                                                        Text(countryName, color = Color.White)
+                                                        Text(languageInfo.second, color = Muted, fontSize = 11.sp)
+                                                    }
+                                                }
+                                            },
                                             onClick = {
-                                                onLanguageChange(code)
+                                                onLanguageChange(languageInfo.first)
                                                 languageMenu = false
                                                 languageSearch = ""
                                             }
