@@ -113,23 +113,17 @@ fun WorldClockCard(language: String = Locale.getDefault().language) {
                     cursorColor = WorldGold
                 )
             )
-            Text(when (language) {
-                "hi" -> "${worldTimeZones.size} टाइम ज़ोन उपलब्ध · फोन का टाइम-ज़ोन डेटाबेस"
-                "ne" -> "${worldTimeZones.size} समय क्षेत्र उपलब्ध · फोनको समय क्षेत्र डाटाबेस"
-                "bn" -> "${worldTimeZones.size}টি সময় অঞ্চল · ফোনের টাইম-জোন ডেটাবেস"
-                "ur" -> "${worldTimeZones.size} ٹائم زون دستیاب · فون کا ٹائم زون ڈیٹابیس"
-                else -> "${worldTimeZones.size} available time zones · device time-zone database"
-            }, color = WorldMuted, fontSize = 11.sp)
             shownZones.forEach { zoneId ->
                 val time = remember(tick, zoneId) { ZonedDateTime.now(ZoneId.of(zoneId)) }
                 val cityName = zoneId.substringAfterLast('/').replace('_', ' ')
-                Row(Modifier.fillMaxWidth().background(WorldInk, RoundedCornerShape(14.dp)).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(cityName, color = Color.White, fontWeight = FontWeight.SemiBold)
                         Text(zoneId + " · " + time.format(datePattern), color = WorldMuted, fontSize = 11.sp)
                     }
                     Text(time.format(timePattern), color = WorldGold, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 }
+                if (zoneId != shownZones.lastOrNull()) Divider(color = Color(0xFF293750), thickness = 1.dp)
             }
             if (matchingZones.isEmpty()) {
                 Text(when (language) {
