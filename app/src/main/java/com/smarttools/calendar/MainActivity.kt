@@ -276,9 +276,16 @@ private fun SettingsDialog(
     onDismiss: () -> Unit
 ) {
     var languageMenu by remember { mutableStateOf(false) }
+    var languageSearch by remember { mutableStateOf("") }
     var privacyExpanded by remember { mutableStateOf(false) }
     var aboutExpanded by remember { mutableStateOf(false) }
-    val languages = listOf("en" to "English", "hi" to "हिन्दी", "ne" to "नेपाली", "bn" to "বাংলা", "ur" to "اردو")
+    // Android's ISO-639 catalog replaces the former five-language hardcoded picker.
+    val languages = remember {
+        Locale.getISOLanguages().map { code ->
+            val locale = Locale.forLanguageTag(code)
+            code to locale.getDisplayLanguage(locale).ifBlank { code }
+        }.distinctBy { it.first }.sortedBy { it.second.lowercase(Locale.ROOT) }
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
@@ -296,6 +303,62 @@ private fun SettingsDialog(
                 Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Icon(Icons.Default.Language, contentDescription = null, tint = Accent)
+                    Text(appText("app_language", language), color = Color.White, fontWeight = FontWeight.SemiBold)
+                }
+                OutlinedButton(onClick = { languageMenu = true }, modifier = Modifier.fillMaxWidth()) {
+                    val selectedLocale = Locale.forLanguageTag(language)
+                    Text(languages.firstOrNull { it.first == language }?.second ?: selectedLocale.getDisplayLanguage(selectedLocale).ifBlank { language })
+                    Spacer(Modifier.weight(1f))
+                    Icon(Icons.Default.Search, contentDescription = null)
+                }
+                if (languageMenu) {
+                    AlertDialog(
+                        onDismissRequest = { languageMenu = false; languageSearch = "" },
+                        title = { Text("Choose app language", color = Accent) },
+                        text = {
+                            Column(Modifier.heightIn(max = 420.dp)) {
+                                OutlinedTextField(
+                                    value = languageSearch,
+                                    onValueChange = { languageSearch = it },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    singleLine = true,
+                                    label = { Text("Search languages") },
+                                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) }
+                                )
+                                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                                    languages.filter { (code, name) ->
+                                        languageSearch.isBlank() || name.contains(languageSearch, ignoreCase = true) || code.contains(languageSearch, ignoreCase = true)
+                                    }.forEach { (code, label) ->
+                                        DropdownMenuItem(
+                                            text = { Text("$label ($code)") },
+                                            leadingIcon = { Icon(Icons.Default.Translate, contentDescription = null) },
+                                            onClick = {
+                                                onLanguageChange(code)
+                                                languageMenu = false
+                                                languageSearch = ""
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        },
+                        confirmButton = {
+                            TextButton(onClick = { languageMenu = false; languageSearch = "" }) { Text("Close") }
+                        }
+                    )
+                }
+                Text(
+                    if (language in setOf("en", "hi", "ne", "bn", "ur")) {
+                        "Full app interface translation is available for this language."
+                    } else {
+                        "Language selected. Until its translation pack is added, untranslated app text will appear in English."
+                    },
+                    color = Muted,
+                    fontSize = 11.sp,
+                    lineHeight = 15.sp
+                )
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Icon(Icons.Default.Language, contentDescription = null, tint = Accent)
                     Text(appText("app_language", language), color = Color.White, fontWeight = FontWeight.SemiBold)
