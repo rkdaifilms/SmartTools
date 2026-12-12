@@ -194,7 +194,10 @@ class GoldenClockWallpaperService : WallpaperService() {
             val clockScale = prefs.getFloat("wallpaper_clock_scale", 1f).coerceIn(0.45f, 1.35f)
             val cx = w * clockX
             val cy = h * clockY
-            val radius = min(w * 0.40f, h * 0.285f) * clockScale
+            val requestedRadius = min(w * 0.40f, h * 0.285f) * clockScale
+            // Keep the complete bezel (including its outermost 1.031x details) on-screen.
+            val edgeSafeRadius = minOf(cx, w - cx, cy, h - cy).coerceAtLeast(1f) / 1.04f
+            val radius = min(requestedRadius, edgeSafeRadius)
             val bg: Int
             val face: Int
             val accent: Int
