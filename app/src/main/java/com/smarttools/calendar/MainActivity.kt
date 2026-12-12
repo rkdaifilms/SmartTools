@@ -842,6 +842,8 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String) {
     var photoPanY by remember {
         mutableStateOf(context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE).getFloat("photo_pan_y", 0f))
     }
+    // Photo positioning is locked during normal app use; gestures work only after explicit edit activation.
+    var photoEditMode by remember { mutableStateOf(false) }
     var clockPhotoUri by remember {
         mutableStateOf(
             context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE)
@@ -1034,12 +1036,25 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String) {
                     Text(appText("photo_clock", Locale.getDefault().language), color = Color.White, fontWeight = FontWeight.SemiBold)
                     Text(appText("photo_dial_note", Locale.getDefault().language), color = Muted, fontSize = 12.sp)
                     if (clockPhotoUri != null) {
+                        OutlinedButton(
+                            onClick = { photoEditMode = !photoEditMode },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(if (photoEditMode) Icons.Default.Lock else Icons.Default.Edit, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text(if (photoEditMode) "फोटो सेटिंग पूरी करें · लॉक करें" else "फोटो की जगह / ज़ूम बदलें")
+                        }
+                        Text(
+                            if (photoEditMode) "एडिट मोड चालू है: फोटो को खिसकाएँ या दो उँगलियों से ज़ूम करें। पूरा होने पर लॉक करें।"
+                            else "फोटो लॉक है। सामान्य ऐप इस्तेमाल में टच करने से फोटो नहीं हिलेगी।",
+                            color = if (photoEditMode) Accent else Muted, fontSize = 11.sp
+                        )
                         Box(
                             Modifier.fillMaxWidth().aspectRatio(1.35f)
                                 .clip(RoundedCornerShape(18.dp))
                                 .background(Color(0xFF101827))
-                                .pointerInput(clockPhotoUri) {
-                                    detectTransformGestures { _, pan, zoomChange, _ ->
+                                .pointerInput(clockPhotoUri, photoEditMode) {
+                                    if (photoEditMode) detectTransformGestures { _, pan, zoomChange, _ ->
                                         photoZoom = (photoZoom * zoomChange).coerceIn(1f, 4f)
                                         photoPanX = (photoPanX + pan.x).coerceIn(-size.width.toFloat(), size.width.toFloat())
                                         photoPanY = (photoPanY + pan.y).coerceIn(-size.height.toFloat(), size.height.toFloat())
