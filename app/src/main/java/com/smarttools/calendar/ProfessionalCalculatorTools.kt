@@ -80,7 +80,7 @@ private fun convertEngineering(value: Double, category: String, from: String, to
 }
 
 @Composable
-internal fun ProfessionalCalculatorTools() {
+internal fun ProfessionalCalculatorTools(language: String) {
     var selectedTool by remember { mutableStateOf("Scientific") }
     var scientificInput by remember { mutableStateOf("log(100)+sqrt(81)") }
     var scientificResult by remember { mutableStateOf("") }
@@ -95,10 +95,10 @@ internal fun ProfessionalCalculatorTools() {
     var unitResult by remember { mutableStateOf("") }
 
     Spacer(Modifier.height(16.dp))
-    Text(appText("calculator_lab", Locale.getDefault().language), color = ProAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-    Text(appText("calculator_sub", Locale.getDefault().language), color = ProMuted, fontSize = 12.sp)
+    Text(appText("calculator_lab", language), color = ProAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+    Text(appText("calculator_sub", language), color = ProMuted, fontSize = 12.sp)
     Spacer(Modifier.height(8.dp))
-    val uiLanguage = Locale.getDefault().language
+    val uiLanguage = language
     val toolLabels = when (uiLanguage) {
         "hi" -> listOf("विज्ञान", "इंजीनियरिंग", "आँकड़े", "तारीख")
         "ne" -> listOf("विज्ञान", "इन्जिनियरिङ", "तथ्याङ्क", "मिति")
@@ -128,40 +128,40 @@ internal fun ProfessionalCalculatorTools() {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             when (selectedTool) {
                 "Scientific" -> {
-                    Text(appText("scientific", Locale.getDefault().language), color = ProAccent, fontWeight = FontWeight.Bold)
-                    Text(appText("functions_note", Locale.getDefault().language), color = ProMuted, fontSize = 12.sp)
-                    OutlinedTextField(value = scientificInput, onValueChange = { scientificInput = it }, label = { Text(appText("expression", Locale.getDefault().language)) }, modifier = Modifier.fillMaxWidth())
+                    Text(appText("scientific", language), color = ProAccent, fontWeight = FontWeight.Bold)
+                    Text(appText("functions_note", language), color = ProMuted, fontSize = 12.sp)
+                    OutlinedTextField(value = scientificInput, onValueChange = { scientificInput = it }, label = { Text(appText("expression", language)) }, modifier = Modifier.fillMaxWidth())
                     Button(onClick = {
                         scientificResult = runCatching {
                             val answer = ExpressionEvaluator(scientificInput).evaluate()
                             String.format(Locale.US, "%.12g", answer)
                         }.getOrElse { "Invalid expression — check syntax and domain." }
-                    }, modifier = Modifier.fillMaxWidth()) { Text(appText("calculate", Locale.getDefault().language)) }
+                    }, modifier = Modifier.fillMaxWidth()) { Text(appText("calculate", language)) }
                     if (scientificResult.isNotBlank()) Text(scientificResult, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                 }
                 "Engineering" -> {
-                    Text(appText("unit_converter", Locale.getDefault().language), color = ProAccent, fontWeight = FontWeight.Bold)
-                    UnitDropdown(appText("category", Locale.getDefault().language), category, unitSets.keys.toList()) {
+                    Text(appText("unit_converter", language), color = ProAccent, fontWeight = FontWeight.Bold)
+                    UnitDropdown(appText("category", language), category, unitSets.keys.toList()) {
                         category = it
                         val choices = unitSets.getValue(it)
                         fromUnit = choices.first()
                         toUnit = choices.last()
                         unitResult = ""
                     }
-                    OutlinedTextField(value = amount, onValueChange = { amount = it; unitResult = "" }, label = { Text(appText("value", Locale.getDefault().language)) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                    UnitDropdown(appText("from", Locale.getDefault().language), fromUnit, unitSets.getValue(category)) { fromUnit = it; unitResult = "" }
-                    UnitDropdown(appText("to", Locale.getDefault().language), toUnit, unitSets.getValue(category)) { toUnit = it; unitResult = "" }
+                    OutlinedTextField(value = amount, onValueChange = { amount = it; unitResult = "" }, label = { Text(appText("value", language)) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    UnitDropdown(appText("from", language), fromUnit, unitSets.getValue(category)) { fromUnit = it; unitResult = "" }
+                    UnitDropdown(appText("to", language), toUnit, unitSets.getValue(category)) { toUnit = it; unitResult = "" }
                     Button(onClick = {
                         unitResult = runCatching {
                             val value = amount.toDoubleOrNull() ?: error("Enter a valid number")
                             String.format(Locale.US, "%.10g", convertEngineering(value, category, fromUnit, toUnit)) + " " + toUnit
                         }.getOrElse { it.message ?: "Conversion failed" }
-                    }, modifier = Modifier.fillMaxWidth()) { Text(appText("convert_units", Locale.getDefault().language)) }
+                    }, modifier = Modifier.fillMaxWidth()) { Text(appText("convert_units", language)) }
                     if (unitResult.isNotBlank()) Text(unitResult, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
                 }
                 "Statistics" -> {
-                    Text(appText("statistics", Locale.getDefault().language), color = ProAccent, fontWeight = FontWeight.Bold)
-                    OutlinedTextField(value = statsInput, onValueChange = { statsInput = it }, label = { Text(appText("numbers_hint", Locale.getDefault().language)) }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+                    Text(appText("statistics", language), color = ProAccent, fontWeight = FontWeight.Bold)
+                    OutlinedTextField(value = statsInput, onValueChange = { statsInput = it }, label = { Text(appText("numbers_hint", language)) }, modifier = Modifier.fillMaxWidth(), minLines = 2)
                     Button(onClick = {
                         statsResult = runCatching {
                             val values = statsInput.split(Regex("[,;\\s]+")).filter { it.isNotBlank() }.map {
@@ -173,13 +173,13 @@ internal fun ProfessionalCalculatorTools() {
                             val variance = values.sumOf { (it - mean) * (it - mean) } / values.size
                             "Count: ${values.size}\nMean: ${mean}\nMedian: ${median}\nPopulation SD: ${sqrt(variance)}\nMin: ${values.first()}\nMax: ${values.last()}"
                         }.getOrElse { it.message ?: "Could not calculate statistics" }
-                    }, modifier = Modifier.fillMaxWidth()) { Text(appText("analyze", Locale.getDefault().language)) }
+                    }, modifier = Modifier.fillMaxWidth()) { Text(appText("analyze", language)) }
                     if (statsResult.isNotBlank()) Text(statsResult, color = Color.White, fontSize = 14.sp)
                 }
                 else -> {
-                    Text(appText("birthday_calc", Locale.getDefault().language), color = ProAccent, fontWeight = FontWeight.Bold)
-                    Text(appText("birth_format_note", Locale.getDefault().language), color = ProMuted, fontSize = 12.sp)
-                    OutlinedTextField(value = birthInput, onValueChange = { birthInput = it }, label = { Text(appText("birth_date", Locale.getDefault().language)) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    Text(appText("birthday_calc", language), color = ProAccent, fontWeight = FontWeight.Bold)
+                    Text(appText("birth_format_note", language), color = ProMuted, fontSize = 12.sp)
+                    OutlinedTextField(value = birthInput, onValueChange = { birthInput = it }, label = { Text(appText("birth_date", language)) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                     Button(onClick = {
                         birthResult = runCatching {
                             val birth = LocalDate.parse(birthInput.trim())
@@ -190,7 +190,7 @@ internal fun ProfessionalCalculatorTools() {
                             if (next.isBefore(today)) next = runCatching { birth.withYear(today.year + 1) }.getOrElse { LocalDate.of(today.year + 1, 2, 28) }
                             "Born on: ${birth.dayOfWeek}\nAge: ${age.years} years, ${age.months} months, ${age.days} days\nNext birthday: ${next}\nWeekday: ${next.dayOfWeek}\nDays remaining: ${ChronoUnit.DAYS.between(today, next)}"
                         }.getOrElse { it.message ?: "Enter a valid date" }
-                    }, modifier = Modifier.fillMaxWidth()) { Text(appText("calculate_age", Locale.getDefault().language)) }
+                    }, modifier = Modifier.fillMaxWidth()) { Text(appText("calculate_age", language)) }
                     if (birthResult.isNotBlank()) Text(birthResult, color = Color.White, fontSize = 14.sp)
                 }
             }
