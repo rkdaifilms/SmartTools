@@ -391,16 +391,29 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
             translator.downloadModelIfNeeded(
                 DownloadConditions.Builder().requireWifi().build()
             ).awaitSmartTools()
+            val cache = context.getSharedPreferences(
+                "smarttools_ui_translation_$appLanguage",
+                android.content.Context.MODE_PRIVATE
+            )
+            val pendingCache = cache.edit()
             for (key in uiTranslationKeys) {
+                val cached = cache.getString(key, null)
+                if (!cached.isNullOrBlank()) {
+                    runtimeUiTranslations["$appLanguage:$key"] = cached
+                    continue
+                }
                 val source = appText(key, "en")
                 if (source.isNotBlank() && source != key) {
                     try {
-                        runtimeUiTranslations["$appLanguage:$key"] = translator.translate(source).awaitSmartTools()
+                        val translated = translator.translate(source).awaitSmartTools()
+                        runtimeUiTranslations["$appLanguage:$key"] = translated
+                        pendingCache.putString(key, translated)
                     } catch (_: Exception) {
                         // A single unsupported string should not stop the rest of the UI pack.
                     }
                 }
             }
+            pendingCache.apply()
         } catch (_: Exception) {
             // Keep the English fallback visible if the model cannot be downloaded.
         } finally {
