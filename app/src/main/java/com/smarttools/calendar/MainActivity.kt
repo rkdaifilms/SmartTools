@@ -793,7 +793,7 @@ private fun SettingsDialog(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Icon(Icons.Default.Language, contentDescription = null, tint = Accent)
-                    Text(appText("app_language", language), color = Color.White, fontWeight = FontWeight.SemiBold)
+                    Text(when (language) { "hi" -> "देश और भाषा"; "ne" -> "देश र भाषा"; "bn" -> "দেশ ও ভাষা"; "ur" -> "ملک اور زبان"; else -> "Country & language" }, color = Color.White, fontWeight = FontWeight.SemiBold)
                 }
                 OutlinedButton(onClick = { languageMenu = true }, modifier = Modifier.fillMaxWidth()) {
                     val selectedLocale = Locale.forLanguageTag(language)
@@ -1672,6 +1672,10 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
                     modifier = Modifier.fillMaxWidth().aspectRatio(1f).padding(8.dp)
                 )
                 Text(now.format(formatter), color = Color(0xFFFFD778), fontSize = 27.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, maxLines = 1, softWrap = false)
+                Text(
+                    Locale("", selectedCountryCode).getDisplayCountry(clockLocale) + " · " + clockZone.id,
+                    color = Muted, fontSize = 11.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                )
                 Text(now.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, dd MMMM yyyy", clockLocale)), color = Muted, fontSize = 13.sp, maxLines = 2, softWrap = true, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     
             } else {
