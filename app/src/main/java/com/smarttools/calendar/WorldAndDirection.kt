@@ -428,7 +428,7 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
         Location("destination").apply { latitude = it.lat; longitude = it.lon }
     }
     // A stale GPS fix must not be presented as a live position or used for true-north correction.
-    val locationFix = currentLocation?.takeIf { System.currentTimeMillis() - it.time in 0L..30000L }
+    val locationFix = currentLocation?.takeIf { isLocationFixFresh(it.time, System.currentTimeMillis()) }
     val hasTrueNorthReference = locationFix != null
     val distanceAndBearing = if (locationFix != null && targetLocation != null) {
         locationFix.distanceTo(targetLocation) / 1000.0 to
