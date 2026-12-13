@@ -1722,8 +1722,9 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
         if (countryCode != "NP") emptyList() else calendarMonth.dates.mapNotNull { date ->
             val bs = runCatching { NepaliDate.ofGregorian(date.year, date.monthValue, date.dayOfMonth) }.getOrNull()
             val info = bs?.let { runCatching { Patro.info(it) }.getOrNull() }
-            val names = info?.events?.mapNotNull { it.nepali.takeIf(String::isNotBlank) }.orEmpty()
-            val eventNames = (names + if (info?.isPublicHoliday == true && names.isEmpty()) listOf("सार्वजनिक बिदा") else emptyList()).distinct()
+            val names = info?.events?.mapNotNull { it.name(nepaliCalendarLanguage).takeIf(String::isNotBlank) }.orEmpty()
+            val holidayLabel = if (nepaliCalendarLanguage == Lang.NEPALI) "सार्वजनिक बिदा" else "Public holiday"
+            val eventNames = (names + if (info?.isPublicHoliday == true && names.isEmpty()) listOf(holidayLabel) else emptyList()).distinct()
             eventNames.takeIf { it.isNotEmpty() }?.map { name -> Triple(date, name, "patro") }
         }.flatten()
     }
@@ -1750,10 +1751,14 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
             }
             if (showHolidayMarkers) publicHolidays[selectedDate.toString()].orEmpty().forEach { Text("• " + it.substringBefore(" · "), color = Accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
             if (selectedBs != null) {
-                Text("विक्रम संवत: " + selectedBs.toLongString(lang = Lang.NEPALI), color = Color.White, fontSize = 16.sp)
-                selectedPatro?.tithi?.nepali?.let { Text("तिथि: " + it, color = Muted, fontSize = 12.sp) }
-                if (selectedPatro?.isPublicHoliday == true) Text("आज सार्वजनिक बिदा हो", color = Accent, fontWeight = FontWeight.Bold)
-                selectedPatro?.events?.map { it.nepali }?.take(5)?.forEach { Text("• " + it, color = Muted, fontSize = 12.sp) }
+                Text((if (nepaliCalendarLanguage == Lang.NEPALI) "विक्रम संवत: " else "Bikram Sambat: ") +
+                    selectedBs.toLongString(lang = nepaliCalendarLanguage), color = Color.White, fontSize = 16.sp)
+                selectedPatro?.tithi?.let { Text((if (nepaliCalendarLanguage == Lang.NEPALI) "तिथि: " else "Tithi: ") +
+                    it.name(nepaliCalendarLanguage), color = Muted, fontSize = 12.sp) }
+                if (selectedPatro?.isPublicHoliday == true) Text(
+                    if (nepaliCalendarLanguage == Lang.NEPALI) "आज सार्वजनिक बिदा हो" else "Public holiday",
+                    color = Accent, fontWeight = FontWeight.Bold)
+                selectedPatro?.events?.map { it.name(nepaliCalendarLanguage) }?.take(5)?.forEach { Text("• " + it, color = Muted, fontSize = 12.sp) }
             }
         }
     }
