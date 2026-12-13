@@ -269,9 +269,9 @@ object ClockVideoGenerator {
         fun draw(bitmap: Bitmap) {
             EGL14.eglMakeCurrent(display,window,window,context)
             GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,texture)
-            if (textureInitialized) {
-                android.opengl.GLUtils.texSubImage2D(GLES20.GL_TEXTURE_2D,0,0,0,bitmap)
-            } else {
+            // The backdrop is identical for all frames in this clip. Upload it once;
+            // subsequent frames redraw the same GPU texture without re-uploading pixels.
+            if (!textureInitialized) {
                 android.opengl.GLUtils.texImage2D(GLES20.GL_TEXTURE_2D,0,bitmap,0)
                 textureInitialized = true
             }
