@@ -5,6 +5,10 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 import java.util.Date
 import java.util.Locale
+import io.github.sanamhub.nepdate.NepaliDate
+import io.github.sanamhub.nepdate.NepaliDateRange
+import io.github.sanamhub.nepdate.Lang
+import io.github.sanamhub.nepdate.Weekday
 
 /**
  * Formats a selected Gregorian date using Android ICU.
@@ -258,4 +262,51 @@ fun shiftCalendarMonth(
         }
     }
     return java.time.YearMonth.from(anchorDate).plusMonths(amount.toLong()).atDay(1)
+}
+
+
+/**
+ * Builds a complete Bikram Sambat month. Each cell retains its Gregorian date
+ * for reminders and holiday matching while displaying the actual BS day.
+ */
+fun buildNepaliCalendarMonth(
+    anchorDate: LocalDate,
+    firstDayIso: Int,
+    lang: Lang
+): CalendarMonthModel {
+    val anchorBs = NepaliDate.ofGregorian(anchorDate.year, anchorDate.monthValue, anchorDate.dayOfMonth)
+    val firstBs = anchorBs.firstDayOfMonth()
+    val range = NepaliDateRange.ofMonth(firstBs.year, firstBs.monthValue)
+    val firstDayOrdinal = if (firstDayIso.coerceIn(1, 7) == 7) 0 else firstDayIso.coerceIn(1, 7)
+    val offset = (firstBs.dayOfWeek.ordinal - firstDayOrdinal + 7) % 7
+    val cellCount = ((offset + range.size + 6) / 7) * 7
+    val dates = range.map { it.toLocalDate() }
+    val cells = (0 until cellCount).map { index ->
+        val dayIndex = index - offset
+        if (dayIndex !in range.indices) {
+            CalendarMonthCell(null, null)
+        } else {
+            val bsDate = range[dayIndex]
+            CalendarMonthCell(bsDate.toLocalDate(), bsDate.dayOfMonth)
+        }
+    }
+    val weekdays = (0 until 7).map { index ->
+        Weekday.entries[(firstDayOrdinal + index) % 7].shortName(lang)
+    }
+    val title = firstBs.month.displayName(lang) + " " +
+        if (lang == Lang.NEPALI) io.github.sanamhub.nepdate.nepaliDigits(firstBs.year.toLong()) else firstBs.year.toString()
+    return CalendarMonthModel(
+        title = title,
+        weekdays = weekdays,
+        cells = cells,
+        firstDate = firstBs.toLocalDate(),
+        dates = dates
+    )
+}
+
+/** Moves the selected BS month while retaining a Gregorian anchor for the UI. */
+fun shiftNepaliCalendarMonth(anchorDate: LocalDate, amount: Int): LocalDate {
+    val firstBs = NepaliDate.ofGregorian(anchorDate.year, anchorDate.monthValue, anchorDate.dayOfMonth)
+        .firstDayOfMonth()
+    return firstBs.plusMonths(amount.toLong()).firstDayOfMonth().toLocalDate()
 }
