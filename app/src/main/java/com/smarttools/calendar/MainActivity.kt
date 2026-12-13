@@ -1152,7 +1152,7 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String) {
         context.getSharedPreferences("smarttools_settings", android.content.Context.MODE_PRIVATE)
     }
     val calendarLocale = remember(appLanguage) { Locale.forLanguageTag(appLanguage) }
-    var month by remember(selectedCountryCode) { mutableStateOf(YearMonth.from(java.time.ZonedDateTime.now(countryZoneForCalendar(selectedCountryCode)).toLocalDate())) }
+    var month by remember(selectedCountryCode) { mutableStateOf(YearMonth.from(java.time.ZonedDateTime.now(java.time.ZoneId.of(countryTimeZoneId(selectedCountryCode))).toLocalDate())) }
     val countryZone = remember(selectedCountryCode) { java.time.ZoneId.of(countryTimeZoneId(selectedCountryCode)) }
     val today = java.time.ZonedDateTime.now(countryZone).toLocalDate()
     var selectedDate by remember { mutableStateOf(today) }
