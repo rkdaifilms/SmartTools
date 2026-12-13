@@ -1527,8 +1527,13 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
         "monday" -> 1
         else -> if (localeFirstDay == java.util.Calendar.SUNDAY) 7 else localeFirstDay - 1
     }
-    val calendarMonth = remember(monthAnchorDate, calendarSystem, calendarLocale, countryCode, firstDayValue) {
-        buildCalendarMonth(monthAnchorDate, calendarSystem, calendarLocale, countryCode, firstDayValue)
+    val nepaliCalendarLanguage = if (appLanguage.startsWith("ne", ignoreCase = true)) Lang.NEPALI else Lang.ENGLISH
+    val calendarMonth = remember(monthAnchorDate, calendarSystem, calendarLocale, countryCode, firstDayValue, nepaliCalendarLanguage) {
+        if (calendarSystem == "nepali") {
+            buildNepaliCalendarMonth(monthAnchorDate, firstDayValue, nepaliCalendarLanguage)
+        } else {
+            buildCalendarMonth(monthAnchorDate, calendarSystem, calendarLocale, countryCode, firstDayValue)
+        }
     }
     LaunchedEffect(calendarMonth) {
         if (selectedDate !in calendarMonth.dates) selectedDate = calendarMonth.firstDate
@@ -1601,6 +1606,7 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
                                 "roc" -> "Minguo (ROC)"
                                 "coptic" -> "Coptic"
                                 "ethiopic" -> "Ethiopic"
+                                "nepali" -> "Bikram Sambat (Nepali)"
                                 else -> "Country default"
                             },
                             color = Accent,
@@ -1621,7 +1627,8 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
                             "persian" to "Persian",
                             "roc" to "Minguo (ROC)",
                             "coptic" to "Coptic",
-                            "ethiopic" to "Ethiopic"
+                            "ethiopic" to "Ethiopic",
+                            "nepali" to "Bikram Sambat (Nepali)"
                         ).forEach { (code, label) ->
                             DropdownMenuItem(
                                 text = { Text(label) },
@@ -1643,7 +1650,8 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
             )
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 IconButton(onClick = {
-                    val previous = shiftCalendarMonth(calendarMonth.firstDate, calendarSystem, calendarLocale, countryCode, -1)
+                    val previous = if (calendarSystem == "nepali") shiftNepaliCalendarMonth(calendarMonth.firstDate, -1)
+                        else shiftCalendarMonth(calendarMonth.firstDate, calendarSystem, calendarLocale, countryCode, -1)
                     monthAnchorDate = previous
                     selectedDate = previous
                 }) { Icon(Icons.Default.ChevronLeft, "Previous month", tint = Color.White) }
@@ -1651,7 +1659,8 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
                     Modifier.weight(1f), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                 TextButton(onClick = { monthAnchorDate = today; selectedDate = today }, contentPadding = PaddingValues(horizontal = 6.dp)) { Text(appText("today", appLanguage), color = Accent) }
                 IconButton(onClick = {
-                    val next = shiftCalendarMonth(calendarMonth.firstDate, calendarSystem, calendarLocale, countryCode, 1)
+                    val next = if (calendarSystem == "nepali") shiftNepaliCalendarMonth(calendarMonth.firstDate, 1)
+                        else shiftCalendarMonth(calendarMonth.firstDate, calendarSystem, calendarLocale, countryCode, 1)
                     monthAnchorDate = next
                     selectedDate = next
                 }) { Icon(Icons.Default.ChevronRight, "Next month", tint = Color.White) }
@@ -1676,7 +1685,7 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
                         contentAlignment = Alignment.Center) {
                         if (gregorianDate != null) {
                             val dayNumber = cell.dayNumber ?: gregorianDate.dayOfMonth
-                            val nepaliDay = if (countryCode == "NP" && calendarSystem == "auto") runCatching {
+                            val nepaliDay = if (calendarSystem != "nepali" && countryCode == "NP" && calendarSystem == "auto") runCatching {
                                 NepaliDate.ofGregorian(gregorianDate.year, gregorianDate.monthValue, gregorianDate.dayOfMonth).dayOfMonth
                             }.getOrNull() else null
                             val alternateDay = remember(gregorianDate, calendarSystem, appLanguage, countryCode) {
