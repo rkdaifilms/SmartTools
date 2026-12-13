@@ -2,8 +2,11 @@ package com.smarttools.calendar
 
 import kotlin.math.*
 
-/** Offline scientific evaluator; trigonometric inputs are in degrees. */
-internal class ExpressionEvaluator(private val expressionText: String) {
+/** Offline scientific evaluator. Trigonometric mode can be degrees or radians. */
+internal class ExpressionEvaluator(
+    private val expressionText: String,
+    private val useRadians: Boolean = false
+) {
     private var index = 0
 
     fun evaluate(): Double {
@@ -33,6 +36,7 @@ internal class ExpressionEvaluator(private val expressionText: String) {
             value = when {
                 take('*') || take('×') -> value * unary()
                 take('/') || take('÷') -> value / unary()
+                startsImplicitFactor() -> value * unary()
                 else -> return value
             }
         }
@@ -93,15 +97,15 @@ internal class ExpressionEvaluator(private val expressionText: String) {
             matchWord("ln") -> ln(functionArgument())
             matchWord("exp") -> exp(functionArgument())
             matchWord("abs") -> abs(functionArgument())
-            matchWord("asin") -> Math.toDegrees(asin(functionArgument()))
-            matchWord("acos") -> Math.toDegrees(acos(functionArgument()))
-            matchWord("atan") -> Math.toDegrees(atan(functionArgument()))
+            matchWord("asin") -> angleResult(asin(functionArgument()))
+            matchWord("acos") -> angleResult(acos(functionArgument()))
+            matchWord("atan") -> angleResult(atan(functionArgument()))
             matchWord("sinh") -> sinh(functionArgument())
             matchWord("cosh") -> cosh(functionArgument())
             matchWord("tanh") -> tanh(functionArgument())
-            matchWord("sin") -> sin(Math.toRadians(functionArgument()))
-            matchWord("cos") -> cos(Math.toRadians(functionArgument()))
-            matchWord("tan") -> tan(Math.toRadians(functionArgument()))
+            matchWord("sin") -> sin(angleInput(functionArgument()))
+            matchWord("cos") -> cos(angleInput(functionArgument()))
+            matchWord("tan") -> tan(angleInput(functionArgument()))
             else -> number()
         }
     }
@@ -112,6 +116,16 @@ internal class ExpressionEvaluator(private val expressionText: String) {
             skipSpaces()
             require(take(')')) { "Missing )" }
         } else unary()
+    }
+
+    private fun angleInput(value: Double): Double = if (useRadians) value else Math.toRadians(value)
+
+    private fun angleResult(value: Double): Double = if (useRadians) value else Math.toDegrees(value)
+
+    private fun startsImplicitFactor(): Boolean {
+        if (index >= expressionText.length) return false
+        val c = expressionText[index]
+        return c == '(' || c == '.' || c.isDigit() || c.isLetter()
     }
 
     private fun number(): Double {
