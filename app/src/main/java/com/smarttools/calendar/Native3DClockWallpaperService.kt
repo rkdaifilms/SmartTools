@@ -11,6 +11,7 @@ import javax.microedition.khronos.egl.EGLContext
 import javax.microedition.khronos.egl.EGLDisplay
 import javax.microedition.khronos.egl.EGLSurface
 import javax.microedition.khronos.opengles.GL10
+import java.time.ZoneId
 
 /** Native OpenGL ES live wallpaper; renders the clock directly, never through MP4. */
 class Native3DClockWallpaperService : WallpaperService() {
@@ -75,6 +76,14 @@ class Native3DClockWallpaperService : WallpaperService() {
                 ?: ClockModelCatalog.models.first()
         }
 
+        private fun selectedZoneId(): String {
+            val prefs = getSharedPreferences("smarttools_settings", Context.MODE_PRIVATE)
+            val country = prefs.getString("selected_country", "NP") ?: "NP"
+            val requested = prefs.getString("selected_timezone", null)
+            return runCatching { ZoneId.of(requested ?: countryTimeZoneId(country)).id }
+                .getOrElse { countryTimeZoneId(country) }
+        }
+
         private fun createEgl(holder: SurfaceHolder) {
             if (!holder.surface.isValid) return
             try {
@@ -126,7 +135,8 @@ class Native3DClockWallpaperService : WallpaperService() {
             val ctx = context ?: return
             try {
                 if (api.eglMakeCurrent(dpy, win, win, ctx)) {
-                    renderer?.onDrawFrame(gl)
+                    renderer?.timeZoneId = selectedZoneId()
+                renderer?.onDrawFrame(gl)
                     api.eglSwapBuffers(dpy, win)
                 }
             } catch (_: Throwable) {
