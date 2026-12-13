@@ -57,10 +57,10 @@ class CalendarReminderStore(context: Context) {
     }
 
     @Synchronized
-    fun save(title: String, dateTime: LocalDateTime): CalendarReminder? {
+    fun save(title: String, dateTime: LocalDateTime, timeZone: ZoneId = ZoneId.systemDefault()): CalendarReminder? {
         val cleanTitle = title.trim()
         if (cleanTitle.isBlank()) return null
-        val trigger = dateTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val trigger = dateTime.atZone(timeZone).toInstant().toEpochMilli()
         if (trigger <= System.currentTimeMillis()) return null
 
         val reminder = CalendarReminder(System.currentTimeMillis(), cleanTitle, trigger)
