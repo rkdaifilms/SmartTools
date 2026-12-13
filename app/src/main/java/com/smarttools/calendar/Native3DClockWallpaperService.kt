@@ -1,6 +1,7 @@
 package com.smarttools.calendar
 
 import android.content.Context
+import android.graphics.BitmapFactory
 import android.os.Handler
 import android.os.Looper
 import android.service.wallpaper.WallpaperService
@@ -122,6 +123,12 @@ class Native3DClockWallpaperService : WallpaperService() {
                 renderer = Clock3DRenderer { selectedModel() }.also {
                     it.onSurfaceCreated(gl, config)
                     it.onSurfaceChanged(gl, width, height)
+                    val photoPath = getSharedPreferences("smarttools_clock", Context.MODE_PRIVATE)
+                        .getString("clock_photo_file", null)
+                    val photoBitmap = photoPath?.let { path ->
+                        runCatching { BitmapFactory.decodeFile(path) }.getOrNull()
+                    }
+                    it.setBackgroundPhoto(photoBitmap)
                 }
             } catch (_: Throwable) {
                 releaseEgl()
