@@ -442,6 +442,8 @@ internal class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) 
         draw("trainHub2", 0f, .22f, .34f, .205f, 1f)
         // Fine guilloche engraving rotates slowly as a decorative mechanical dial detail.
         draw("guilloche", elapsed * (if (spec.layoutCode % 2 == 0) 0.18f else -0.18f), 0f, 0f, 0f, 1f)
+        // Every catalogue entry receives its own family-specific 3D dial architecture.
+        draw("modelSignature", 0f, 0f, 0f, 0f, 1f)
         val calendar = frameTime ?: LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(now), zone)
         if (clockMode == "DIGITAL") {
             // Digital mode uses the recessed HH:MM:SS display without analog hands or hour markers.
@@ -532,6 +534,7 @@ internal class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) 
         meshes["digitalPanel"] = digitalPanel()
         lastDigitalSecond = -1L
         meshes["guilloche"] = guillocheEngraving(spec.mazeTopology, spec.layoutCode)
+        meshes["modelSignature"] = modelSignature(spec)
         meshes["markers"] = markers(spec.layoutCode, spec.mazeTopology)
         meshes["gemMarkers"] = gemMarkers(spec.layoutCode, spec.mazeTopology)
         meshes["hourHand"] = hand(.48f, .052f, .12f, .14f, floatArrayOf(.98f,.84f,.58f,1f))
@@ -707,6 +710,95 @@ internal class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) 
             }
         }
         return mesh(v)
+    }
+
+    /**
+     * Procedurally builds a genuinely model-specific raised dial structure.
+     * The five families use different geometric grammar; each of their 40
+     * entries changes topology, spacing, phase, depth and proportions.
+     */
+    private fun modelSignature(spec: ClockModelSpec): Mesh {
+        val vertices = ArrayList<Float>()
+        val family = (spec.layoutCode / 40).coerceIn(0, 4)
+        val variant = spec.layoutCode % 40
+        val count = when (family) {
+            0 -> 8 + variant % 9       // mythic scale / flame crests
+            1 -> 6 + variant % 11      // lotus and sacred petals
+            2 -> 10 + variant % 13     // predator claws and fangs
+            3 -> 8 + variant % 8       // mechanical bridges
+            else -> 5 + variant % 12   // cosmic star points
+        }
+        val phase = variant * 0.137 + family * 0.291
+        val innerRadius = .365f + (variant % 5) * .009f
+        val outerRadius = .485f + (variant % 7) * .012f
+        val halfWidth = .012f + (variant % 6) * .0022f
+        val z = .151f + (variant % 4) * .0025f
+        val primary = accent.copyOf()
+        val secondary = when (family) {
+            0 -> floatArrayOf(.92f, .48f, .20f, 1f)
+            1 -> floatArrayOf(.94f, .78f, .48f, 1f)
+            2 -> floatArrayOf(.78f, .20f, .18f, 1f)
+            3 -> floatArrayOf(.72f, .57f, .36f, 1f)
+            else -> floatArrayOf(.42f, .66f, .96f, 1f)
+        }
+
+        fun point(radius: Float, angle: Double): Pair<Float, Float> =
+            cos(angle).toFloat() * radius to sin(angle).toFloat() * radius
+
+        fun tri(a: Pair<Float, Float>, b: Pair<Float, Float>, c: Pair<Float, Float>, depth: Float, color: FloatArray) {
+            vertex(vertices, a.first, a.second, depth, color)
+            vertex(vertices, b.first, b.second, depth, color)
+            vertex(vertices, c.first, c.second, depth, color)
+        }
+
+        for (i in 0 until count) {
+            val angle = phase + i * Math.PI * 2.0 / count
+            val next = angle + Math.PI * 2.0 / count
+            val center = point(innerRadius, angle)
+            val tip = point(outerRadius, angle + (variant % 3 - 1) * 0.035)
+            val left = point((innerRadius + outerRadius) * .5f, angle - halfWidth)
+            val right = point((innerRadius + outerRadius) * .5f, angle + halfWidth)
+            val baseLeft = point(innerRadius, angle - halfWidth * 1.7)
+            val baseRight = point(innerRadius, angle + halfWidth * 1.7)
+            val color = if ((i + variant) % 3 == 0) secondary else primary
+            when (family) {
+                0 -> { // layered flame / scale crest
+                    tri(center, left, tip, z, color)
+                    tri(center, tip, right, z + .004f, secondary)
+                    tri(baseLeft, center, baseRight, z - .002f, primary)
+                }
+                1 -> { // pointed lotus petals with a raised central ridge
+                    val petalTip = point(outerRadius, angle)
+                    val shoulderL = point(innerRadius + (outerRadius-innerRadius)*.58f, angle - halfWidth*2.2)
+                    val shoulderR = point(innerRadius + (outerRadius-innerRadius)*.58f, angle + halfWidth*2.2)
+                    tri(center, shoulderL, petalTip, z, color)
+                    tri(center, petalTip, shoulderR, z + .006f, secondary)
+                }
+                2 -> { // asymmetric fang / claw blades
+                    val barb = point(innerRadius + (outerRadius-innerRadius)*.42f, angle + halfWidth*2.8)
+                    tri(center, left, tip, z, color)
+                    tri(center, tip, barb, z + .005f, secondary)
+                    tri(center, barb, right, z, primary)
+                }
+                3 -> { // independent radial bridge struts and cross braces
+                    val outerL = point(outerRadius, angle - halfWidth)
+                    val outerR = point(outerRadius, angle + halfWidth)
+                    tri(baseLeft, outerL, outerR, z, color)
+                    tri(baseLeft, outerR, baseRight, z + .006f, secondary)
+                    val cross = point((innerRadius + outerRadius) * .56f, next)
+                    tri(center, right, cross, z + .003f, primary)
+                }
+                else -> { // multi-point star / constellation facets
+                    val midRadius = if (i % 2 == 0) outerRadius else innerRadius + .025f
+                    val starPoint = point(midRadius, angle)
+                    val starLeft = point(innerRadius, angle - halfWidth*2.4)
+                    val starRight = point(innerRadius, angle + halfWidth*2.4)
+                    tri(starLeft, starPoint, starRight, z, color)
+                    tri(center, starLeft, starRight, z + .004f, secondary)
+                }
+            }
+        }
+        return mesh(vertices)
     }
 
     /** Small recessed fasteners around the bezel, with contrasting cross-cut slots. */
