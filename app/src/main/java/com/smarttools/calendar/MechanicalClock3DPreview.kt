@@ -484,6 +484,19 @@ internal class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) 
     }
 
 
+    /** Hindi number names for 0–59, used by the spoken-style text clock. */
+    private fun hindiNumber(value: Int): String {
+        val names = arrayOf(
+            "शून्य", "एक", "दो", "तीन", "चार", "पाँच", "छह", "सात", "आठ", "नौ",
+            "दस", "ग्यारह", "बारह", "तेरह", "चौदह", "पंद्रह", "सोलह", "सत्रह", "अठारह", "उन्नीस",
+            "बीस", "इक्कीस", "बाईस", "तेईस", "चौबीस", "पच्चीस", "छब्बीस", "सत्ताईस", "अट्ठाईस", "उनतीस",
+            "तीस", "इकतीस", "बत्तीस", "तैंतीस", "चौंतीस", "पैंतीस", "छत्तीस", "सैंतीस", "अड़तीस", "उनतालीस",
+            "चालीस", "इकतालीस", "बयालीस", "तैंतालीस", "चवालीस", "पैंतालीस", "छियालीस", "सैंतालीस", "अड़तालीस", "उनचास",
+            "पचास", "इक्यावन", "बावन", "तिरपन", "चौवन", "पचपन", "छप्पन", "सत्तावन", "अट्ठावन", "उनसठ"
+        )
+        return names.getOrElse(value) { value.toString() }
+    }
+
     /** Recessed HH:MM:SS seven-segment readout, refreshed once per second. */
     private fun digitalPanel(): Mesh {
         val v = ArrayList<Float>()
@@ -515,12 +528,11 @@ internal class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) 
             color = android.graphics.Color.rgb(255, 222, 170)
             textAlign = Paint.Align.CENTER
             typeface = Typeface.create("sans-serif", Typeface.BOLD)
-            textSize = 43f
+            textSize = 31f
         }
         val numeric = "%02d:%02d:%02d".format(java.util.Locale.US, time.hour, time.minute, time.second)
-        val words = "%d घंटे  •  %d मिनट  •  %d सेकंड".format(
-            java.util.Locale.forLanguageTag("hi"), time.hour, time.minute, time.second
-        )
+        val hourUnit = if (time.hour == 1) "घंटा" else "घंटे"
+        val words = "${hindiNumber(time.hour)} $hourUnit  •  ${hindiNumber(time.minute)} मिनट  •  ${hindiNumber(time.second)} सेकंड"
         canvas.drawText(numeric, 512f, 137f, numericPaint)
         canvas.drawText(words, 512f, 220f, wordsPaint)
         if (digitalTextTextureId != 0) {
