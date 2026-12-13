@@ -514,11 +514,16 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
                             Icon(Icons.Default.ArrowBack, contentDescription = appText("ui_back", appLanguage), tint = Accent)
                         }
                     }
-                    Image(
-                        painter = painterResource(id = R.drawable.ic_launcher_art),
-                        contentDescription = "SmartTools compass and utility logo",
-                        modifier = Modifier.size(42.dp)
-                    )
+                    Box(
+                        modifier = Modifier.size(42.dp).clip(CircleShape).background(Color(0xFF0B1220)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.ic_launcher_art),
+                            contentDescription = "SmartTools app icon",
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text("SMARTTOOLS", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                         Text(tabs[tab], color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold, maxLines = 1)
