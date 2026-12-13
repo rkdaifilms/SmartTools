@@ -37,6 +37,15 @@ class ExpressionEvaluatorTest {
         assertEquals(1.0, evaluate("exp(0)"), 1e-10)
     }
 
+    @Test fun supportsRadiansAndImplicitMultiplication() {
+        assertEquals(1.0, ExpressionEvaluator("sin(pi/2)", useRadians = true).evaluate(), 1e-10)
+        assertEquals(Math.PI / 2.0, ExpressionEvaluator("asin(1)", useRadians = true).evaluate(), 1e-10)
+        assertEquals(6.0, evaluate("2(3)"))
+        assertEquals(2.0 * Math.PI, evaluate("2pi"), 1e-10)
+        assertEquals(1.0, evaluate("2sin(30)"))
+        assertEquals(14.0, evaluate("2(3+4)"))
+    }
+
     @Test fun percentageAndUnicodeOperators() {
         assertEquals(0.5, evaluate("50%"), 1e-10)
         assertEquals(14.0, evaluate("2×7"), 1e-10)
