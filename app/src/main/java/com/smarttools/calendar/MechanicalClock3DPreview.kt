@@ -1,6 +1,8 @@
 package com.smarttools.calendar
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.opengl.GLUtils
 import android.opengl.GLES20
 import android.opengl.GLSurfaceView
 import android.opengl.Matrix
@@ -121,6 +123,11 @@ internal class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) 
     private data class Mesh(val buffer: FloatBuffer, val count: Int, val mode: Int = GLES20.GL_TRIANGLES)
     private val meshes = mutableMapOf<String, Mesh>()
     private var program = 0
+    private var photoTextureProgram = 0
+    private var photoTextureId = 0
+    private var photoBitmap: Bitmap? = null
+    private var surfaceWidth = 1
+    private var surfaceHeight = 1
     private var position = 0
     private var color = 0
     private var mvpHandle = 0
@@ -170,6 +177,28 @@ internal class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) 
         program = GLES20.glCreateProgram().also {
             GLES20.glAttachShader(it, vs); GLES20.glAttachShader(it, fs); GLES20.glLinkProgram(it)
         }
+        val photoVertex = """
+            attribute vec2 aPosition;
+            attribute vec2 aTexCoord;
+            varying vec2 vTexCoord;
+            void main() {
+                gl_Position = vec4(aPosition, 0.0, 1.0);
+                vTexCoord = aTexCoord;
+            }
+        """.trimIndent()
+        val photoFragment = """
+            precision mediump float;
+            uniform sampler2D uTexture;
+            varying vec2 vTexCoord;
+            void main() { gl_FragColor = texture2D(uTexture, vTexCoord); }
+        """.trimIndent()
+        val photoVs = shader(GLES20.GL_VERTEX_SHADER, photoVertex)
+        val photoFs = shader(GLES20.GL_FRAGMENT_SHADER, photoFragment)
+        photoTextureProgram = GLES20.glCreateProgram().also {
+            GLES20.glAttachShader(it, photoVs)
+            GLES20.glAttachShader(it, photoFs)
+            GLES20.glLinkProgram(it)
+        }
         position = GLES20.glGetAttribLocation(program, "aPosition")
         color = GLES20.glGetAttribLocation(program, "aColor")
         mvpHandle = GLES20.glGetUniformLocation(program, "uMvp")
@@ -177,15 +206,87 @@ internal class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) 
     }
 
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
+        surfaceWidth = width.coerceAtLeast(1)
+        surfaceHeight = height.coerceAtLeast(1)
         GLES20.glViewport(0, 0, width, height)
         val aspect = width.toFloat() / height.coerceAtLeast(1)
         Matrix.perspectiveM(projection, 0, 35f, aspect, 1f, 20f)
         Matrix.setLookAtM(view, 0, 0f, 0f, 7.2f, 0f, 0f, 0f, 0f, 1f, 0f)
     }
 
+    /** Upload the selected photo while the wallpaper EGL context is current. */
+    fun setBackgroundPhoto(bitmap: Bitmap?) {
+        photoBitmap = bitmap
+        if (photoTextureId != 0) {
+            GLES20.glDeleteTextures(1, intArrayOf(photoTextureId), 0)
+            photoTextureId = 0
+        }
+        if (bitmap == null || bitmap.isRecycled) return
+        val ids = IntArray(1)
+        GLES20.glGenTextures(1, ids, 0)
+        photoTextureId = ids[0]
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, photoTextureId)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
+        GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bitmap, 0)
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, 0)
+    }
+
+    private fun drawBackgroundPhoto() {
+        if (photoTextureId == 0 || photoBitmap == null) return
+        val bitmap = photoBitmap ?: return
+        val screenAspect = surfaceWidth.toFloat() / surfaceHeight.coerceAtLeast(1)
+        val imageAspect = bitmap.width.toFloat() / bitmap.height.coerceAtLeast(1)
+        var u0 = 0f
+        var u1 = 1f
+        var vTop = 0f
+        var vBottom = 1f
+        if (imageAspect > screenAspect) {
+            val visible = (screenAspect / imageAspect).coerceIn(0f, 1f)
+            u0 = (1f - visible) / 2f
+            u1 = 1f - u0
+        } else {
+            val visible = (imageAspect / screenAspect).coerceIn(0f, 1f)
+            vTop = (1f - visible) / 2f
+            vBottom = 1f - vTop
+        }
+        val vertices = floatArrayOf(
+            -1f, -1f, u0, vBottom,
+             1f, -1f, u1, vBottom,
+            -1f,  1f, u0, vTop,
+             1f,  1f, u1, vTop
+        )
+        val buffer = java.nio.ByteBuffer.allocateDirect(vertices.size * 4)
+            .order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer()
+        buffer.put(vertices).position(0)
+        GLES20.glDisable(GLES20.GL_DEPTH_TEST)
+        GLES20.glDisable(GLES20.GL_BLEND)
+        GLES20.glUseProgram(photoTextureProgram)
+        val pos = GLES20.glGetAttribLocation(photoTextureProgram, "aPosition")
+        val uv = GLES20.glGetAttribLocation(photoTextureProgram, "aTexCoord")
+        val sampler = GLES20.glGetUniformLocation(photoTextureProgram, "uTexture")
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, photoTextureId)
+        GLES20.glUniform1i(sampler, 0)
+        GLES20.glEnableVertexAttribArray(pos)
+        GLES20.glEnableVertexAttribArray(uv)
+        buffer.position(0)
+        GLES20.glVertexAttribPointer(pos, 2, GLES20.GL_FLOAT, false, 16, buffer)
+        buffer.position(2)
+        GLES20.glVertexAttribPointer(uv, 2, GLES20.GL_FLOAT, false, 16, buffer)
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
+        GLES20.glDisableVertexAttribArray(pos)
+        GLES20.glDisableVertexAttribArray(uv)
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, 0)
+        GLES20.glEnable(GLES20.GL_DEPTH_TEST)
+        GLES20.glEnable(GLES20.GL_BLEND)
+    }
     override fun onDrawFrame(gl: GL10?) {
         if (preserveColorBuffer) GLES20.glClear(GLES20.GL_DEPTH_BUFFER_BIT)
         else GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
+        drawBackgroundPhoto()
         val spec = modelProvider()
         val style = spec.paletteKey
         val palette = when {
