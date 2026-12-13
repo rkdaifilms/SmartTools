@@ -128,6 +128,11 @@ internal class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) 
     private var program = 0
     private var photoTextureProgram = 0
     private var photoTextureId = 0
+    private var photoPositionHandle = -1
+    private var photoTexCoordHandle = -1
+    private var photoSamplerHandle = -1
+    private val photoVerticesBuffer: FloatBuffer = ByteBuffer.allocateDirect(16 * 4)
+        .order(ByteOrder.nativeOrder()).asFloatBuffer()
     private var digitalTextTextureId = 0
     private var digitalTextProgram = 0
     private var digitalTextMvpHandle = 0
@@ -217,6 +222,9 @@ internal class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) 
             GLES20.glAttachShader(it, photoFs)
             GLES20.glLinkProgram(it)
         }
+        photoPositionHandle = GLES20.glGetAttribLocation(photoTextureProgram, "aPosition")
+        photoTexCoordHandle = GLES20.glGetAttribLocation(photoTextureProgram, "aTexCoord")
+        photoSamplerHandle = GLES20.glGetUniformLocation(photoTextureProgram, "uTexture")
         val textVertex = """
             uniform mat4 uMvp;
             attribute vec3 aPosition;
@@ -299,33 +307,29 @@ internal class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) 
             vTop = (1f - visible) / 2f
             vBottom = 1f - vTop
         }
-        val vertices = floatArrayOf(
-            -1f, -1f, u0, vBottom,
-             1f, -1f, u1, vBottom,
-            -1f,  1f, u0, vTop,
-             1f,  1f, u1, vTop
-        )
-        val buffer = java.nio.ByteBuffer.allocateDirect(vertices.size * 4)
-            .order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer()
-        buffer.put(vertices).position(0)
+        // Reuse the direct buffer and cached shader handles instead of allocating/querying every frame.
+        photoVerticesBuffer.clear()
+        photoVerticesBuffer.put(-1f).put(-1f).put(u0).put(vBottom)
+        photoVerticesBuffer.put(1f).put(-1f).put(u1).put(vBottom)
+        photoVerticesBuffer.put(-1f).put(1f).put(u0).put(vTop)
+        photoVerticesBuffer.put(1f).put(1f).put(u1).put(vTop)
+        photoVerticesBuffer.position(0)
+
         GLES20.glDisable(GLES20.GL_DEPTH_TEST)
         GLES20.glDisable(GLES20.GL_BLEND)
         GLES20.glUseProgram(photoTextureProgram)
-        val pos = GLES20.glGetAttribLocation(photoTextureProgram, "aPosition")
-        val uv = GLES20.glGetAttribLocation(photoTextureProgram, "aTexCoord")
-        val sampler = GLES20.glGetUniformLocation(photoTextureProgram, "uTexture")
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, photoTextureId)
-        GLES20.glUniform1i(sampler, 0)
-        GLES20.glEnableVertexAttribArray(pos)
-        GLES20.glEnableVertexAttribArray(uv)
-        buffer.position(0)
-        GLES20.glVertexAttribPointer(pos, 2, GLES20.GL_FLOAT, false, 16, buffer)
-        buffer.position(2)
-        GLES20.glVertexAttribPointer(uv, 2, GLES20.GL_FLOAT, false, 16, buffer)
+        GLES20.glUniform1i(photoSamplerHandle, 0)
+        GLES20.glEnableVertexAttribArray(photoPositionHandle)
+        GLES20.glEnableVertexAttribArray(photoTexCoordHandle)
+        photoVerticesBuffer.position(0)
+        GLES20.glVertexAttribPointer(photoPositionHandle, 2, GLES20.GL_FLOAT, false, 16, photoVerticesBuffer)
+        photoVerticesBuffer.position(2)
+        GLES20.glVertexAttribPointer(photoTexCoordHandle, 2, GLES20.GL_FLOAT, false, 16, photoVerticesBuffer)
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
-        GLES20.glDisableVertexAttribArray(pos)
-        GLES20.glDisableVertexAttribArray(uv)
+        GLES20.glDisableVertexAttribArray(photoPositionHandle)
+        GLES20.glDisableVertexAttribArray(photoTexCoordHandle)
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, 0)
         GLES20.glEnable(GLES20.GL_DEPTH_TEST)
         GLES20.glEnable(GLES20.GL_BLEND)
