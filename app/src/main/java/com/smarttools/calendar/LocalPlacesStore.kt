@@ -58,6 +58,7 @@ class LocalPlacesStore(context: Context) {
                     .put("country", it.country)
                     .put("latitude", it.latitude)
                     .put("longitude", it.longitude)
+                    .put("displayAddress", it.displayAddress)
             )
         }
         preferences.edit().putString("places", array.toString()).apply()
