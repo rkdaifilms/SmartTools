@@ -187,9 +187,15 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
     LaunchedEffect(context) {
         offlineCities = withContext(Dispatchers.IO) { OfflineCityDatabase.load(context) }
     }
+    LaunchedEffect(selectedCountryCode) {
+        destination = null
+        query = ""
+        searchStatus = appText("offline_search_hint", language)
+    }
     var query by remember { mutableStateOf("") }
     var searchStatus by remember { mutableStateOf(appText("offline_search_hint", language)) }
     var searching by remember { mutableStateOf(false) }
+    val selectedCountryName = remember(language, selectedCountryCode) { Locale("", selectedCountryCode).getDisplayCountry(Locale.forLanguageTag(language)) }
     var azimuth by remember { mutableFloatStateOf(0f) }
     var compassAvailable by remember { mutableStateOf(false) }
     var compassAccuracy by remember { mutableIntStateOf(SensorManager.SENSOR_STATUS_UNRELIABLE) }
@@ -377,11 +383,13 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
                 Column(Modifier.weight(1f)) {
                     Text(appText("direction", language), color = WorldGold, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
                     Text(appText("direction_sub", language), color = WorldMuted, fontSize = 12.sp)
+                    Text(selectedCountryName, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
-            if (savedPlaces.isNotEmpty()) {
+            val countrySavedPlaces = savedPlaces.filter { it.country.equals(selectedCountryName, true) || it.country.equals(selectedCountryCode, true) }
+            if (countrySavedPlaces.isNotEmpty()) {
                 Text(appText("saved_places", language), color = WorldGold, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
-                savedPlaces.forEach { saved ->
+                countrySavedPlaces.forEach { saved ->
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         TextButton(
                             onClick = {
