@@ -131,6 +131,7 @@ internal class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) 
     private var photoPositionHandle = -1
     private var photoTexCoordHandle = -1
     private var photoSamplerHandle = -1
+    private var photoMvpHandle = -1
     private val photoVerticesBuffer: FloatBuffer = ByteBuffer.allocateDirect(16 * 4)
         .order(ByteOrder.nativeOrder()).asFloatBuffer()
     private var digitalTextTextureId = 0
@@ -208,11 +209,14 @@ internal class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) 
             GLES20.glAttachShader(it, vs); GLES20.glAttachShader(it, fs); GLES20.glLinkProgram(it)
         }
         val photoVertex = """
+            uniform mat4 uMvp;
             attribute vec2 aPosition;
             attribute vec2 aTexCoord;
             varying vec2 vTexCoord;
+            varying vec2 vDialCoord;
             void main() {
-                gl_Position = vec4(aPosition, 0.0, 1.0);
+                vDialCoord = aPosition;
+                gl_Position = uMvp * vec4(aPosition * 0.615, 0.091, 1.0);
                 vTexCoord = aTexCoord;
             }
         """.trimIndent()
@@ -220,7 +224,12 @@ internal class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) 
             precision mediump float;
             uniform sampler2D uTexture;
             varying vec2 vTexCoord;
-            void main() { gl_FragColor = texture2D(uTexture, vTexCoord); }
+            varying vec2 vDialCoord;
+            void main() {
+                // Clip the gallery image to the circular inner watch dial.
+                if (dot(vDialCoord, vDialCoord) > 1.0) discard;
+                gl_FragColor = texture2D(uTexture, vTexCoord);
+            }
         """.trimIndent()
         val photoVs = shader(GLES20.GL_VERTEX_SHADER, photoVertex)
         val photoFs = shader(GLES20.GL_FRAGMENT_SHADER, photoFragment)
@@ -232,6 +241,7 @@ internal class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) 
         photoPositionHandle = GLES20.glGetAttribLocation(photoTextureProgram, "aPosition")
         photoTexCoordHandle = GLES20.glGetAttribLocation(photoTextureProgram, "aTexCoord")
         photoSamplerHandle = GLES20.glGetUniformLocation(photoTextureProgram, "uTexture")
+        photoMvpHandle = GLES20.glGetUniformLocation(photoTextureProgram, "uMvp")
         val textVertex = """
             uniform mat4 uMvp;
             attribute vec3 aPosition;
@@ -314,24 +324,23 @@ internal class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) 
         }
     }
 
-    private fun drawBackgroundPhoto() {
+    private fun drawDialPhoto() {
         if (photoTextureId == 0 || photoWidth <= 0 || photoHeight <= 0) return
-        val screenAspect = surfaceWidth.toFloat() / surfaceHeight.coerceAtLeast(1)
+        // The dial is circular, so crop the selected photo to a square before mapping it.
         val imageAspect = photoWidth.toFloat() / photoHeight.coerceAtLeast(1)
         var u0 = 0f
         var u1 = 1f
         var vTop = 0f
         var vBottom = 1f
-        if (imageAspect > screenAspect) {
-            val visible = (screenAspect / imageAspect).coerceIn(0f, 1f)
+        if (imageAspect > 1f) {
+            val visible = (1f / imageAspect).coerceIn(0f, 1f)
             u0 = (1f - visible) / 2f
             u1 = 1f - u0
         } else {
-            val visible = (imageAspect / screenAspect).coerceIn(0f, 1f)
+            val visible = imageAspect.coerceIn(0f, 1f)
             vTop = (1f - visible) / 2f
             vBottom = 1f - vTop
         }
-        // Reuse the direct buffer and cached shader handles instead of allocating/querying every frame.
         photoVerticesBuffer.clear()
         photoVerticesBuffer.put(-1f).put(-1f).put(u0).put(vBottom)
         photoVerticesBuffer.put(1f).put(-1f).put(u1).put(vBottom)
@@ -339,9 +348,15 @@ internal class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) 
         photoVerticesBuffer.put(1f).put(1f).put(u1).put(vTop)
         photoVerticesBuffer.position(0)
 
-        GLES20.glDisable(GLES20.GL_DEPTH_TEST)
-        GLES20.glDisable(GLES20.GL_BLEND)
+        // Match the watch's exact position, scale and tilt; the photo stays inside its dial.
+        Matrix.setIdentityM(model, 0)
+        Matrix.translateM(model, 0, exportOffsetX, exportOffsetY, 0f)
+        Matrix.scaleM(model, 0, exportScale, exportScale, exportScale)
+        Matrix.rotateM(model, 0, -13f, 1f, 0f, 0f)
+        Matrix.multiplyMM(mvp, 0, vp, 0, model, 0)
+
         GLES20.glUseProgram(photoTextureProgram)
+        GLES20.glUniformMatrix4fv(photoMvpHandle, 1, false, mvp, 0)
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, photoTextureId)
         GLES20.glUniform1i(photoSamplerHandle, 0)
@@ -355,13 +370,12 @@ internal class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) 
         GLES20.glDisableVertexAttribArray(photoPositionHandle)
         GLES20.glDisableVertexAttribArray(photoTexCoordHandle)
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, 0)
-        GLES20.glEnable(GLES20.GL_DEPTH_TEST)
-        GLES20.glEnable(GLES20.GL_BLEND)
+        GLES20.glUseProgram(program)
     }
+
     override fun onDrawFrame(gl: GL10?) {
         if (preserveColorBuffer) GLES20.glClear(GLES20.GL_DEPTH_BUFFER_BIT)
         else GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
-        drawBackgroundPhoto()
         val spec = modelProvider()
         val style = spec.paletteKey
         val palette = when {
@@ -406,6 +420,8 @@ internal class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) 
             draw("orbit$i", baseAngle + spec.motionProfile * 3f + elapsed * direction * (0.6f + motion * 0.025f), 0f, 0f, 0f, 1f)
         }
         draw("innerDial", 0f, 0f, 0f, 0f, 1f)
+        // Draw the gallery photo only inside the circular dial, beneath all dial details.
+        drawDialPhoto()
         draw("dialEngraving", 0f, 0f, 0f, 0f, 1f)
         // A compact three-gear train turns in alternating directions with tooth-count ratios.
         draw("trainGear0", elapsed * 9f, -.22f, .34f, .19f, 1f)
