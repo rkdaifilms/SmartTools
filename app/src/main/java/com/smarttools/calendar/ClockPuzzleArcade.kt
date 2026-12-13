@@ -173,7 +173,18 @@ private fun GemMatchBoard(appLanguage: String) {
             Spacer(Modifier.size(8.dp))
             Button(onClick = { repeat(25) { gems[it] = Random.nextInt(puzzleGemColors.size) }; selected = -1; score = 0; moves = 0 }) { Text(if (appLanguage == "hi" || appLanguage == "ne") "फिर से" else "Reset") }
         }
-        Canvas(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(18.dp)).background(Color(0xFF080F1D)).padding(8.dp)) {
+        Canvas(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(18.dp)).background(Color(0xFF080F1D)).padding(8.dp)
+            .pointerInput(gems.toList(), selected) {
+                detectTapGestures { point ->
+                    val gap = size.minDimension * .025f
+                    val cell = (size.minDimension - gap * 6f) / 5f
+                    val ox = (size.width - (cell * 5f + gap * 4f)) / 2f
+                    val oy = (size.height - (cell * 5f + gap * 4f)) / 2f
+                    val col = ((point.x - ox) / (cell + gap)).toInt()
+                    val row = ((point.y - oy) / (cell + gap)).toInt()
+                    if (row in 0..4 && col in 0..4) tapCell(row * 5 + col)
+                }
+            }) {
             val gap = size.minDimension * .025f
             val cell = (size.minDimension - gap * 6f) / 5f
             val ox = (size.width - (cell * 5f + gap * 4f)) / 2f
@@ -189,17 +200,6 @@ private fun GemMatchBoard(appLanguage: String) {
                 if (index == selected) drawRoundRect(Color(0xFFFFD778), Offset(x - 1f, y - 1f), Size(cell + 2f, cell + 2f), CornerRadius(cell * .22f), style = Stroke(width = 3f))
             }
         }
-        Box(Modifier.fillMaxWidth().aspectRatio(1f).pointerInput(gems.toList(), selected) {
-            detectTapGestures { point ->
-                val gap = size.minDimension * .025f
-                val cell = (size.minDimension - gap * 6f) / 5f
-                val ox = (size.width - (cell * 5f + gap * 4f)) / 2f
-                val oy = (size.height - (cell * 5f + gap * 4f)) / 2f
-                val col = ((point.x - ox) / (cell + gap)).toInt()
-                val row = ((point.y - oy) / (cell + gap)).toInt()
-                if (row in 0..4 && col in 0..4) tapCell(row * 5 + col)
-            }
-        })
         Text(if (appLanguage == "hi" || appLanguage == "ne") "दो पास-पास के रत्न चुनें। तीन या अधिक एक जैसे रत्न मिलाएँ।" else "Select two adjacent gems. Match three or more of the same color.", color = Color(0xFF9EADC2), fontSize = 11.sp)
     }
 }
