@@ -914,6 +914,10 @@ class HourlyChimeReceiver : BroadcastReceiver() {
         ensureHourlyChimeScheduled(context)
 
         val pendingResult = goAsync()
+        val finished = java.util.concurrent.atomic.AtomicBoolean(false)
+        fun finishPending() {
+            if (finished.compareAndSet(false, true)) pendingResult.finish()
+        }
         val appLocale = selectedClockLocale(context)
         val selectedZone = selectedClockZone(context)
         val spokenTime = spokenTimePrefix(appLocale.toLanguageTag()) + ZonedDateTime.now(selectedZone).toLocalDateTime()
@@ -930,25 +934,31 @@ class HourlyChimeReceiver : BroadcastReceiver() {
                         .format(java.time.format.DateTimeFormatter.ofPattern("hh:mm:ss a", Locale.US))
                 }
                 if (language == TextToSpeech.LANG_MISSING_DATA || language == TextToSpeech.LANG_NOT_SUPPORTED) {
-                    engine.shutdown()
-                    pendingResult.finish()
+                    runCatching { engine.shutdown() }
+                    finishPending()
                 } else {
                     engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                         override fun onStart(utteranceId: String?) {}
                         override fun onDone(utteranceId: String?) {
-                            engine.shutdown()
-                            pendingResult.finish()
+                            runCatching { engine.shutdown() }
+                            finishPending()
                         }
                         override fun onError(utteranceId: String?) {
-                            engine.shutdown()
-                            pendingResult.finish()
+                            runCatching { engine.shutdown() }
+                            finishPending()
                         }
                     })
-                    engine.speak(phrase, TextToSpeech.QUEUE_FLUSH, null, "smarttools-hourly-chime")
+                    val speakStatus = runCatching {
+                        engine.speak(phrase, TextToSpeech.QUEUE_FLUSH, null, "smarttools-hourly-chime")
+                    }.getOrDefault(TextToSpeech.ERROR)
+                    if (speakStatus == TextToSpeech.ERROR) {
+                        runCatching { engine.shutdown() }
+                        finishPending()
+                    }
                 }
             } else {
-                engine.shutdown()
-                pendingResult.finish()
+                runCatching { engine.shutdown() }
+                finishPending()
             }
         }
     }
