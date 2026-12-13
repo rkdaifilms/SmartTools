@@ -2083,13 +2083,26 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
                 runCatching { context.startActivity(settingsIntent) }
                 return
             }
-            val nextHour = java.time.ZonedDateTime.now(clockZone).toLocalDateTime().withMinute(0).withSecond(0).withNano(0).plusHours(1)
-            alarmManager.setExactAndAllowWhileIdle(
-                android.app.AlarmManager.RTC_WAKEUP,
-                nextHour.atZone(clockZone).toInstant().toEpochMilli(),
-                pending
+            val triggerAtMillis = nextHourlyChimeInstant(
+                java.time.ZonedDateTime.now(clockZone)
+            ).toEpochMilli()
+            val scheduled = runCatching {
+                alarmManager.setExactAndAllowWhileIdle(
+                    android.app.AlarmManager.RTC_WAKEUP,
+                    triggerAtMillis,
+                    pending
+                )
+            }.recoverCatching {
+                alarmManager.setAndAllowWhileIdle(
+                    android.app.AlarmManager.RTC_WAKEUP,
+                    triggerAtMillis,
+                    pending
+                )
+            }.isSuccess
+            chimeStatus = appText(
+                if (scheduled) "chime_enabled" else "chime_permission",
+                appLanguage
             )
-            chimeStatus = appText("chime_enabled", appLanguage)
         } else {
             alarmManager.cancel(pending)
             chimeStatus = appText("chime_disabled", appLanguage)
