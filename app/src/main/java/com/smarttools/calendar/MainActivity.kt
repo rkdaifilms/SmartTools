@@ -382,12 +382,13 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
         context.getSharedPreferences("smarttools_navigation", android.content.Context.MODE_PRIVATE)
     }
     var tab by rememberSaveable {
-        mutableIntStateOf(navigationPrefs.getInt("last_tab", 0).coerceIn(0, 3))
+        mutableIntStateOf(navigationPrefs.getInt("last_tab", 0).coerceIn(0, 4))
     }
     var tabHistory by rememberSaveable {
         mutableStateOf(navigationPrefs.getString("tab_history", "") ?: "")
     }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
+    var toolsSelection by rememberSaveable { mutableIntStateOf(0) }
     LaunchedEffect(tab, tabHistory) {
         navigationPrefs.edit()
             .putInt("last_tab", tab)
@@ -396,7 +397,7 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
     }
     fun goBackOneTab() {
         val stack = tabHistory.split(",")
-            .mapNotNull { it.toIntOrNull()?.takeIf { index -> index in 0..3 } }
+            .mapNotNull { it.toIntOrNull()?.takeIf { index -> index in 0..4 } }
         if (stack.isNotEmpty()) {
             tab = stack.last()
             tabHistory = stack.dropLast(1).joinToString(",")
@@ -461,7 +462,7 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
             translator.close()
         }
     }
-    val tabKeys = listOf("calendar", "calculator", "clock", "tools")
+    val tabKeys = listOf("home", "calendar", "calculator", "clock", "tools")
     val tabs = tabKeys.map { appText(it, appLanguage) }
     val layoutDirection = if (appLanguage == "ur" || appLanguage == "ar" || appLanguage == "fa" || appLanguage == "he") LayoutDirection.Rtl else LayoutDirection.Ltr
     CompositionLocalProvider(
@@ -477,7 +478,7 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
         }
         Scaffold(containerColor = Ink, bottomBar = {
             NavigationBar(containerColor = Color(0xFF111B2D), tonalElevation = 0.dp) {
-                val icons = listOf(Icons.Default.CalendarMonth, Icons.Default.Calculate, Icons.Default.AccessTime, Icons.Default.Apps)
+                val icons = listOf(Icons.Default.Home, Icons.Default.CalendarMonth, Icons.Default.Calculate, Icons.Default.AccessTime, Icons.Default.Apps)
                 tabs.forEachIndexed { i, label ->
                     NavigationBarItem(selected = tab == i, onClick = {
                         if (tab != i) {
@@ -516,10 +517,18 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
                 }
                 Spacer(Modifier.height(10.dp))
                 when (tab) {
-                    0 -> CalendarScreen(appLanguage)
-                    1 -> CalculatorScreen(appLanguage)
-                    2 -> ClockScreen(onSpeak, appLanguage)
-                    else -> ToolsScreen(appLanguage)
+                    0 -> SmartToolsHomeScreen(
+                        language = appLanguage,
+                        onOpenClock = { tab = 3 },
+                        onOpenCalendar = { tab = 1 },
+                        onOpenCalculator = { tab = 2 },
+                        onOpenCompass = { toolsSelection = 0; tab = 4 },
+                        onOpenTranslator = { toolsSelection = 2; tab = 4 }
+                    )
+                    1 -> CalendarScreen(appLanguage)
+                    2 -> CalculatorScreen(appLanguage)
+                    3 -> ClockScreen(onSpeak, appLanguage)
+                    else -> ToolsScreen(appLanguage, toolsSelection)
                 }
             }
         }
@@ -542,6 +551,153 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
             )
         }
     }
+    }
+}
+
+@Composable
+private fun SmartToolsHomeScreen(
+    language: String,
+    onOpenClock: () -> Unit,
+    onOpenCalendar: () -> Unit,
+    onOpenCalculator: () -> Unit,
+    onOpenCompass: () -> Unit,
+    onOpenTranslator: () -> Unit
+) {
+    val context = LocalContext.current
+    val watchSpec = remember { ClockModelCatalog.models.first() }
+    val labels = if (language == "hi") {
+        listOf("कैलेंडर", "कैलकुलेटर", "कम्पास", "अनुवादक")
+    } else {
+        listOf("Calendar", "Calculator", "Compass", "Translator")
+    }
+    val wallpaperLabel = if (language == "hi") "वॉलपेपर सेट करें" else "Set wallpaper"
+    val watchLabel = if (language == "hi") "3D स्मार्ट वॉच" else "3D Smart Watch"
+    val actions = listOf(onOpenCalendar, onOpenCalculator, onOpenCompass, onOpenTranslator)
+    val icons = listOf(Icons.Default.CalendarMonth, Icons.Default.Calculate, Icons.Default.Explore, Icons.Default.Translate)
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(28.dp),
+            colors = CardDefaults.cardColors(containerColor = Panel),
+            elevation = CardDefaults.cardElevation(defaultElevation = 5.dp)
+        ) {
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(watchLabel, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            if (language == "hi") "लाइव 3D घड़ी प्रीव्यू" else "Live 3D clock preview",
+                            color = Muted,
+                            fontSize = 12.sp
+                        )
+                    }
+                    Icon(Icons.Default.Watch, contentDescription = null, tint = Accent, modifier = Modifier.size(30.dp))
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(218.dp)
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(Color(0xFF0B1322))
+                        .clickable(onClick = onOpenClock)
+                ) {
+                    MechanicalClock3DPreview(
+                        spec = watchSpec,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    Text(
+                        if (language == "hi") "डिज़ाइन बदलने के लिए खोलें" else "Tap to customize",
+                        color = Color.White.copy(alpha = 0.85f),
+                        fontSize = 11.sp,
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp)
+                    )
+                }
+                Button(
+                    onClick = {
+                        val pickerIntent = Intent(android.app.WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).apply {
+                            putExtra(
+                                android.app.WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT,
+                                android.content.ComponentName(context, VideoClockWallpaperService::class.java)
+                            )
+                        }
+                        runCatching { context.startActivity(pickerIntent) }
+                            .onFailure {
+                                android.widget.Toast.makeText(
+                                    context,
+                                    if (language == "hi") "वॉलपेपर प्रीव्यू नहीं खुल सका" else "Could not open wallpaper preview",
+                                    android.widget.Toast.LENGTH_LONG
+                                ).show()
+                            }
+                    },
+                    modifier = Modifier.fillMaxWidth().height(54.dp),
+                    shape = RoundedCornerShape(17.dp)
+                ) {
+                    Icon(Icons.Default.Wallpaper, contentDescription = null)
+                    Spacer(Modifier.width(9.dp))
+                    Text(wallpaperLabel, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                }
+                Text(
+                    if (language == "hi") "वॉइस टाइम और घड़ी सेटिंग्स के लिए घड़ी खोलें।" else "Open the clock to customize voice time and clock settings.",
+                    color = Muted,
+                    fontSize = 11.sp
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            HomeToolCard(labels[0], icons[0], actions[0], Modifier.weight(1f))
+            HomeToolCard(labels[1], icons[1], actions[1], Modifier.weight(1f))
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            HomeToolCard(labels[2], icons[2], actions[2], Modifier.weight(1f))
+            HomeToolCard(labels[3], icons[3], actions[3], Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun HomeToolCard(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        modifier = modifier.height(124.dp).clickable(onClick = onClick),
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = Panel),
+        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Box(
+                modifier = Modifier.size(58.dp).clip(RoundedCornerShape(18.dp)).background(Color(0xFF293B59)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(icon, contentDescription = label, tint = Accent, modifier = Modifier.size(32.dp))
+            }
+            Spacer(Modifier.height(9.dp))
+            Text(label, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        }
     }
 }
 
@@ -2215,9 +2371,9 @@ private fun ConversationSideCard(
 }
 
 @Composable
-private fun ToolsScreen(language: String) {
+private fun ToolsScreen(language: String, initialTool: Int = 0) {
     val context = LocalContext.current
-    var selectedTool by rememberSaveable { mutableIntStateOf(0) }
+    var selectedTool by rememberSaveable(initialTool) { mutableIntStateOf(initialTool.coerceIn(0, 2)) }
     var amount by remember { mutableStateOf("1") }
     var from by remember { mutableStateOf("USD") }
     var to by remember { mutableStateOf("NPR") }
