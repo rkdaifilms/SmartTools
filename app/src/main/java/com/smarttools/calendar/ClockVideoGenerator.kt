@@ -245,7 +245,8 @@ object ClockVideoGenerator {
             check(display != EGL14.EGL_NO_DISPLAY) { "EGL display unavailable" }
             check(EGL14.eglInitialize(display, IntArray(2), 0, IntArray(2), 0)) { "EGL init failed" }
             val attrs = intArrayOf(EGL14.EGL_RED_SIZE,8,EGL14.EGL_GREEN_SIZE,8,EGL14.EGL_BLUE_SIZE,8,
-                EGL14.EGL_ALPHA_SIZE,8,EGL14.EGL_RENDERABLE_TYPE,EGL14.EGL_OPENGL_ES2_BIT,
+                EGL14.EGL_ALPHA_SIZE,8,EGL14.EGL_DEPTH_SIZE,16,
+                EGL14.EGL_RENDERABLE_TYPE,EGL14.EGL_OPENGL_ES2_BIT,
                 EGL14.EGL_SURFACE_TYPE,EGL14.EGL_WINDOW_BIT, 0x3142,1,EGL14.EGL_NONE)
             val configs = arrayOfNulls<android.opengl.EGLConfig>(1)
             val count = IntArray(1)
@@ -275,6 +276,10 @@ object ClockVideoGenerator {
                 android.opengl.GLUtils.texImage2D(GLES20.GL_TEXTURE_2D,0,bitmap,0)
                 textureInitialized = true
             }
+            // The backdrop must not occupy the depth buffer: clock geometry includes
+            // recessed parts behind the dial plane and still needs to render over it.
+            GLES20.glDisable(GLES20.GL_DEPTH_TEST)
+            GLES20.glDepthMask(false)
             GLES20.glUseProgram(program)
             vertices.position(0)
             val pos = GLES20.glGetAttribLocation(program,"aPosition")
@@ -284,6 +289,8 @@ object ClockVideoGenerator {
             vertices.position(2); GLES20.glEnableVertexAttribArray(uv)
             GLES20.glVertexAttribPointer(uv,2,GLES20.GL_FLOAT,false,16,vertices)
             GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP,0,4)
+            GLES20.glDepthMask(true)
+            GLES20.glEnable(GLES20.GL_DEPTH_TEST)
         }
         fun swap(presentationNs: Long) {
             EGLExt.eglPresentationTimeANDROID(display, window, presentationNs)
