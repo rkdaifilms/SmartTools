@@ -2477,6 +2477,8 @@ private fun TranslatorCard(language: String) {
     var targetText by remember { mutableStateOf("") }
     var sourceOutput by remember { mutableStateOf("") }
     var targetOutput by remember { mutableStateOf("") }
+    var sourceOutputLanguage by remember { mutableStateOf("hi") }
+    var targetOutputLanguage by remember { mutableStateOf("en") }
     var status by remember { mutableStateOf("Choose two languages and start speaking.") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf(false) }
@@ -2611,12 +2613,14 @@ private fun TranslatorCard(language: String) {
                 sourceText = spoken
                 translateTurn(spoken, speechSourceCode, speechTargetCode) { translated ->
                     sourceOutput = translated
+                    sourceOutputLanguage = speechTargetCode
                     speakTranslated(translated, speechTargetCode)
                 }
             } else {
                 targetText = spoken
                 translateTurn(spoken, speechTargetCode, speechSourceCode) { translated ->
                     targetOutput = translated
+                    targetOutputLanguage = speechSourceCode
                     speakTranslated(translated, speechSourceCode)
                 }
             }
@@ -2677,6 +2681,8 @@ private fun TranslatorCard(language: String) {
                     targetText = oldText
                     sourceOutput = ""
                     targetOutput = ""
+                    sourceOutputLanguage = targetCode
+                    targetOutputLanguage = sourceCode
                 }) { Icon(Icons.Default.SwapHoriz, contentDescription = appText("swap", language), tint = Accent) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -2693,9 +2699,10 @@ private fun TranslatorCard(language: String) {
                     onMic = { startVoiceInput("A") },
                     onSend = {
                         val outputLanguage = targetCode
+                        sourceOutputLanguage = outputLanguage
                         translateTurn(sourceText, sourceCode, outputLanguage) { sourceOutput = it; speakTranslated(it, outputLanguage) }
                     },
-                    onSpeak = { speakTranslated(sourceOutput, targetCode) },
+                    onSpeak = { speakTranslated(sourceOutput, sourceOutputLanguage) },
                     onCopy = { copyTranslation(sourceOutput) },
                     enabled = !busy,
                     uiLanguage = language
@@ -2710,9 +2717,10 @@ private fun TranslatorCard(language: String) {
                     onMic = { startVoiceInput("B") },
                     onSend = {
                         val outputLanguage = sourceCode
+                        targetOutputLanguage = outputLanguage
                         translateTurn(targetText, targetCode, outputLanguage) { targetOutput = it; speakTranslated(it, outputLanguage) }
                     },
-                    onSpeak = { speakTranslated(targetOutput, sourceCode) },
+                    onSpeak = { speakTranslated(targetOutput, targetOutputLanguage) },
                     onCopy = { copyTranslation(targetOutput) },
                     enabled = !busy,
                     uiLanguage = language
@@ -2725,7 +2733,7 @@ private fun TranslatorCard(language: String) {
                     trailingIcon = {
                         Row {
                             IconButton(onClick = { startVoiceInput("A") }, enabled = !busy) { Icon(Icons.Default.Mic, contentDescription = appText("speak", language), tint = Accent) }
-                            IconButton(onClick = { translateTurn(sourceText, sourceCode, targetCode) { sourceOutput = it } }, enabled = !busy && sourceText.isNotBlank()) { Icon(Icons.Default.Send, contentDescription = appText("translate_send", language), tint = Accent) }
+                            IconButton(onClick = { val outputLanguage = targetCode; sourceOutputLanguage = outputLanguage; translateTurn(sourceText, sourceCode, outputLanguage) { sourceOutput = it } }, enabled = !busy && sourceText.isNotBlank()) { Icon(Icons.Default.Send, contentDescription = appText("translate_send", language), tint = Accent) }
                         }
                     }
                 )
@@ -2734,7 +2742,7 @@ private fun TranslatorCard(language: String) {
                     Text(sourceOutput, color = Color.White, fontSize = 18.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TextButton(onClick = { copyTranslation(sourceOutput) }) { Icon(Icons.Default.ContentCopy, null); Text(" " + appText("ui_copy", language)) }
-                        TextButton(onClick = { speakTranslated(sourceOutput, targetCode) }) { Icon(Icons.Default.VolumeUp, null); Text(" " + appText("ui_listen", language)) }
+                        TextButton(onClick = { speakTranslated(sourceOutput, sourceOutputLanguage) }) { Icon(Icons.Default.VolumeUp, null); Text(" " + appText("ui_listen", language)) }
                     }
                 }
             }
