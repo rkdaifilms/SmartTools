@@ -1952,59 +1952,6 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
 }
 
 
-@Composable
-private fun InteractiveClockWallpaperPreview(
-    photoUri: Uri,
-    style: String,
-    now: java.time.LocalDateTime,
-    clockX: Float,
-    clockY: Float,
-    clockScale: Float,
-    onTransform: (Float, Float, Float) -> Unit
-) {
-    Box(
-        Modifier.fillMaxWidth().height(270.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .pointerInput(clockX, clockY) {
-                detectDragGestures { change, dragAmount ->
-                    change.consume()
-                    onTransform(
-                        (clockX + dragAmount.x / size.width.coerceAtLeast(1)).coerceIn(0.12f, 0.88f),
-                        (clockY + dragAmount.y / size.height.coerceAtLeast(1)).coerceIn(0.16f, 0.84f),
-                        clockScale
-                    )
-                }
-            }
-    ) {
-        AsyncImage(
-            model = photoUri,
-            contentDescription = "Wallpaper photo preview",
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize()
-        )
-        Box(
-            Modifier.align(Alignment.Center)
-                .graphicsLayer(
-                    scaleX = clockScale,
-                    scaleY = clockScale,
-                    translationX = (clockX - 0.5f) * 280f,
-                    translationY = (clockY - 0.5f) * 240f
-                )
-                .size(116.dp)
-                .clip(CircleShape)
-                .background(Color(0xDD111827))
-                .border(3.dp, Accent, CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(now.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")),
-                    color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                Text(style.replace('_', ' '), color = Accent, fontSize = 8.sp, maxLines = 1)
-            }
-        }
-    }
-}
-
 private data class FxQuote(val rate: Double, val date: String)
 private data class CachedFxRates(val fetchedAt: Long, val json: JSONObject)
 private val fxRatesCache = mutableMapOf<String, CachedFxRates>()
