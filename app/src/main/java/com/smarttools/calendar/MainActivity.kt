@@ -1700,7 +1700,7 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
             Modifier.fillMaxWidth().padding(18.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp)
-        )
+        ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(if (appLanguage == "hi" || appLanguage == "ne") "स्थानीय समय क्षेत्र" else "Local time zone", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
@@ -1723,7 +1723,7 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
                         }
                     }
                 }
-            } {
+            }
             Text(appText("clock_studio_title", appLanguage), color = Accent, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 3.sp)
             if (selectedClockMode == "ANALOG") {
                 MechanicalClock3DPreview(
