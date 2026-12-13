@@ -369,6 +369,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         ensureHourlyChimeScheduled(this)
+        rescheduleCalendarReminders(this)
     }
     override fun onDestroy() {
         speaker?.stop()
