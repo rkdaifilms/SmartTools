@@ -117,14 +117,60 @@ private fun scheduleCalendarReminder(context: Context, reminder: CalendarReminde
     }
 }
 
+private fun postCalendarReminderNotification(
+    context: Context,
+    reminder: CalendarReminder
+): Boolean {
+    val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+        context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
+        android.content.pm.PackageManager.PERMISSION_GRANTED
+    ) return false
+
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        manager.createNotificationChannel(
+            NotificationChannel(REMINDER_CHANNEL, "Calendar reminders", NotificationManager.IMPORTANCE_DEFAULT)
+        )
+    }
+    val openApp = context.packageManager.getLaunchIntentForPackage(context.packageName)
+    val contentIntent = openApp?.let {
+        PendingIntent.getActivity(
+            context, reminder.id.hashCode(), it,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+    }
+    val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        Notification.Builder(context, REMINDER_CHANNEL)
+    } else {
+        @Suppress("DEPRECATION")
+        Notification.Builder(context)
+    }
+    builder.setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+        .setContentTitle("SmartTools reminder")
+        .setContentText(reminder.title)
+        .setAutoCancel(true)
+        .setCategory(Notification.CATEGORY_REMINDER)
+    if (contentIntent != null) builder.setContentIntent(contentIntent)
+    return runCatching {
+        manager.notify(reminder.id.hashCode(), builder.build())
+        true
+    }.getOrDefault(false)
+}
+
+/**
+ * Reposts overdue reminders if notification permission has since been granted,
+ * and schedules future reminders. Failed notification delivery never discards
+ * the user's saved reminder.
+ */
 fun rescheduleCalendarReminders(context: Context) {
-    val store = CalendarReminderStore(context)
+    val appContext = context.applicationContext
+    val store = CalendarReminderStore(appContext)
     val now = System.currentTimeMillis()
-    store.getAll().forEach {
-        if (it.triggerAtMillis > now) {
-            scheduleCalendarReminder(context.applicationContext, it)
-        } else {
-            store.delete(it)
+    store.getAll().forEach { reminder ->
+        if (reminder.triggerAtMillis > now) {
+            scheduleCalendarReminder(appContext, reminder)
+        } else if (postCalendarReminderNotification(appContext, reminder)) {
+            store.delete(reminder)
         }
     }
 }
@@ -132,37 +178,12 @@ fun rescheduleCalendarReminders(context: Context) {
 class CalendarReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         val id = intent?.getLongExtra("reminder_id", -1L) ?: -1L
-        val title = intent?.getStringExtra("reminder_title").orEmpty()
-        if (id <= 0L || title.isBlank()) return
-
-        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            manager.createNotificationChannel(
-                NotificationChannel(REMINDER_CHANNEL, "Calendar reminders", NotificationManager.IMPORTANCE_DEFAULT)
-            )
-        }
-        val openApp = context.packageManager.getLaunchIntentForPackage(context.packageName)
-        val contentIntent = openApp?.let {
-            PendingIntent.getActivity(
-                context, id.hashCode(), it,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-        }
-        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            Notification.Builder(context, REMINDER_CHANNEL)
-        } else {
-            @Suppress("DEPRECATION")
-            Notification.Builder(context)
-        }
-        builder.setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-            .setContentTitle("SmartTools reminder")
-            .setContentText(title)
-            .setAutoCancel(true)
-            .setCategory(Notification.CATEGORY_REMINDER)
-        if (contentIntent != null) builder.setContentIntent(contentIntent)
-        runCatching { manager.notify(id.hashCode(), builder.build()) }
+        if (id <= 0L) return
 
         val store = CalendarReminderStore(context)
-        store.getAll().firstOrNull { it.id == id }?.let { store.delete(it) }
+        val reminder = store.getAll().firstOrNull { it.id == id } ?: return
+        if (postCalendarReminderNotification(context, reminder)) {
+            store.delete(reminder)
+        }
     }
 }
