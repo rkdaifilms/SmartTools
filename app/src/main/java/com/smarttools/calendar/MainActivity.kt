@@ -1718,7 +1718,7 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
         NepaliDate.ofGregorian(selectedDate.year, selectedDate.monthValue, selectedDate.dayOfMonth)
     }.getOrNull() else null
     val selectedPatro = selectedBs?.let { runCatching { Patro.info(it) }.getOrNull() }
-    val patroMonthEvents = remember(calendarMonth.dates, countryCode) {
+    val patroMonthEvents = remember(calendarMonth.dates, countryCode, nepaliCalendarLanguage) {
         if (countryCode != "NP") emptyList() else calendarMonth.dates.mapNotNull { date ->
             val bs = runCatching { NepaliDate.ofGregorian(date.year, date.monthValue, date.dayOfMonth) }.getOrNull()
             val info = bs?.let { runCatching { Patro.info(it) }.getOrNull() }
