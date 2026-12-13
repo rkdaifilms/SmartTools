@@ -168,7 +168,7 @@ fun buildCalendarMonth(
             val locale = calendarLocaleForSystem(calendarType, displayLocale, countryCode)
                 ?: error("Unsupported calendar")
             val zone = android.icu.util.TimeZone.getTimeZone("UTC")
-            val calendar = android.icu.util.Calendar.getInstance(locale, zone)
+            val calendar = android.icu.util.Calendar.getInstance(zone, locale)
             calendar.time = Date.from(anchorDate.atStartOfDay(ZoneOffset.UTC).toInstant())
             calendar.set(android.icu.util.Calendar.DAY_OF_MONTH, 1)
             val firstDate = java.time.Instant.ofEpochMilli(calendar.timeInMillis)
@@ -191,18 +191,12 @@ fun buildCalendarMonth(
                     )
                 }
             }
+            val weekdayNames = android.icu.text.DateFormatSymbols(locale).weekdays
             val weekdays = (0 until 7).map { index ->
                 val icuDay = ((safeFirstDay - 1 + index) % 7) + 1
-                calendar.getDisplayName(
-                    android.icu.util.Calendar.DAY_OF_WEEK,
-                    android.icu.util.Calendar.SHORT,
-                    locale
-                ).let {
-                    val names = android.icu.text.DateFormatSymbols(locale).weekdays
-                    names.getOrNull(icuDay)?.takeIf(String::isNotBlank)
-                        ?: java.time.DayOfWeek.of(if (icuDay == 1) 7 else icuDay - 1)
-                            .getDisplayName(java.time.format.TextStyle.SHORT, displayLocale)
-                }
+                weekdayNames.getOrNull(icuDay)?.takeIf(String::isNotBlank)
+                    ?: java.time.DayOfWeek.of(if (icuDay == 1) 7 else icuDay - 1)
+                        .getDisplayName(java.time.format.TextStyle.SHORT, displayLocale)
             }
             val titleFormatter = android.icu.text.SimpleDateFormat("LLLL y", locale)
             titleFormatter.timeZone = zone
@@ -253,8 +247,8 @@ fun shiftCalendarMonth(
             val locale = calendarLocaleForSystem(calendarType, displayLocale, countryCode)
                 ?: error("Unsupported calendar")
             val calendar = android.icu.util.Calendar.getInstance(
-                locale,
-                android.icu.util.TimeZone.getTimeZone("UTC")
+                android.icu.util.TimeZone.getTimeZone("UTC"),
+                locale
             )
             calendar.time = Date.from(anchorDate.atStartOfDay(ZoneOffset.UTC).toInstant())
             calendar.set(android.icu.util.Calendar.DAY_OF_MONTH, 1)
