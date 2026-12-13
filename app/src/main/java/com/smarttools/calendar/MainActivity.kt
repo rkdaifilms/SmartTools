@@ -1780,6 +1780,7 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
                 }
                 Switch(checked = hourlyChime, onCheckedChange = { setHourlyChime(it) })
             }
+            ClockPuzzleArcade(appLanguage)
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = Panel),
