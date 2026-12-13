@@ -1,0 +1,158 @@
+package com.smarttools.calendar
+
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import android.service.wallpaper.WallpaperService
+import android.view.SurfaceHolder
+import javax.microedition.khronos.egl.EGL10
+import javax.microedition.khronos.egl.EGLConfig
+import javax.microedition.khronos.egl.EGLContext
+import javax.microedition.khronos.egl.EGLDisplay
+import javax.microedition.khronos.egl.EGLSurface
+import javax.microedition.khronos.opengles.GL10
+
+/** Native OpenGL ES live wallpaper; renders the clock directly, never through MP4. */
+class Native3DClockWallpaperService : WallpaperService() {
+    override fun onCreateEngine(): Engine = NativeClockEngine()
+
+    private inner class NativeClockEngine : Engine() {
+        private val handler = Handler(Looper.getMainLooper())
+        private var visible = false
+        private var egl: EGL10? = null
+        private var display: EGLDisplay? = null
+        private var context: EGLContext? = null
+        private var surface: EGLSurface? = null
+        private var renderer: Clock3DRenderer? = null
+        private var gl: GL10? = null
+        private var width = 1
+        private var height = 1
+
+        private val drawTask = object : Runnable {
+            override fun run() {
+                if (!visible) return
+                drawFrame()
+                handler.postDelayed(this, 250L)
+            }
+        }
+
+        override fun onSurfaceChanged(holder: SurfaceHolder, format: Int, w: Int, h: Int) {
+            super.onSurfaceChanged(holder, format, w, h)
+            width = w.coerceAtLeast(1)
+            height = h.coerceAtLeast(1)
+            releaseEgl()
+            createEgl(holder)
+            drawFrame()
+        }
+
+        override fun onVisibilityChanged(isVisible: Boolean) {
+            visible = isVisible
+            handler.removeCallbacks(drawTask)
+            if (visible) {
+                if (surface == null) createEgl(surfaceHolder)
+                handler.post(drawTask)
+            }
+        }
+
+        override fun onSurfaceDestroyed(holder: SurfaceHolder) {
+            visible = false
+            handler.removeCallbacks(drawTask)
+            releaseEgl()
+            super.onSurfaceDestroyed(holder)
+        }
+
+        override fun onDestroy() {
+            visible = false
+            handler.removeCallbacks(drawTask)
+            releaseEgl()
+            super.onDestroy()
+        }
+
+        private fun selectedModel(): ClockModelSpec {
+            val prefs = getSharedPreferences("smarttools_clock", Context.MODE_PRIVATE)
+            val id = prefs.getString("wallpaper_style", "GOLD") ?: "GOLD"
+            return ClockModelCatalog.models.firstOrNull { it.id == id }
+                ?: ClockModelCatalog.models.first()
+        }
+
+        private fun createEgl(holder: SurfaceHolder) {
+            if (!holder.surface.isValid) return
+            try {
+                val api = EGLContext.getEGL() as EGL10
+                val dpy = api.eglGetDisplay(EGL10.EGL_DEFAULT_DISPLAY)
+                val version = IntArray(2)
+                check(dpy != EGL10.EGL_NO_DISPLAY && api.eglInitialize(dpy, version))
+                val attributes = intArrayOf(
+                    EGL10.EGL_RED_SIZE, 8,
+                    EGL10.EGL_GREEN_SIZE, 8,
+                    EGL10.EGL_BLUE_SIZE, 8,
+                    EGL10.EGL_ALPHA_SIZE, 8,
+                    EGL10.EGL_DEPTH_SIZE, 16,
+                    0x3040, 4, // EGL_RENDERABLE_TYPE: OpenGL ES 2
+                    EGL10.EGL_NONE
+                )
+                val configs = arrayOfNulls<EGLConfig>(1)
+                val count = IntArray(1)
+                check(api.eglChooseConfig(dpy, attributes, configs, 1, count) &&
+                    count[0] > 0 && configs[0] != null)
+                val config = configs[0]!!
+                val ctx = api.eglCreateContext(
+                    dpy, config, EGL10.EGL_NO_CONTEXT,
+                    intArrayOf(0x3098, 2, EGL10.EGL_NONE)
+                )
+                check(ctx != null && ctx != EGL10.EGL_NO_CONTEXT)
+                val win = api.eglCreateWindowSurface(dpy, config, holder, null)
+                check(win != null && win != EGL10.EGL_NO_SURFACE)
+                check(api.eglMakeCurrent(dpy, win, win, ctx))
+
+                egl = api
+                display = dpy
+                context = ctx
+                surface = win
+                gl = ctx.gl as GL10
+                renderer = Clock3DRenderer { selectedModel() }.also {
+                    it.onSurfaceCreated(gl, config)
+                    it.onSurfaceChanged(gl, width, height)
+                }
+            } catch (_: Throwable) {
+                releaseEgl()
+            }
+        }
+
+        private fun drawFrame() {
+            val api = egl ?: return
+            val dpy = display ?: return
+            val win = surface ?: return
+            val ctx = context ?: return
+            try {
+                if (api.eglMakeCurrent(dpy, win, win, ctx)) {
+                    renderer?.onDrawFrame(gl)
+                    api.eglSwapBuffers(dpy, win)
+                }
+            } catch (_: Throwable) {
+                // Android may destroy the wallpaper surface during a frame.
+            }
+        }
+
+        private fun releaseEgl() {
+            val api = egl
+            val dpy = display
+            if (api != null && dpy != null && dpy != EGL10.EGL_NO_DISPLAY) {
+                runCatching {
+                    api.eglMakeCurrent(
+                        dpy, EGL10.EGL_NO_SURFACE, EGL10.EGL_NO_SURFACE, EGL10.EGL_NO_CONTEXT
+                    )
+                }
+                surface?.let { runCatching { api.eglDestroySurface(dpy, it) } }
+                context?.let { runCatching { api.eglDestroyContext(dpy, it) } }
+                runCatching { api.eglTerminate(dpy) }
+            }
+            renderer = null
+            gl = null
+            surface = null
+            context = null
+            display = null
+            egl = null
+        }
+    }
+}
