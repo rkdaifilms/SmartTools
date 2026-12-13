@@ -776,6 +776,9 @@ private fun SettingsDialog(
     var languageSearch by remember { mutableStateOf("") }
     var timeZoneMenu by remember { mutableStateOf(false) }
     var firstDayMenu by remember { mutableStateOf(false) }
+    var calendarTypeMenu by remember { mutableStateOf(false) }
+    var resetRegionalSettingsDialog by remember { mutableStateOf(false) }
+    var defaultCalendarType by remember { mutableStateOf(settingsPrefs.getString("calendar_system", "auto") ?: "auto") }
     var firstDaySetting by remember { mutableStateOf(settingsPrefs.getString("calendar_first_day", "auto") ?: "auto") }
     var showAlternateCalendar by remember { mutableStateOf(settingsPrefs.getBoolean("calendar_show_alternate", true)) }
     var showHolidayMarkers by remember { mutableStateOf(settingsPrefs.getBoolean("calendar_show_holiday_markers", true)) }
@@ -924,6 +927,51 @@ private fun SettingsDialog(
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (language == "hi") "डिफ़ॉल्ट कैलेंडर प्रणाली" else "Default calendar system", color = Color.White, modifier = Modifier.weight(1f))
+                    Box {
+                        TextButton(onClick = { calendarTypeMenu = true }) {
+                            Text(when (defaultCalendarType) {
+                                "islamic" -> "Islamic (Hijri)"
+                                "islamic-civil" -> "Islamic Civil"
+                                "islamic-umalqura" -> "Umm al-Qura"
+                                "hebrew" -> "Hebrew"
+                                "chinese" -> "Chinese"
+                                "buddhist" -> "Buddhist"
+                                "indian" -> "Indian National"
+                                "japanese" -> "Japanese"
+                                "persian" -> "Persian"
+                                "roc" -> "Minguo (ROC)"
+                                "coptic" -> "Coptic"
+                                "ethiopic" -> "Ethiopic"
+                                else -> if (language == "hi") "देश के अनुसार" else "Country default"
+                            }, color = Accent)
+                        }
+                        DropdownMenu(expanded = calendarTypeMenu, onDismissRequest = { calendarTypeMenu = false }) {
+                            listOf(
+                                "auto" to if (language == "hi") "देश के अनुसार" else "Country default",
+                                "islamic" to "Islamic (Hijri)",
+                                "islamic-civil" to "Islamic Civil",
+                                "islamic-umalqura" to "Islamic Umm al-Qura",
+                                "hebrew" to "Hebrew",
+                                "chinese" to "Chinese",
+                                "buddhist" to "Buddhist",
+                                "indian" to "Indian National",
+                                "japanese" to "Japanese",
+                                "persian" to "Persian",
+                                "roc" to "Minguo (ROC)",
+                                "coptic" to "Coptic",
+                                "ethiopic" to "Ethiopic"
+                            ).forEach { (key, label) ->
+                                DropdownMenuItem(text = { Text(label) }, onClick = {
+                                    defaultCalendarType = key
+                                    settingsPrefs.edit().putString("calendar_system", key).apply()
+                                    calendarTypeMenu = false
+                                })
+                            }
+                        }
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(if (language == "hi") "सप्ताह का पहला दिन" else "First day of week", color = Color.White, modifier = Modifier.weight(1f))
                     Box {
                         TextButton(onClick = { firstDayMenu = true }) {
@@ -977,6 +1025,45 @@ private fun SettingsDialog(
                     })
                 }
                 Divider(color = Color(0xFF34435F))
+                OutlinedButton(onClick = { resetRegionalSettingsDialog = true }, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Default.Restore, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(if (language == "hi") "क्षेत्रीय और घड़ी सेटिंग रीसेट करें" else "Reset regional and clock settings")
+                }
+                if (resetRegionalSettingsDialog) {
+                    AlertDialog(
+                        onDismissRequest = { resetRegionalSettingsDialog = false },
+                        title = { Text(if (language == "hi") "सेटिंग रीसेट करें?" else "Reset settings?") },
+                        text = { Text(if (language == "hi") "कैलेंडर प्रणाली, सप्ताह का पहला दिन और घड़ी विकल्प डिफ़ॉल्ट पर लौटेंगे। देश, भाषा और आपकी सेव की गई सामग्री नहीं हटेगी।" else "Calendar system, week start and clock options will return to defaults. Your country, language and saved content will not be deleted.") },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                settingsPrefs.edit()
+                                    .putString("calendar_system", "auto")
+                                    .putString("calendar_first_day", "auto")
+                                    .putBoolean("calendar_show_alternate", true)
+                                    .putBoolean("calendar_show_holiday_markers", true)
+                                    .putBoolean("clock_24_hour", false)
+                                    .putBoolean("clock_show_seconds", true)
+                                    .apply()
+                                defaultCalendarType = "auto"
+                                firstDaySetting = "auto"
+                                showAlternateCalendar = true
+                                showHolidayMarkers = true
+                                use24HourClock = false
+                                showSeconds = true
+                                resetRegionalSettingsDialog = false
+                            }) { Text(if (language == "hi") "रीसेट करें" else "Reset", color = Accent) }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { resetRegionalSettingsDialog = false }) {
+                                Text(if (language == "hi") "रद्द करें" else "Cancel")
+                            }
+                        },
+                        containerColor = Panel,
+                        titleContentColor = Color.White,
+                        textContentColor = Color.White
+                    )
+                }
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { privacyExpanded = !privacyExpanded }.padding(vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -1285,6 +1372,15 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
     var countrySearch by remember { mutableStateOf("") }
     var calendarSystem by remember {
         mutableStateOf(calendarPreferences.getString("calendar_system", "auto") ?: "auto")
+    }
+    DisposableEffect(calendarPreferences) {
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
+            if (key == "calendar_system") {
+                calendarSystem = prefs.getString("calendar_system", "auto") ?: "auto"
+            }
+        }
+        calendarPreferences.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { calendarPreferences.unregisterOnSharedPreferenceChangeListener(listener) }
     }
     var calendarSystemMenu by remember { mutableStateOf(false) }
     var showCalendarDetails by rememberSaveable { mutableStateOf(false) }
