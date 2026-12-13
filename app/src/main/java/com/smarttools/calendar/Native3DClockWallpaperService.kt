@@ -142,8 +142,14 @@ class Native3DClockWallpaperService : WallpaperService() {
             val ctx = context ?: return
             try {
                 if (api.eglMakeCurrent(dpy, win, win, ctx)) {
+                    val prefs = getSharedPreferences("smarttools_clock", Context.MODE_PRIVATE)
                     renderer?.timeZoneId = selectedZoneId()
-                renderer?.onDrawFrame(gl)
+                    renderer?.exportScale = prefs.getFloat("wallpaper_clock_scale", 1f).coerceIn(0.45f, 1.35f)
+                    val clockX = prefs.getFloat("wallpaper_clock_x", 0.5f).coerceIn(0.12f, 0.88f)
+                    val clockY = prefs.getFloat("wallpaper_clock_y", 0.39f).coerceIn(0.16f, 0.84f)
+                    renderer?.exportOffsetX = (clockX - 0.5f) * 2.8f
+                    renderer?.exportOffsetY = (0.5f - clockY) * 2.8f
+                    renderer?.onDrawFrame(gl)
                     api.eglSwapBuffers(dpy, win)
                 }
             } catch (_: Throwable) {
