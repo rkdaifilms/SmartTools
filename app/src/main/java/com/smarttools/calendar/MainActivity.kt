@@ -420,6 +420,10 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
         mutableStateOf(context.getSharedPreferences("smarttools_settings", android.content.Context.MODE_PRIVATE)
             .getString("app_language", countryDefaultLanguage(selectedCountryCode)) ?: countryDefaultLanguage(selectedCountryCode))
     }
+    var selectedTimeZoneId by remember {
+        mutableStateOf(context.getSharedPreferences("smarttools_settings", android.content.Context.MODE_PRIVATE)
+            .getString("selected_timezone", countryTimeZoneId(selectedCountryCode)) ?: countryTimeZoneId(selectedCountryCode))
+    }
     var appFontScale by remember {
         mutableFloatStateOf(context.getSharedPreferences("smarttools_settings", android.content.Context.MODE_PRIVATE).getFloat("font_scale", 1f).coerceIn(0.85f, 1.3f))
     }
@@ -542,18 +546,24 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
                         onOpenCompass = { toolsSelection = 0; navigateToTab(4) },
                         onOpenTranslator = { toolsSelection = 2; navigateToTab(4) }
                     )
-                    1 -> CalendarScreen(appLanguage, selectedCountryCode, onCountryChange = { code ->
+                    1 -> CalendarScreen(appLanguage, selectedCountryCode, selectedTimeZoneId, onCountryChange = { code ->
                         selectedCountryCode = code
+                        selectedTimeZoneId = countryTimeZoneId(code)
                         val nextLanguage = countryDefaultLanguage(code)
                         appLanguage = nextLanguage
                         context.getSharedPreferences("smarttools_settings", android.content.Context.MODE_PRIVATE)
-                            .edit().putString("selected_country", code).putString("app_language", nextLanguage)
+                            .edit().putString("selected_country", code).putString("selected_timezone", selectedTimeZoneId).putString("app_language", nextLanguage)
                             .putString("calendar_language", nextLanguage).putString("calendar_country", code).apply()
                         Locale.setDefault(Locale.forLanguageTag(nextLanguage))
                         ensureHourlyChimeScheduled(context)
                     })
                     2 -> CalculatorScreen(appLanguage)
-                    3 -> ClockScreen(onSpeak, appLanguage, selectedCountryCode)
+                    3 -> ClockScreen(onSpeak, appLanguage, selectedCountryCode, selectedTimeZoneId, onTimeZoneChange = { zone ->
+                        selectedTimeZoneId = zone
+                        context.getSharedPreferences("smarttools_settings", android.content.Context.MODE_PRIVATE)
+                            .edit().putString("selected_timezone", zone).apply()
+                        ensureHourlyChimeScheduled(context)
+                    })
                     else -> ToolsScreen(appLanguage, toolsSelection, selectedCountryCode)
                 }
             }
@@ -562,12 +572,20 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
             SettingsDialog(
                 language = appLanguage,
                 selectedCountryCode = selectedCountryCode,
+                selectedTimeZoneId = selectedTimeZoneId,
+                onTimeZoneChange = { zone ->
+                    selectedTimeZoneId = zone
+                    context.getSharedPreferences("smarttools_settings", android.content.Context.MODE_PRIVATE)
+                        .edit().putString("selected_timezone", zone).apply()
+                    ensureHourlyChimeScheduled(context)
+                },
                 onCountryChange = { code ->
                     selectedCountryCode = code
+                    selectedTimeZoneId = countryTimeZoneId(code)
                     val nextLanguage = countryDefaultLanguage(code)
                     appLanguage = nextLanguage
                     context.getSharedPreferences("smarttools_settings", android.content.Context.MODE_PRIVATE)
-                        .edit().putString("selected_country", code).putString("app_language", nextLanguage)
+                        .edit().putString("selected_country", code).putString("selected_timezone", selectedTimeZoneId).putString("app_language", nextLanguage)
                         .putString("calendar_language", nextLanguage).putString("calendar_country", code).apply()
                     Locale.setDefault(Locale.forLanguageTag(nextLanguage))
                     ensureHourlyChimeScheduled(context)
@@ -755,6 +773,8 @@ private fun HomeToolCard(
 private fun SettingsDialog(
     language: String,
     selectedCountryCode: String,
+    selectedTimeZoneId: String,
+    onTimeZoneChange: (String) -> Unit,
     onCountryChange: (String) -> Unit,
     fontScale: Float,
     onLanguageChange: (String) -> Unit,
@@ -1161,14 +1181,14 @@ private fun calendarStatusText(key: String, language: String, country: String = 
 }
 
 @Composable
-private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, onCountryChange: (String) -> Unit) {
+private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, selectedTimeZoneId: String, onCountryChange: (String) -> Unit) {
     val context = LocalContext.current
     val calendarPreferences = remember(context) {
         context.getSharedPreferences("smarttools_settings", android.content.Context.MODE_PRIVATE)
     }
     val calendarLocale = remember(appLanguage) { Locale.forLanguageTag(appLanguage) }
-    var month by remember(selectedCountryCode) { mutableStateOf(YearMonth.from(java.time.ZonedDateTime.now(java.time.ZoneId.of(countryTimeZoneId(selectedCountryCode))).toLocalDate())) }
-    val countryZone = remember(selectedCountryCode) { java.time.ZoneId.of(countryTimeZoneId(selectedCountryCode)) }
+    var month by remember(selectedCountryCode, selectedTimeZoneId) { mutableStateOf(YearMonth.from(java.time.ZonedDateTime.now(java.time.ZoneId.of(selectedTimeZoneId)).toLocalDate())) }
+    val countryZone = remember(selectedCountryCode, selectedTimeZoneId) { java.time.ZoneId.of(selectedTimeZoneId) }
     val today = java.time.ZonedDateTime.now(countryZone).toLocalDate()
     var selectedDate by remember { mutableStateOf(today) }
     var countryCode by remember {
@@ -1531,12 +1551,14 @@ private fun CalculatorScreen(appLanguage: String) {
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selectedCountryCode: String) {
+private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selectedCountryCode: String, selectedTimeZoneId: String, onTimeZoneChange: (String) -> Unit) {
     val clockLocale = remember(appLanguage) { Locale.forLanguageTag(appLanguage) }
-    val clockZone = remember(selectedCountryCode) { java.time.ZoneId.of(countryTimeZoneId(selectedCountryCode)) }
+    val clockZone = remember(selectedCountryCode, selectedTimeZoneId) { java.time.ZoneId.of(selectedTimeZoneId) }
     val context = LocalContext.current
     val formatter = remember(appLanguage) { java.time.format.DateTimeFormatter.ofPattern("hh:mm:ss a", Locale.forLanguageTag(appLanguage)) }
-    var now by remember(selectedCountryCode) { mutableStateOf(java.time.ZonedDateTime.now(clockZone).toLocalDateTime()) }
+    var now by remember(selectedTimeZoneId) { mutableStateOf(java.time.ZonedDateTime.now(clockZone).toLocalDateTime()) }
+    var timezoneMenu by remember { mutableStateOf(false) }
+    val timezoneChoices = remember(selectedCountryCode) { countryTimeZoneChoices(selectedCountryCode) }
     var hourlyChime by remember {
         mutableStateOf(context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE)
             .getBoolean("hourly_chime", false))
@@ -1678,7 +1700,30 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
             Modifier.fillMaxWidth().padding(18.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
+        )
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(if (appLanguage == "hi" || appLanguage == "ne") "स्थानीय समय क्षेत्र" else "Local time zone", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    Text(selectedTimeZoneId, color = Muted, fontSize = 11.sp)
+                }
+                Box {
+                    OutlinedButton(onClick = { timezoneMenu = true }) {
+                        Icon(Icons.Default.Public, contentDescription = null)
+                        Spacer(Modifier.width(6.dp))
+                        Text(if (appLanguage == "hi" || appLanguage == "ne") "शहर चुनें" else "Choose city")
+                    }
+                    DropdownMenu(expanded = timezoneMenu, onDismissRequest = { timezoneMenu = false }) {
+                        Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
+                            timezoneChoices.forEach { zoneId ->
+                                DropdownMenuItem(
+                                    text = { Text(zoneId.substringAfterLast('/').replace('_', ' '), color = Color.White) },
+                                    onClick = { onTimeZoneChange(zoneId); timezoneMenu = false }
+                                )
+                            }
+                        }
+                    }
+                }
+            } {
             Text(appText("clock_studio_title", appLanguage), color = Accent, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 3.sp)
             if (selectedClockMode == "ANALOG") {
                 MechanicalClock3DPreview(
