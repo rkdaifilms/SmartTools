@@ -16,6 +16,13 @@ class DirectionMathTest {
         assertEquals(0f, relativeBearingDegrees(90f, 450f), 0.001f)
     }
 
+    @Test fun acceptsOnlyRecentNonFutureGpsFixes() {
+        assertEquals(true, isLocationFixFresh(70_000L, 100_000L))
+        assertEquals(true, isLocationFixFresh(70_000L, 100_000L, 30_000L))
+        assertEquals(false, isLocationFixFresh(69_999L, 100_000L))
+        assertEquals(false, isLocationFixFresh(100_001L, 100_000L))
+    }
+
     @Test fun mapsHeadingsToEightPointCompass() {
         assertEquals("N", compassPoint(0f))
         assertEquals("NE", compassPoint(45f))
