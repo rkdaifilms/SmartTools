@@ -533,6 +533,12 @@ internal class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) 
         val numeric = "%02d:%02d:%02d".format(java.util.Locale.US, time.hour, time.minute, time.second)
         val hourUnit = if (time.hour == 1) "घंटा" else "घंटे"
         val words = "${hindiNumber(time.hour)} $hourUnit  •  ${hindiNumber(time.minute)} मिनट  •  ${hindiNumber(time.second)} सेकंड"
+        // Fit the complete Hindi line inside the texture so long number names do not clip.
+        val maxWordsWidth = 960f
+        val measuredWordsWidth = wordsPaint.measureText(words)
+        if (measuredWordsWidth > maxWordsWidth) {
+            wordsPaint.textSize = (wordsPaint.textSize * maxWordsWidth / measuredWordsWidth).coerceAtLeast(20f)
+        }
         canvas.drawText(numeric, 512f, 137f, numericPaint)
         canvas.drawText(words, 512f, 220f, wordsPaint)
         if (digitalTextTextureId != 0) {
