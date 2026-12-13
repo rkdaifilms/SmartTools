@@ -134,6 +134,7 @@ internal class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) 
     private val photoVerticesBuffer: FloatBuffer = ByteBuffer.allocateDirect(16 * 4)
         .order(ByteOrder.nativeOrder()).asFloatBuffer()
     private var digitalTextTextureId = 0
+    private var digitalTextTextureInitialized = false
     private var digitalTextProgram = 0
     private var digitalTextMvpHandle = 0
     private var digitalTextBuffer: FloatBuffer? = null
@@ -153,6 +154,10 @@ internal class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) 
     private var lastDigitalSecond = -1L
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
+        // GL object names belong to their EGL context; recreate textures after context loss.
+        photoTextureId = 0
+        digitalTextTextureId = 0
+        digitalTextTextureInitialized = false
         GLES20.glClearColor(0.025f, 0.035f, 0.055f, 1f)
         GLES20.glEnable(GLES20.GL_DEPTH_TEST)
         GLES20.glEnable(GLES20.GL_BLEND)
@@ -545,19 +550,23 @@ internal class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) 
         }
         canvas.drawText(numeric, 512f, 137f, numericPaint)
         canvas.drawText(words, 512f, 220f, wordsPaint)
-        if (digitalTextTextureId != 0) {
-            GLES20.glDeleteTextures(1, intArrayOf(digitalTextTextureId), 0)
-            digitalTextTextureId = 0
+        if (digitalTextTextureId == 0) {
+            val ids = IntArray(1)
+            GLES20.glGenTextures(1, ids, 0)
+            digitalTextTextureId = ids[0]
         }
-        val ids = IntArray(1)
-        GLES20.glGenTextures(1, ids, 0)
-        digitalTextTextureId = ids[0]
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, digitalTextTextureId)
-        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
-        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
-        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
-        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
-        GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bitmap, 0)
+        if (!digitalTextTextureInitialized) {
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
+            GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bitmap, 0)
+            digitalTextTextureInitialized = true
+        } else {
+            // Reuse the existing GPU texture; update its pixels without reallocating it.
+            GLUtils.texSubImage2D(GLES20.GL_TEXTURE_2D, 0, 0, 0, bitmap)
+        }
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, 0)
         bitmap.recycle()
     }
