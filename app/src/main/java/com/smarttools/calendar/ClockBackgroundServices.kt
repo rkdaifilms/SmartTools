@@ -890,18 +890,21 @@ fun ensureHourlyChimeScheduled(context: Context) {
     if (!prefs.getBoolean("hourly_chime", false)) return
     val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarmManager.canScheduleExactAlarms()) return
+
     val intent = Intent(context, HourlyChimeReceiver::class.java)
     val pending = PendingIntent.getBroadcast(
         context, 7301, intent,
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )
     val selectedZone = selectedClockZone(context)
-    val nextHour = ZonedDateTime.now(selectedZone).toLocalDateTime().withMinute(0).withSecond(0).withNano(0).plusHours(1)
-    alarmManager.setExactAndAllowWhileIdle(
-        AlarmManager.RTC_WAKEUP,
-        nextHour.atZone(selectedZone).toInstant().toEpochMilli(),
-        pending
-    )
+    val triggerAtMillis = nextHourlyChimeInstant(ZonedDateTime.now(selectedZone)).toEpochMilli()
+
+    // Keep the hourly alarm alive if exact-alarm access is revoked between checks.
+    runCatching {
+        alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pending)
+    }.recoverCatching {
+        alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pending)
+    }
 }
 
 class HourlyChimeReceiver : BroadcastReceiver() {
