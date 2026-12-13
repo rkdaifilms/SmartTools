@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.BitmapFactory
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.service.wallpaper.WallpaperService
 import android.view.SurfaceHolder
 import javax.microedition.khronos.egl.EGL10
@@ -34,8 +35,10 @@ class Native3DClockWallpaperService : WallpaperService() {
             override fun run() {
                 if (!visible) return
                 drawFrame()
-                // Keep the mechanical gears and sweeping hands smooth while visible (about 30 FPS).
-                handler.postDelayed(this, 33L)
+                // Reduce refresh rate in Android battery-saver mode; stop entirely when hidden.
+                val powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
+                val frameDelayMs = if (powerManager.isPowerSaveMode) 100L else 33L
+                handler.postDelayed(this, frameDelayMs)
             }
         }
 
@@ -44,8 +47,10 @@ class Native3DClockWallpaperService : WallpaperService() {
             width = w.coerceAtLeast(1)
             height = h.coerceAtLeast(1)
             releaseEgl()
-            createEgl(holder)
-            drawFrame()
+            if (visible) {
+                createEgl(holder)
+                drawFrame()
+            }
         }
 
         override fun onVisibilityChanged(isVisible: Boolean) {
@@ -53,7 +58,8 @@ class Native3DClockWallpaperService : WallpaperService() {
             handler.removeCallbacks(drawTask)
             if (visible) {
                 if (surface == null) createEgl(surfaceHolder)
-                handler.post(drawTask)
+                drawFrame()
+                handler.postDelayed(drawTask, 33L)
             }
         }
 
