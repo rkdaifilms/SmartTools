@@ -138,7 +138,9 @@ internal class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) 
     private var digitalTextProgram = 0
     private var digitalTextMvpHandle = 0
     private var digitalTextBuffer: FloatBuffer? = null
-    private var photoBitmap: Bitmap? = null
+    // Keep only image dimensions after upload; the decoded bitmap can be released.
+    private var photoWidth = 0
+    private var photoHeight = 0
     private var surfaceWidth = 1
     private var surfaceHeight = 1
     private var position = 0
@@ -276,29 +278,46 @@ internal class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) 
 
     /** Upload the selected photo while the wallpaper EGL context is current. */
     fun setBackgroundPhoto(bitmap: Bitmap?) {
-        photoBitmap = bitmap
         if (photoTextureId != 0) {
             GLES20.glDeleteTextures(1, intArrayOf(photoTextureId), 0)
             photoTextureId = 0
         }
+        photoWidth = 0
+        photoHeight = 0
         if (bitmap == null || bitmap.isRecycled) return
-        val ids = IntArray(1)
-        GLES20.glGenTextures(1, ids, 0)
-        photoTextureId = ids[0]
-        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, photoTextureId)
-        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
-        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
-        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
-        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
-        GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bitmap, 0)
-        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, 0)
+
+        photoWidth = bitmap.width
+        photoHeight = bitmap.height
+        try {
+            val ids = IntArray(1)
+            GLES20.glGenTextures(1, ids, 0)
+            photoTextureId = ids[0]
+            check(photoTextureId != 0) { "Unable to allocate wallpaper photo texture" }
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, photoTextureId)
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
+            GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bitmap, 0)
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, 0)
+        } catch (error: Throwable) {
+            photoWidth = 0
+            photoHeight = 0
+            if (photoTextureId != 0) {
+                GLES20.glDeleteTextures(1, intArrayOf(photoTextureId), 0)
+                photoTextureId = 0
+            }
+            throw error
+        } finally {
+            // The GPU texture now owns the pixels needed for drawing; release the CPU copy.
+            if (!bitmap.isRecycled) bitmap.recycle()
+        }
     }
 
     private fun drawBackgroundPhoto() {
-        if (photoTextureId == 0 || photoBitmap == null) return
-        val bitmap = photoBitmap ?: return
+        if (photoTextureId == 0 || photoWidth <= 0 || photoHeight <= 0) return
         val screenAspect = surfaceWidth.toFloat() / surfaceHeight.coerceAtLeast(1)
-        val imageAspect = bitmap.width.toFloat() / bitmap.height.coerceAtLeast(1)
+        val imageAspect = photoWidth.toFloat() / photoHeight.coerceAtLeast(1)
         var u0 = 0f
         var u1 = 1f
         var vTop = 0f
