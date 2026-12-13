@@ -535,7 +535,7 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
                     }
                 }
             }
-            Text(locationStatus, color = if (currentLocation == null || !trackingEnabled) WorldGold else Color(0xFF75D69A), fontSize = 12.sp, softWrap = true)
+            Text(locationStatus, color = if (locationFix == null || !trackingEnabled) WorldGold else Color(0xFF75D69A), fontSize = 12.sp, softWrap = true)
             fun searchDestination(searchText: String = query) {
                 val searchTerm = searchText.trim()
                 if (searchTerm.isBlank() || searching) return
@@ -636,9 +636,6 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
                         softWrap = true
                     )
                     if (bearing != null) Text(appText("bearing_note", language).replace("{bearing}", bearing.toInt().toString()), color = WorldMuted, fontSize = 11.sp)
-                    if (compassAccuracy <= SensorManager.SENSOR_STATUS_ACCURACY_LOW) {
-                        Text("कंपास को 8 की आकृति में धीरे-धीरे घुमाकर कैलिब्रेट करें।", color = WorldGold, fontSize = 11.sp)
-                    }
                 }
             }
             Text(appText("compass_note", language), color = WorldMuted, fontSize = 11.sp)
@@ -663,12 +660,9 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
                     enabled = internetAvailable,
                     onClick = {
                         val place = destination ?: return@OutlinedButton
-                        val origin = currentLocation
-                        val navigationUri = if (origin != null) {
-                            android.net.Uri.parse("google.navigation:q=${place.lat},${place.lon}&mode=d")
-                        } else {
-                            android.net.Uri.parse("google.navigation:q=${place.lat},${place.lon}&mode=d")
-                        }
+                        // Use only a fresh fix as the fallback route origin; never route from stale coordinates.
+                        val origin = locationFix
+                        val navigationUri = android.net.Uri.parse("google.navigation:q=${place.lat},${place.lon}&mode=d")
                         val navigationIntent = android.content.Intent(android.content.Intent.ACTION_VIEW, navigationUri)
                         val opened = runCatching { context.startActivity(navigationIntent) }.isSuccess
                         if (!opened) {
