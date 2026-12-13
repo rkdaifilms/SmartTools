@@ -269,6 +269,9 @@ fun shiftCalendarMonth(
  * Builds a complete Bikram Sambat month. Each cell retains its Gregorian date
  * for reminders and holiday matching while displaying the actual BS day.
  */
+private fun NepaliDate.asGregorianLocalDate(): LocalDate =
+    LocalDate.of(gregorianYear, gregorianMonth, gregorianDay)
+
 fun buildNepaliCalendarMonth(
     anchorDate: LocalDate,
     firstDayIso: Int,
@@ -280,14 +283,14 @@ fun buildNepaliCalendarMonth(
     val firstDayOrdinal = if (firstDayIso.coerceIn(1, 7) == 7) 0 else firstDayIso.coerceIn(1, 7)
     val offset = (firstBs.dayOfWeek.ordinal - firstDayOrdinal + 7) % 7
     val cellCount = ((offset + range.size + 6) / 7) * 7
-    val dates = range.map { it.toLocalDate() }
+    val dates = range.map { it.asGregorianLocalDate() }
     val cells = (0 until cellCount).map { index ->
         val dayIndex = index - offset
         if (dayIndex !in range.indices) {
             CalendarMonthCell(null, null)
         } else {
             val bsDate = range[dayIndex]
-            CalendarMonthCell(bsDate.toLocalDate(), bsDate.dayOfMonth)
+            CalendarMonthCell(bsDate.asGregorianLocalDate(), bsDate.dayOfMonth)
         }
     }
     val weekdays = (0 until 7).map { index ->
@@ -299,7 +302,7 @@ fun buildNepaliCalendarMonth(
         title = title,
         weekdays = weekdays,
         cells = cells,
-        firstDate = firstBs.toLocalDate(),
+        firstDate = firstBs.asGregorianLocalDate(),
         dates = dates
     )
 }
@@ -308,5 +311,5 @@ fun buildNepaliCalendarMonth(
 fun shiftNepaliCalendarMonth(anchorDate: LocalDate, amount: Int): LocalDate {
     val firstBs = NepaliDate.ofGregorian(anchorDate.year, anchorDate.monthValue, anchorDate.dayOfMonth)
         .firstDayOfMonth()
-    return firstBs.plusMonths(amount.toLong()).firstDayOfMonth().toLocalDate()
+    return firstBs.plusMonths(amount.toLong()).firstDayOfMonth().asGregorianLocalDate()
 }
