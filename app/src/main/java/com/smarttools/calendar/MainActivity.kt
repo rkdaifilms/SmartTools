@@ -789,6 +789,9 @@ private fun SettingsDialog(
     }
     var hourlyChimeEnabled by remember { mutableStateOf(clockPrefs.getBoolean("hourly_chime", false)) }
     var chimeSettingsStatus by remember { mutableStateOf("") }
+    val reminderStore = remember(settingsContext) { CalendarReminderStore(settingsContext) }
+    var reminderCount by remember { mutableIntStateOf(reminderStore.getAll().size) }
+    var clearRemindersDialog by remember { mutableStateOf(false) }
     var privacyExpanded by remember { mutableStateOf(false) }
     var aboutExpanded by remember { mutableStateOf(false) }
     // Show every ISO country with its flag and the language selected for that country.
@@ -1056,6 +1059,32 @@ private fun SettingsDialog(
                             chimeSettingsStatus = if (language == "hi") "हर घंटे अलार्म चालू है" else "Hourly alarm enabled"
                         }
                     })
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(if (language == "hi") "कैलेंडर रिमाइंडर" else "Calendar reminders", color = Color.White)
+                        Text(if (language == "hi") "$reminderCount सेव रिमाइंडर" else "$reminderCount saved reminders", color = Muted, fontSize = 11.sp)
+                    }
+                    TextButton(onClick = { clearRemindersDialog = true }, enabled = reminderCount > 0) {
+                        Text(if (language == "hi") "सभी हटाएँ" else "Clear all", color = if (reminderCount > 0) Accent else Muted)
+                    }
+                }
+                if (clearRemindersDialog) {
+                    AlertDialog(
+                        onDismissRequest = { clearRemindersDialog = false },
+                        title = { Text(if (language == "hi") "सभी रिमाइंडर हटाएँ?" else "Clear all reminders?") },
+                        text = { Text(if (language == "hi") "सभी सेव कैलेंडर रिमाइंडर हटेंगे और उनके लंबित अलार्म रद्द होंगे।" else "All saved calendar reminders will be deleted and their pending alarms cancelled.") },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                reminderStore.deleteAll()
+                                reminderCount = 0
+                                clearRemindersDialog = false
+                            }) { Text(if (language == "hi") "हटाएँ" else "Clear all") }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { clearRemindersDialog = false }) { Text(if (language == "hi") "रद्द करें" else "Cancel") }
+                        }
+                    )
                 }
                 OutlinedButton(onClick = {
                     val intent = Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(
