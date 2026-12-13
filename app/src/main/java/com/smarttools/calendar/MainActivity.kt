@@ -2432,7 +2432,7 @@ private fun ToolsScreen(language: String, initialTool: Int = 0, selectedCountryC
     var selectedTool by rememberSaveable(initialTool) { mutableIntStateOf(initialTool.coerceIn(0, 2)) }
     var amount by remember { mutableStateOf("1") }
     var from by remember { mutableStateOf("USD") }
-    var to by remember { mutableStateOf("NPR") }
+    var to by remember(selectedCountryCode) { mutableStateOf(countryDefaultCurrency(selectedCountryCode)) }
     var result by remember { mutableStateOf<String?>(null) }
     var rateDate by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
