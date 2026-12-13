@@ -924,9 +924,10 @@ class HourlyChimeReceiver : BroadcastReceiver() {
                 var language = engine.setLanguage(appLocale)
                 var phrase = spokenTime
                 if (language == TextToSpeech.LANG_MISSING_DATA || language == TextToSpeech.LANG_NOT_SUPPORTED) {
-                    language = engine.setLanguage(appLocale)
+                    // Fall back to a known default voice instead of retrying the same unsupported locale.
+                    language = engine.setLanguage(Locale.US)
                     phrase = "The time is " + ZonedDateTime.now(selectedZone).toLocalDateTime()
-                        .format(java.time.format.DateTimeFormatter.ofPattern("hh:mm:ss a", appLocale))
+                        .format(java.time.format.DateTimeFormatter.ofPattern("hh:mm:ss a", Locale.US))
                 }
                 if (language == TextToSpeech.LANG_MISSING_DATA || language == TextToSpeech.LANG_NOT_SUPPORTED) {
                     engine.shutdown()
