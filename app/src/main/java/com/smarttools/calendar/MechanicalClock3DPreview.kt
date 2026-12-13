@@ -433,13 +433,19 @@ internal class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) 
         // Draw the gallery photo only inside the circular dial, beneath all dial details.
         drawDialPhoto()
         draw("dialEngraving", 0f, 0f, 0f, 0f, 1f)
-        // A compact three-gear train turns in alternating directions with tooth-count ratios.
-        draw("trainGear0", elapsed * 9f, -.22f, .34f, .19f, 1f)
-        draw("trainHub0", 0f, -.22f, .34f, .205f, 1f)
-        draw("trainGear1", -elapsed * (9f * 12f / 14f), 0f, .34f, .19f, 1f)
-        draw("trainHub1", 0f, 0f, .34f, .205f, 1f)
-        draw("trainGear2", elapsed * 9f, .22f, .34f, .19f, 1f)
-        draw("trainHub2", 0f, .22f, .34f, .205f, 1f)
+        // Each design gets a family-specific gear arrangement and a model-specific
+        // tooth train. Adjacent gears counter-rotate with ratios derived from tooth counts.
+        val gearPositions = gearTrainPositions(spec)
+        var gearSpeed = 9f
+        var previousTeeth = gearTrainTeeth(spec, 0)
+        for (i in gearPositions.indices) {
+            val (gx, gy) = gearPositions[i]
+            val teeth = gearTrainTeeth(spec, i)
+            if (i > 0) gearSpeed = -gearSpeed * previousTeeth / teeth.toFloat()
+            draw("modelTrainGear$i", elapsed * gearSpeed, gx, gy, .19f, 1f)
+            draw("modelTrainHub$i", 0f, gx, gy, .205f, 1f)
+            previousTeeth = teeth
+        }
         // Fine guilloche engraving rotates slowly as a decorative mechanical dial detail.
         draw("guilloche", elapsed * (if (spec.layoutCode % 2 == 0) 0.18f else -0.18f), 0f, 0f, 0f, 1f)
         // Every catalogue entry receives its own family-specific 3D dial architecture.
@@ -509,15 +515,15 @@ internal class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) 
         meshes["inner"] = ring(.78f, .73f, .015f, floatArrayOf(.58f,.39f,.17f,1f))
         meshes["innerBevel"] = ring(.738f, .718f, .052f, floatArrayOf(.91f,.75f,.48f,1f))
         meshes["gear"] = gearRing(.70f, .63f, .075f, spec.gearCount.coerceIn(6, 24))
-        // Three individually modeled brass gears form a visible, counter-rotating train.
+        // Build the exact gear count, placement and tooth pattern for this model.
         val trainGold = floatArrayOf(.88f,.61f,.27f,1f)
         val trainDark = floatArrayOf(.25f,.16f,.075f,1f)
-        meshes["trainGear0"] = gearRing(.105f, .068f, .19f, 12)
-        meshes["trainGear1"] = gearRing(.105f, .068f, .19f, 14)
-        meshes["trainGear2"] = gearRing(.105f, .068f, .19f, 12)
-        meshes["trainHub0"] = disc(.031f, .205f, trainGold)
-        meshes["trainHub1"] = disc(.031f, .205f, trainDark)
-        meshes["trainHub2"] = disc(.031f, .205f, trainGold)
+        val trainPositions = gearTrainPositions(spec)
+        for (i in trainPositions.indices) {
+            val teeth = gearTrainTeeth(spec, i)
+            meshes["modelTrainGear$i"] = gearRing(.078f, .050f, .19f, teeth)
+            meshes["modelTrainHub$i"] = disc(.023f, .205f, if (i % 2 == 0) trainGold else trainDark)
+        }
         val extraRings = spec.ringCount.coerceIn(2, 6)
         for (i in 0 until extraRings) {
             val outerRadius = .88f - i * .105f
@@ -845,6 +851,50 @@ internal class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) 
             quad(a + Math.PI / 4.0 + Math.PI / 2.0)
         }
         return mesh(heads) to mesh(slots)
+    }
+
+    /** Model-specific gear train positions: five distinct mechanical grammars. */
+    private fun gearTrainPositions(spec: ClockModelSpec): List<Pair<Float, Float>> {
+        val family = (spec.layoutCode / 40).coerceIn(0, 4)
+        val variant = spec.layoutCode % 40
+        val count = 3 + variant % 3
+        val phase = variant * .11
+        return when (family) {
+            0 -> List(count) { i ->
+                val a = phase + i * Math.PI * 2.0 / count
+                (.205f * cos(a).toFloat()) to (.205f * sin(a).toFloat())
+            }
+            1 -> List(count) { i ->
+                val a = phase + i * Math.PI * 2.0 / count
+                (.22f * cos(a).toFloat()) to (.22f * sin(a).toFloat())
+            }
+            2 -> List(count) { i ->
+                val x = (i - (count - 1) / 2f) * .145f
+                val y = if (i % 2 == 0) -.055f else .055f
+                x to y
+            }
+            3 -> List(count) { i ->
+                val x = (i - (count - 1) / 2f) * .145f
+                0f to x
+            }
+            else -> List(count) { i ->
+                val a = phase + i * Math.PI * 2.0 / count
+                (.235f * cos(a).toFloat()) to (.235f * sin(a).toFloat())
+            }
+        }
+    }
+
+    /** Tooth counts vary per gear; adjacent angular speeds use the proper ratio. */
+    private fun gearTrainTeeth(spec: ClockModelSpec, gearIndex: Int): Int {
+        val family = (spec.layoutCode / 40).coerceIn(0, 4)
+        val seed = spec.layoutCode * 7 + gearIndex * 11 + family * 13
+        return when (family) {
+            0 -> 10 + seed % 9
+            1 -> 12 + seed % 7
+            2 -> 9 + seed % 10
+            3 -> 14 + seed % 11
+            else -> 11 + seed % 12
+        }
     }
 
     /** Family-specific radial profile used by the outer case, side wall and bezel. */
