@@ -1620,6 +1620,7 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
         )
     }
     var photoStatus by remember { mutableStateOf("") }
+    var showPhotoEditor by remember { mutableStateOf(false) }
     val photoPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
@@ -1640,6 +1641,10 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
                 photoPanX = 0f
                 photoPanY = 0f
                 photoStatus = appText("photo_saved", appLanguage)
+                draftClockScale = wallpaperClockScale
+                draftClockX = wallpaperClockX
+                draftClockY = wallpaperClockY
+                showPhotoEditor = true
             }.onFailure {
                 photoStatus = appText("photo_save_failed", appLanguage)
             }
@@ -1790,7 +1795,6 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
                     Modifier.fillMaxWidth().padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text(appText("clock_design", appLanguage), color = Accent, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(selected = selectedClockMode == "ANALOG", onClick = {
                             selectedClockMode = "ANALOG"
@@ -1803,136 +1807,116 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
                                 .edit().putString("clock_mode", "DIGITAL").apply()
                         }, label = { Text(appText("digital", appLanguage)) })
                     }
-                    Text(appText("photo_clock", appLanguage), color = Color.White, fontWeight = FontWeight.SemiBold)
-                    if (clockPhotoUri != null) {
-                        OutlinedButton(
-                            onClick = { photoEditMode = !photoEditMode },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Icon(if (photoEditMode) Icons.Default.Lock else Icons.Default.Edit, contentDescription = null)
-                            Spacer(Modifier.width(8.dp))
-                            Text(appText(if (photoEditMode) "photo_edit_lock" else "photo_edit_unlock", appLanguage))
-                        }
-                        Text(
-                            appText(if (photoEditMode) "photo_edit_active" else "photo_locked", appLanguage),
-                            color = if (photoEditMode) Accent else Muted, fontSize = 11.sp
-                        )
-                        Box(
-                            Modifier.fillMaxWidth().aspectRatio(1.35f)
-                                .clip(RoundedCornerShape(18.dp))
-                                .background(Color(0xFF101827))
-                                .pointerInput(clockPhotoUri, photoEditMode) {
-                                    if (photoEditMode) detectTransformGestures { _, pan, zoomChange, _ ->
-                                        photoZoom = (photoZoom * zoomChange).coerceIn(1f, 4f)
-                                        photoPanX = (photoPanX + pan.x).coerceIn(-size.width.toFloat(), size.width.toFloat())
-                                        photoPanY = (photoPanY + pan.y).coerceIn(-size.height.toFloat(), size.height.toFloat())
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        wallpaperStyles.forEach { (key, _) ->
+                            val active = selectedWallpaperStyle == key
+                            Box(
+                                Modifier.size(42.dp)
+                                    .clip(CircleShape)
+                                    .background(if (active) Accent.copy(alpha = .22f) else Color(0xFF18243A))
+                                    .border(if (active) 2.dp else 1.dp, if (active) Accent else Color(0xFF52627D), CircleShape)
+                                    .clickable {
+                                        selectedWallpaperStyle = key
                                         context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE)
-                                            .edit().putFloat("photo_zoom", photoZoom)
-                                            .putFloat("photo_pan_x", photoPanX)
-                                            .putFloat("photo_pan_y", photoPanY).apply()
-                                    }
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            AsyncImage(
-                                model = clockPhotoUri,
-                                contentDescription = "Selected clock background photo",
-                                modifier = Modifier.fillMaxSize().graphicsLayer {
-                                    scaleX = photoZoom
-                                    scaleY = photoZoom
-                                    translationX = photoPanX
-                                    translationY = photoPanY
-                                },
-                                contentScale = ContentScale.Crop
-                            )
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                modifier = Modifier.background(Color.Black.copy(alpha = 0.32f), RoundedCornerShape(12.dp))
-                                    .padding(horizontal = 14.dp, vertical = 8.dp)
+                                            .edit().putString("wallpaper_style", key).apply()
+                                    },
+                                contentAlignment = Alignment.Center
                             ) {
-                                Text(now.format(formatter), color = Color(0xFFFFD778), fontSize = 25.sp, fontWeight = FontWeight.Bold)
-                                Text(now.format(java.time.format.DateTimeFormatter.ofPattern("EEE, dd MMM", clockLocale)),
-                                    color = Color.White, fontSize = 11.sp)
+                                Icon(Icons.Default.AccessTime, contentDescription = null,
+                                    tint = if (active) Accent else Color.White, modifier = Modifier.size(21.dp))
                             }
                         }
-                        OutlinedButton(
-                            onClick = {
-                                photoZoom = 1f
-                                photoPanX = 0f
-                                photoPanY = 0f
-                                context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE)
-                                    .edit().putFloat("photo_zoom", 1f).putFloat("photo_pan_x", 0f).putFloat("photo_pan_y", 0f).apply()
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        ) { Text(appText("reset_photo", appLanguage)) }
-                    } else {
                         Box(
-                            Modifier.fillMaxWidth().height(150.dp)
-                                .clip(RoundedCornerShape(18.dp)).background(Color(0xFF101827)),
+                            Modifier.size(42.dp).clip(CircleShape)
+                                .background(Accent).clickable {
+                                    photoPicker.launch(
+                                        androidx.activity.result.PickVisualMediaRequest(
+                                            ActivityResultContracts.PickVisualMedia.ImageOnly
+                                        )
+                                    )
+                                },
                             contentAlignment = Alignment.Center
                         ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Icon(Icons.Default.PhotoLibrary, null, tint = Accent, modifier = Modifier.size(34.dp))
-                                Text(appText("no_photo", appLanguage), color = Muted, fontSize = 12.sp)
+                            Icon(Icons.Default.Add, contentDescription = "Choose photo",
+                                tint = Color(0xFF101827), modifier = Modifier.size(25.dp))
+                        }
+                    }
+                    if (showPhotoEditor && clockPhotoUri != null) {
+                        Column(
+                            Modifier.fillMaxWidth().background(Color(0xFF101827), RoundedCornerShape(18.dp)).padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            InteractiveClockWallpaperPreview(
+                                photoUri = clockPhotoUri,
+                                style = selectedWallpaperStyle,
+                                now = now,
+                                clockX = draftClockX,
+                                clockY = draftClockY,
+                                clockScale = draftClockScale,
+                                onTransform = { x, y, scale ->
+                                    draftClockX = x
+                                    draftClockY = y
+                                    draftClockScale = scale
+                                }
+                            )
+                            Text(if (appLanguage == "hi") "घड़ी का आकार" else "Clock size",
+                                color = Color.White, fontWeight = FontWeight.SemiBold)
+                            Slider(
+                                value = draftClockScale,
+                                onValueChange = { draftClockScale = it },
+                                valueRange = 0.45f..1.35f
+                            )
+                            Text(if (appLanguage == "hi") "वॉलपेपर कहाँ लगाना है?" else "Choose wallpaper destination",
+                                color = Color.White, fontWeight = FontWeight.SemiBold)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                FilterChip(
+                                    selected = wallpaperTarget == "LOCK",
+                                    onClick = { wallpaperTarget = "LOCK" },
+                                    label = { Text(if (appLanguage == "hi") "Lock Screen" else "Lock Screen") }
+                                )
+                                FilterChip(
+                                    selected = wallpaperTarget == "HOME",
+                                    onClick = { wallpaperTarget = "HOME" },
+                                    label = { Text(if (appLanguage == "hi") "Home Screen" else "Home Screen") }
+                                )
+                                FilterChip(
+                                    selected = wallpaperTarget == "BOTH",
+                                    onClick = { wallpaperTarget = "BOTH" },
+                                    label = { Text(if (appLanguage == "hi") "दोनों" else "Both") }
+                                )
+                            }
+                            Button(
+                                onClick = {
+                                    val prefs = context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE)
+                                    wallpaperClockScale = draftClockScale
+                                    wallpaperClockX = draftClockX
+                                    wallpaperClockY = draftClockY
+                                    prefs.edit()
+                                        .putString("wallpaper_target", wallpaperTarget)
+                                        .putFloat("wallpaper_clock_scale", draftClockScale)
+                                        .putFloat("wallpaper_clock_x", draftClockX)
+                                        .putFloat("wallpaper_clock_y", draftClockY)
+                                        .putString("wallpaper_style", selectedWallpaperStyle)
+                                        .apply()
+                                    val intent = Intent(android.app.WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).apply {
+                                        putExtra(android.app.WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT,
+                                            android.content.ComponentName(context, Native3DClockWallpaperService::class.java))
+                                    }
+                                    runCatching { context.startActivity(intent) }
+                                        .onFailure { wallpaperActionStatus = appText("wallpaper_open_failed", appLanguage) }
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Icon(Icons.Default.Wallpaper, null)
+                                Spacer(Modifier.width(8.dp))
+                                Text(if (appLanguage == "hi") "Set Wallpaper" else "Set Wallpaper")
                             }
                         }
                     }
-                    Button(
-                        onClick = {
-                            photoPicker.launch(
-                                androidx.activity.result.PickVisualMediaRequest(
-                                    ActivityResultContracts.PickVisualMedia.ImageOnly
-                                )
-                            )
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(Icons.Default.PhotoLibrary, null)
-                        Spacer(Modifier.width(8.dp))
-                        Text(appText(if (clockPhotoUri == null) "pick_photo" else "change_photo", appLanguage))
-                    }
-                    if (clockPhotoUri != null) {
-                        TextButton(
-                            onClick = {
-                                runCatching { java.io.File(context.filesDir, "smarttools_clock_face.jpg").delete() }
-                                clockPhotoUri = null
-                                context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE)
-                                    .edit().remove("clock_photo_uri").remove("clock_photo_file").apply()
-                                photoStatus = appText("photo_deleted", appLanguage)
-                            },
-                            modifier = Modifier.align(Alignment.End)
-                        ) { Text(appText("delete_photo", appLanguage), color = Muted) }
-                    }
-                    if (photoStatus.isNotBlank()) Text(photoStatus, color = if (photoStatus == appText("photo_save_failed", appLanguage)) Color(0xFFFF8A80) else Accent, fontSize = 12.sp)
-                    Divider(color = Color(0xFF52627D).copy(alpha = .55f))
-                    Text(appText("choose_theme", appLanguage), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                    OutlinedTextField(
-                        value = wallpaperThemeSearch,
-                        onValueChange = { wallpaperThemeSearch = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        placeholder = { Text("Search 200 unique clock models", color = Muted) },
-                        colors = smartInputColors()
-                    )
-                    Text("Selected: " + (wallpaperStyles.firstOrNull { it.first == selectedWallpaperStyle }?.second ?: selectedWallpaperStyle), color = Accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                    androidx.compose.foundation.layout.FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        wallpaperStyles.filter { it.second.contains(wallpaperThemeSearch, ignoreCase = true) }.forEach { (key, label) ->
-                            FilterChip(
-                                selected = selectedWallpaperStyle == key,
-                                onClick = {
-                                    selectedWallpaperStyle = key
-                                    context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE)
-                                        .edit().putString("wallpaper_style", key).apply()
-                                },
-                                label = { Text(label) }
-                            )
-                        }
-                    }
-                }
             }
             OutlinedButton(
                 onClick = { showWallpaperSetupHelp = true },
