@@ -2481,10 +2481,19 @@ private fun InteractiveClockWallpaperPreview(
             .background(Brush.linearGradient(listOf(Color(0xFF101A2B), Color(0xFF050811))))
             .pointerInput(Unit) {
                 detectTransformGestures { _, pan, zoom, _ ->
+                    val nextScale = (latestScale * zoom).coerceIn(0.45f, 1.35f)
+                    // Keep the complete clock face inside the preview while dragging.
+                    // Use the preview's real aspect ratio so portrait and landscape
+                    // layouts get the same visual edge clearance.
+                    val minDimension = minOf(size.width, size.height).toFloat()
+                    val edgeX = (0.235f * 1.08f * nextScale * minDimension /
+                        size.width.coerceAtLeast(1) + 0.015f).coerceAtMost(0.48f)
+                    val edgeY = (0.235f * 1.08f * nextScale * minDimension /
+                        size.height.coerceAtLeast(1) + 0.015f).coerceAtMost(0.48f)
                     latestTransform(
-                        (latestX + pan.x / size.width.coerceAtLeast(1)).coerceIn(0.12f, 0.88f),
-                        (latestY + pan.y / size.height.coerceAtLeast(1)).coerceIn(0.16f, 0.84f),
-                        (latestScale * zoom).coerceIn(0.45f, 1.35f)
+                        (latestX + pan.x / size.width.coerceAtLeast(1)).coerceIn(edgeX, 1f - edgeX),
+                        (latestY + pan.y / size.height.coerceAtLeast(1)).coerceIn(edgeY, 1f - edgeY),
+                        nextScale
                     )
                 }
             }
