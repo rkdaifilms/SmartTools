@@ -23,3 +23,10 @@ internal fun compassPoint(heading: Float): String {
         else -> "NW"
     }
 }
+
+
+/** A GPS fix is usable for live compass correction only while its timestamp is recent. */
+internal fun isLocationFixFresh(fixTimeMillis: Long, nowMillis: Long, maxAgeMillis: Long = 30_000L): Boolean {
+    val age = nowMillis - fixTimeMillis
+    return age in 0L..maxAgeMillis
+}
