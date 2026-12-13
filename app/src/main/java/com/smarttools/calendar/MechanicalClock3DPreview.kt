@@ -410,15 +410,15 @@ internal class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) 
         draw("bezelHighlight", 0f, 0f, 0f, 0f, 1f)
         draw("caseScrews", 0f, 0f, 0f, 0f, 1f)
         draw("caseScrewSlots", 0f, 0f, 0f, 0f, 1f)
-        val crown = crownPosition(spec)
-        draw("modelCrown", elapsed * (if (spec.layoutCode % 2 == 0) 2.4f else -2.4f), crown.first, crown.second, .16f, 1f)
-        draw("modelCrownHub", 0f, crown.first, crown.second, .18f, 1f)
         val frameTime = exportTime
         val zone = runCatching { ZoneId.of(timeZoneId ?: ZoneId.systemDefault().id) }
             .getOrDefault(ZoneId.systemDefault())
         val now = frameTime?.atZone(zone)?.toInstant()?.toEpochMilli() ?: System.currentTimeMillis()
         val elapsed = now / 1000f
         val motion = spec.motionProfile.coerceIn(0, 22) + 1
+        val crown = crownPosition(spec)
+        draw("modelCrown", elapsed * (if (spec.layoutCode % 2 == 0) 2.4f else -2.4f), crown.first, crown.second, .16f, 1f)
+        draw("modelCrownHub", 0f, crown.first, crown.second, .18f, 1f)
         draw("outer", sin(elapsed * 0.025f) * 0.8f, 0f, 0f, 0f, 1f)
         draw("inner", -sin(elapsed * 0.035f) * 1.1f, 0f, 0f, 0f, 1f)
         draw("innerBevel", 0f, 0f, 0f, 0f, 1f)
