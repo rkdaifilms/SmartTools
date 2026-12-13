@@ -2482,6 +2482,8 @@ private fun TranslatorCard(language: String) {
     var error by remember { mutableStateOf(false) }
     var conversationMode by remember { mutableStateOf(true) }
     var activeSide by remember { mutableStateOf("A") }
+    var speechSourceCode by remember { mutableStateOf("en") }
+    var speechTargetCode by remember { mutableStateOf("hi") }
     val context = LocalContext.current
     val ttsReady = remember { mutableStateOf(false) }
     val tts = remember(context) { TextToSpeech(context) { ttsReady.value = it == TextToSpeech.SUCCESS } }
@@ -2607,15 +2609,15 @@ private fun TranslatorCard(language: String) {
         if (result.resultCode == Activity.RESULT_OK && !spoken.isNullOrBlank()) {
             if (activeSide == "A") {
                 sourceText = spoken
-                translateTurn(spoken, sourceCode, targetCode) { translated ->
+                translateTurn(spoken, speechSourceCode, speechTargetCode) { translated ->
                     sourceOutput = translated
-                    speakTranslated(translated, targetCode)
+                    speakTranslated(translated, speechTargetCode)
                 }
             } else {
                 targetText = spoken
-                translateTurn(spoken, targetCode, sourceCode) { translated ->
+                translateTurn(spoken, speechTargetCode, speechSourceCode) { translated ->
                     targetOutput = translated
-                    speakTranslated(translated, sourceCode)
+                    speakTranslated(translated, speechSourceCode)
                 }
             }
         } else {
@@ -2636,7 +2638,9 @@ private fun TranslatorCard(language: String) {
     }
     fun startVoiceInput(side: String) {
         activeSide = side
-        val spokenLanguage = if (side == "A") sourceCode else targetCode
+        speechSourceCode = sourceCode
+        speechTargetCode = targetCode
+        val spokenLanguage = if (side == "A") speechSourceCode else speechTargetCode
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, spokenLanguage)
@@ -2687,7 +2691,10 @@ private fun TranslatorCard(language: String) {
                     placeholder = appText("type_or_speak", language),
                     onTextChange = { sourceText = it; sourceOutput = "" },
                     onMic = { startVoiceInput("A") },
-                    onSend = { translateTurn(sourceText, sourceCode, targetCode) { sourceOutput = it; speakTranslated(it, targetCode) } },
+                    onSend = {
+                        val outputLanguage = targetCode
+                        translateTurn(sourceText, sourceCode, outputLanguage) { sourceOutput = it; speakTranslated(it, outputLanguage) }
+                    },
                     onSpeak = { speakTranslated(sourceOutput, targetCode) },
                     onCopy = { copyTranslation(sourceOutput) },
                     enabled = !busy,
@@ -2701,7 +2708,10 @@ private fun TranslatorCard(language: String) {
                     placeholder = appText("type_or_speak", language),
                     onTextChange = { targetText = it; targetOutput = "" },
                     onMic = { startVoiceInput("B") },
-                    onSend = { translateTurn(targetText, targetCode, sourceCode) { targetOutput = it; speakTranslated(it, sourceCode) } },
+                    onSend = {
+                        val outputLanguage = sourceCode
+                        translateTurn(targetText, targetCode, outputLanguage) { targetOutput = it; speakTranslated(it, outputLanguage) }
+                    },
                     onSpeak = { speakTranslated(targetOutput, sourceCode) },
                     onCopy = { copyTranslation(targetOutput) },
                     enabled = !busy,
