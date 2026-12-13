@@ -2553,21 +2553,37 @@ private fun TranslatorCard(language: String) {
                 .addOnSuccessListener {
                     if (activeTranslator.value !== translator) return@addOnSuccessListener
                     status = "अनुवाद हो रहा है…"
-                    translator.translate(text)
-                        .addOnSuccessListener { output ->
-                            if (activeTranslator.value !== translator) return@addOnSuccessListener
-                            onResult(output)
-                            status = "अनुवाद पूरा हुआ · इस डिवाइस पर प्रोसेस किया गया।"
-                            busy = false
-                            releaseTranslator()
-                        }
-                        .addOnFailureListener {
-                            if (activeTranslator.value !== translator) return@addOnFailureListener
-                            status = "अनुवाद नहीं हो पाया। टेक्स्ट और भाषा जाँचकर फिर कोशिश करें।"
+                    try {
+                        translator.translate(text)
+                            .addOnSuccessListener { output ->
+                                if (activeTranslator.value !== translator) return@addOnSuccessListener
+                                try {
+                                    onResult(output)
+                                    status = "अनुवाद पूरा हुआ · इस डिवाइस पर प्रोसेस किया गया।"
+                                    error = false
+                                } catch (_: Exception) {
+                                    status = "अनुवाद मिल गया, लेकिन परिणाम दिखाने में समस्या हुई।"
+                                    error = true
+                                } finally {
+                                    busy = false
+                                    releaseTranslator()
+                                }
+                            }
+                            .addOnFailureListener {
+                                if (activeTranslator.value !== translator) return@addOnFailureListener
+                                status = "अनुवाद नहीं हो पाया। टेक्स्ट और भाषा जाँचकर फिर कोशिश करें।"
+                                error = true
+                                busy = false
+                                releaseTranslator()
+                            }
+                    } catch (_: Exception) {
+                        if (activeTranslator.value === translator) {
+                            status = "अनुवाद शुरू नहीं हो पाया। दोबारा कोशिश करें।"
                             error = true
                             busy = false
                             releaseTranslator()
                         }
+                    }
                 }
                 .addOnFailureListener {
                     if (activeTranslator.value !== translator) return@addOnFailureListener
@@ -2586,8 +2602,8 @@ private fun TranslatorCard(language: String) {
 
     var pendingSpeechIntent by remember { mutableStateOf<Intent?>(null) }
     val speechLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
-        if (!spoken.isNullOrBlank()) {
+        val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.trim()
+        if (result.resultCode == Activity.RESULT_OK && !spoken.isNullOrBlank()) {
             if (activeSide == "A") {
                 sourceText = spoken
                 translateTurn(spoken, sourceCode, targetCode) { translated ->
@@ -2601,6 +2617,9 @@ private fun TranslatorCard(language: String) {
                     speakTranslated(translated, sourceCode)
                 }
             }
+        } else {
+            status = "आवाज़ नहीं मिली। फिर से बोलें या टेक्स्ट लिखें।"
+            error = false
         }
     }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
