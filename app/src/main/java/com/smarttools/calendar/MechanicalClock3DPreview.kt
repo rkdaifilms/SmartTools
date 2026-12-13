@@ -2,6 +2,9 @@ package com.smarttools.calendar
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Typeface
 import android.opengl.GLUtils
 import android.opengl.GLES20
 import android.opengl.GLSurfaceView
@@ -125,6 +128,10 @@ internal class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) 
     private var program = 0
     private var photoTextureProgram = 0
     private var photoTextureId = 0
+    private var digitalTextTextureId = 0
+    private var digitalTextProgram = 0
+    private var digitalTextMvpHandle = 0
+    private var digitalTextBuffer: FloatBuffer? = null
     private var photoBitmap: Bitmap? = null
     private var surfaceWidth = 1
     private var surfaceHeight = 1
@@ -210,6 +217,35 @@ internal class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) 
             GLES20.glAttachShader(it, photoFs)
             GLES20.glLinkProgram(it)
         }
+        val textVertex = """
+            uniform mat4 uMvp;
+            attribute vec3 aPosition;
+            attribute vec2 aTexCoord;
+            varying vec2 vTexCoord;
+            void main() { gl_Position = uMvp * vec4(aPosition, 1.0); vTexCoord = aTexCoord; }
+        """.trimIndent()
+        val textFragment = """
+            precision mediump float;
+            uniform sampler2D uTexture;
+            varying vec2 vTexCoord;
+            void main() { gl_FragColor = texture2D(uTexture, vTexCoord); }
+        """.trimIndent()
+        val textVs = shader(GLES20.GL_VERTEX_SHADER, textVertex)
+        val textFs = shader(GLES20.GL_FRAGMENT_SHADER, textFragment)
+        digitalTextProgram = GLES20.glCreateProgram().also {
+            GLES20.glAttachShader(it, textVs)
+            GLES20.glAttachShader(it, textFs)
+            GLES20.glLinkProgram(it)
+        }
+        digitalTextMvpHandle = GLES20.glGetUniformLocation(digitalTextProgram, "uMvp")
+        val textVertices = floatArrayOf(
+            -.37f, -.46f, .205f, 0f, 1f,
+             .37f, -.46f, .205f, 1f, 1f,
+            -.37f, -.30f, .205f, 0f, 0f,
+             .37f, -.30f, .205f, 1f, 0f
+        )
+        digitalTextBuffer = ByteBuffer.allocateDirect(textVertices.size * 4)
+            .order(ByteOrder.nativeOrder()).asFloatBuffer().apply { put(textVertices); position(0) }
         position = GLES20.glGetAttribLocation(program, "aPosition")
         color = GLES20.glGetAttribLocation(program, "aColor")
         mvpHandle = GLES20.glGetUniformLocation(program, "uMvp")
@@ -358,11 +394,11 @@ internal class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) 
         val digitalSecond = calendar.toLocalDate().toEpochDay() * 86400L +
             calendar.hour * 3600L + calendar.minute * 60L + calendar.second
         if (digitalSecond != lastDigitalSecond) {
-            meshes["digitalReadout"] = digitalReadout(calendar)
+            updateDigitalTextTexture(calendar)
             lastDigitalSecond = digitalSecond
         }
         draw("digitalPanel", 0f, 0f, 0f, 0f, 1f)
-        draw("digitalReadout", 0f, 0f, 0f, 0f, 1f)
+        drawDigitalText()
         val sec = calendar.second + calendar.nano / 1_000_000_000f
         val minuteBase = calendar.minute
         val hourBase = calendar.hour % 12
@@ -459,9 +495,78 @@ internal class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) 
             vertex(v,l,b,z,color); vertex(v,r,b,z,color); vertex(v,r,t,z,color)
             vertex(v,l,b,z,color); vertex(v,r,t,z,color); vertex(v,l,t,z,color)
         }
-        rect(0f, -.392f, .405f, .105f, .188f, edge)
-        rect(0f, -.392f, .393f, .093f, .195f, panel)
+        rect(0f, -.38f, .795f, .190f, .188f, edge)
+        rect(0f, -.38f, .783f, .178f, .195f, panel)
         return mesh(v)
+    }
+
+    /** Render numeric time plus a readable Hindi hours/minutes/seconds line on the same dial. */
+    private fun updateDigitalTextTexture(time: LocalDateTime) {
+        val bitmap = Bitmap.createBitmap(1024, 256, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val numericPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.rgb(255, 184, 76)
+            textAlign = Paint.Align.CENTER
+            typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
+            textSize = 142f
+            setShadowLayer(5f, 0f, 0f, android.graphics.Color.rgb(180, 100, 24))
+        }
+        val wordsPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.rgb(255, 222, 170)
+            textAlign = Paint.Align.CENTER
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            textSize = 43f
+        }
+        val numeric = "%02d:%02d:%02d".format(java.util.Locale.US, time.hour, time.minute, time.second)
+        val words = "%d घंटे  •  %d मिनट  •  %d सेकंड".format(
+            java.util.Locale.forLanguageTag("hi"), time.hour, time.minute, time.second
+        )
+        canvas.drawText(numeric, 512f, 137f, numericPaint)
+        canvas.drawText(words, 512f, 220f, wordsPaint)
+        if (digitalTextTextureId != 0) {
+            GLES20.glDeleteTextures(1, intArrayOf(digitalTextTextureId), 0)
+            digitalTextTextureId = 0
+        }
+        val ids = IntArray(1)
+        GLES20.glGenTextures(1, ids, 0)
+        digitalTextTextureId = ids[0]
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, digitalTextTextureId)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
+        GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bitmap, 0)
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, 0)
+        bitmap.recycle()
+    }
+
+    private fun drawDigitalText() {
+        if (digitalTextTextureId == 0) return
+        val buffer = digitalTextBuffer ?: return
+        Matrix.setIdentityM(model, 0)
+        Matrix.translateM(model, 0, exportOffsetX, exportOffsetY, 0f)
+        Matrix.scaleM(model, 0, exportScale, exportScale, exportScale)
+        Matrix.rotateM(model, 0, -13f, 1f, 0f, 0f)
+        Matrix.multiplyMM(mvp, 0, vp, 0, model, 0)
+        GLES20.glUseProgram(digitalTextProgram)
+        GLES20.glUniformMatrix4fv(digitalTextMvpHandle, 1, false, mvp, 0)
+        val pos = GLES20.glGetAttribLocation(digitalTextProgram, "aPosition")
+        val uv = GLES20.glGetAttribLocation(digitalTextProgram, "aTexCoord")
+        val sampler = GLES20.glGetUniformLocation(digitalTextProgram, "uTexture")
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, digitalTextTextureId)
+        GLES20.glUniform1i(sampler, 0)
+        buffer.position(0)
+        GLES20.glEnableVertexAttribArray(pos)
+        GLES20.glEnableVertexAttribArray(uv)
+        GLES20.glVertexAttribPointer(pos, 3, GLES20.GL_FLOAT, false, 20, buffer)
+        buffer.position(3)
+        GLES20.glVertexAttribPointer(uv, 2, GLES20.GL_FLOAT, false, 20, buffer)
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
+        GLES20.glDisableVertexAttribArray(pos)
+        GLES20.glDisableVertexAttribArray(uv)
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, 0)
+        GLES20.glUseProgram(program)
     }
 
     private fun digitalReadout(time: LocalDateTime): Mesh {
