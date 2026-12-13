@@ -886,10 +886,13 @@ fun ensureHourlyChimeScheduled(context: Context) {
         context, 7301, intent,
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )
-    val nextHour = LocalDateTime.now().withMinute(0).withSecond(0).withNano(0).plusHours(1)
+    val selectedCountry = context.getSharedPreferences("smarttools_settings", Context.MODE_PRIVATE)
+        .getString("selected_country", "NP") ?: "NP"
+    val selectedZone = ZoneId.of(countryTimeZoneId(selectedCountry))
+    val nextHour = ZonedDateTime.now(selectedZone).toLocalDateTime().withMinute(0).withSecond(0).withNano(0).plusHours(1)
     alarmManager.setExactAndAllowWhileIdle(
         AlarmManager.RTC_WAKEUP,
-        nextHour.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(),
+        nextHour.atZone(selectedZone).toInstant().toEpochMilli(),
         pending
     )
 }
@@ -902,7 +905,10 @@ class HourlyChimeReceiver : BroadcastReceiver() {
 
         val pendingResult = goAsync()
         val appLocale = selectedClockLocale(context)
-        val spokenTime = spokenTimePrefix(appLocale.toLanguageTag()) + LocalDateTime.now()
+        val selectedCountry = context.getSharedPreferences("smarttools_settings", Context.MODE_PRIVATE)
+            .getString("selected_country", "NP") ?: "NP"
+        val selectedZone = ZoneId.of(countryTimeZoneId(selectedCountry))
+        val spokenTime = spokenTimePrefix(appLocale.toLanguageTag()) + ZonedDateTime.now(selectedZone).toLocalDateTime()
             .format(java.time.format.DateTimeFormatter.ofPattern("hh:mm:ss a", appLocale))
         lateinit var engine: TextToSpeech
         engine = TextToSpeech(context.applicationContext) { result ->
@@ -911,7 +917,7 @@ class HourlyChimeReceiver : BroadcastReceiver() {
                 var phrase = spokenTime
                 if (language == TextToSpeech.LANG_MISSING_DATA || language == TextToSpeech.LANG_NOT_SUPPORTED) {
                     language = engine.setLanguage(appLocale)
-                    phrase = "The time is " + LocalDateTime.now()
+                    phrase = "The time is " + ZonedDateTime.now(selectedZone).toLocalDateTime()
                         .format(java.time.format.DateTimeFormatter.ofPattern("hh:mm:ss a", appLocale))
                 }
                 if (language == TextToSpeech.LANG_MISSING_DATA || language == TextToSpeech.LANG_NOT_SUPPORTED) {
