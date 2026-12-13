@@ -537,7 +537,15 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
                         onOpenCompass = { toolsSelection = 0; navigateToTab(4) },
                         onOpenTranslator = { toolsSelection = 2; navigateToTab(4) }
                     )
-                    1 -> CalendarScreen(appLanguage, selectedCountryCode)
+                    1 -> CalendarScreen(appLanguage, selectedCountryCode, onCountryChange = { code ->
+                        selectedCountryCode = code
+                        val nextLanguage = countryDefaultLanguage(code)
+                        appLanguage = nextLanguage
+                        context.getSharedPreferences("smarttools_settings", android.content.Context.MODE_PRIVATE)
+                            .edit().putString("selected_country", code).putString("app_language", nextLanguage)
+                            .putString("calendar_language", nextLanguage).putString("calendar_country", code).apply()
+                        Locale.setDefault(Locale.forLanguageTag(nextLanguage))
+                    })
                     2 -> CalculatorScreen(appLanguage)
                     3 -> ClockScreen(onSpeak, appLanguage, selectedCountryCode)
                     else -> ToolsScreen(appLanguage, toolsSelection, selectedCountryCode)
@@ -1146,7 +1154,7 @@ private fun calendarStatusText(key: String, language: String, country: String = 
 }
 
 @Composable
-private fun CalendarScreen(appLanguage: String, selectedCountryCode: String) {
+private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, onCountryChange: (String) -> Unit) {
     val context = LocalContext.current
     val calendarPreferences = remember(context) {
         context.getSharedPreferences("smarttools_settings", android.content.Context.MODE_PRIVATE)
@@ -1242,8 +1250,7 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String) {
                                     DropdownMenuItem(
                                         text = { Text(country.name + " · " + calendarStatusText(if (country.code in supportedHolidayCountries) "holidays" else "no_feed", appLanguage)) },
                                         onClick = {
-                                            countryCode = country.code
-                                            calendarPreferences.edit().putString("calendar_country", country.code).apply()
+                                            onCountryChange(country.code)
                                             countryMenu = false
                                             countrySearch = ""
                                         }
