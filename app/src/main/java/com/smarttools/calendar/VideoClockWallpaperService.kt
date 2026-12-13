@@ -27,7 +27,18 @@ class VideoClockWallpaperService : WallpaperService() {
 
         override fun onSurfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
             super.onSurfaceChanged(holder, format, width, height)
-            player?.setDisplay(holder)
+            // Android may deliver onSurfaceChanged without a usable onSurfaceCreated
+            // callback for this engine lifecycle. Always make the surface ready here
+            // and start preparing the saved MP4 if no player exists yet.
+            surfaceReady = true
+            val current = player
+            if (current == null) {
+                prepareLocalVideo(holder)
+            } else {
+                runCatching { current.setDisplay(holder) }
+                    .onFailure { prepareLocalVideo(holder) }
+            }
+            syncPlayback()
         }
 
         override fun onSurfaceDestroyed(holder: SurfaceHolder) {
