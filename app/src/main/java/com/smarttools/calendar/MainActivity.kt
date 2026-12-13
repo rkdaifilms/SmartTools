@@ -784,6 +784,11 @@ private fun SettingsDialog(
     var showHolidayMarkers by remember { mutableStateOf(settingsPrefs.getBoolean("calendar_show_holiday_markers", true)) }
     var showSeconds by remember { mutableStateOf(settingsPrefs.getBoolean("clock_show_seconds", true)) }
     var use24HourClock by remember { mutableStateOf(settingsPrefs.getBoolean("clock_24_hour", false)) }
+    val clockPrefs = remember(settingsContext) {
+        settingsContext.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE)
+    }
+    var hourlyChimeEnabled by remember { mutableStateOf(clockPrefs.getBoolean("hourly_chime", false)) }
+    var chimeSettingsStatus by remember { mutableStateOf("") }
     var privacyExpanded by remember { mutableStateOf(false) }
     var aboutExpanded by remember { mutableStateOf(false) }
     // Show every ISO country with its flag and the language selected for that country.
@@ -1009,6 +1014,71 @@ private fun SettingsDialog(
                     })
                 }
                 Divider(color = Color(0xFF34435F))
+                Text(if (language == "hi") "सूचनाएँ और अलर्ट" else "Notifications & alerts", color = Accent, fontWeight = FontWeight.Bold)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(if (language == "hi") "हर घंटे समय सुनाएँ" else "Announce time every hour", color = Color.White)
+                        Text(chimeSettingsStatus.ifBlank {
+                            if (hourlyChimeEnabled) {
+                                if (language == "hi") "हर घंटे अलार्म चालू है" else "Hourly alarm is enabled"
+                            } else if (language == "hi") "अभी बंद है" else "Currently off"
+                        }, color = Muted, fontSize = 11.sp)
+                    }
+                    Switch(checked = hourlyChimeEnabled, onCheckedChange = { enabled ->
+                        val alarmManager = settingsContext.getSystemService(android.content.Context.ALARM_SERVICE) as android.app.AlarmManager
+                        val pendingIntent = android.app.PendingIntent.getBroadcast(
+                            settingsContext, 7301, Intent(settingsContext, HourlyChimeReceiver::class.java),
+                            android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
+                        )
+                        if (!enabled) {
+                            alarmManager.cancel(pendingIntent)
+                            clockPrefs.edit().putBoolean("hourly_chime", false).apply()
+                            hourlyChimeEnabled = false
+                            chimeSettingsStatus = if (language == "hi") "घंटे का अलार्म बंद है" else "Hourly alarm disabled"
+                        } else if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S &&
+                            !alarmManager.canScheduleExactAlarms()) {
+                            chimeSettingsStatus = if (language == "hi") "अगली स्क्रीन पर सटीक अलार्म अनुमति दें" else "Allow exact alarms on the next screen"
+                            runCatching {
+                                settingsContext.startActivity(Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
+                                    data = android.net.Uri.parse("package:" + settingsContext.packageName)
+                                })
+                            }
+                        } else {
+                            val zone = runCatching { java.time.ZoneId.of(selectedTimeZoneId) }.getOrDefault(java.time.ZoneId.systemDefault())
+                            val nextHour = java.time.ZonedDateTime.now(zone).withMinute(0).withSecond(0).withNano(0).plusHours(1)
+                            alarmManager.setExactAndAllowWhileIdle(
+                                android.app.AlarmManager.RTC_WAKEUP,
+                                nextHour.toInstant().toEpochMilli(),
+                                pendingIntent
+                            )
+                            clockPrefs.edit().putBoolean("hourly_chime", true).apply()
+                            hourlyChimeEnabled = true
+                            chimeSettingsStatus = if (language == "hi") "हर घंटे अलार्म चालू है" else "Hourly alarm enabled"
+                        }
+                    })
+                }
+                OutlinedButton(onClick = {
+                    val intent = Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(
+                        android.provider.Settings.EXTRA_APP_PACKAGE, settingsContext.packageName
+                    )
+                    runCatching { settingsContext.startActivity(intent) }.onFailure {
+                        settingsContext.startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            android.net.Uri.parse("package:" + settingsContext.packageName)))
+                    }
+                }, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Default.Notifications, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(if (language == "hi") "Android नोटिफिकेशन सेटिंग खोलें" else "Open Android notification settings")
+                }
+                OutlinedButton(onClick = {
+                    settingsContext.startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        android.net.Uri.parse("package:" + settingsContext.packageName)))
+                }, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Default.Settings, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(if (language == "hi") "ऐप अनुमति और स्टोरेज सेटिंग" else "App permissions & storage settings")
+                }
+                Divider(color = Color(0xFF34435F))
                 Text(if (language == "hi") "घड़ी सेटिंग्स" else "Clock settings", color = Accent, fontWeight = FontWeight.Bold)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(if (language == "hi") "24 घंटे का समय" else "24-hour time", color = Color.White, modifier = Modifier.weight(1f))
@@ -1045,6 +1115,14 @@ private fun SettingsDialog(
                                     .putBoolean("clock_24_hour", false)
                                     .putBoolean("clock_show_seconds", true)
                                     .apply()
+                                val alarmManager = settingsContext.getSystemService(android.content.Context.ALARM_SERVICE) as android.app.AlarmManager
+                                val chimeIntent = android.app.PendingIntent.getBroadcast(
+                                    settingsContext, 7301, Intent(settingsContext, HourlyChimeReceiver::class.java),
+                                    android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
+                                )
+                                alarmManager.cancel(chimeIntent)
+                                clockPrefs.edit().putBoolean("hourly_chime", false).apply()
+                                hourlyChimeEnabled = false
                                 defaultCalendarType = "auto"
                                 firstDaySetting = "auto"
                                 showAlternateCalendar = true
