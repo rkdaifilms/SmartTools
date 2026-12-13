@@ -34,7 +34,8 @@ class Native3DClockWallpaperService : WallpaperService() {
             override fun run() {
                 if (!visible) return
                 drawFrame()
-                handler.postDelayed(this, 250L)
+                // Keep the mechanical gears and sweeping hands smooth while visible (about 30 FPS).
+                handler.postDelayed(this, 33L)
             }
         }
 
