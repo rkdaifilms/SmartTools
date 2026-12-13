@@ -495,11 +495,13 @@ internal class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) 
 
     private fun buildMeshes(spec: ClockModelSpec) {
         meshes.clear()
-        meshes["shadow"] = disc(.99f, -.28f, floatArrayOf(.005f,.008f,.014f,1f))
-        meshes["body"] = disc(.94f, -.16f, floatArrayOf(.12f,.14f,.18f,1f))
-        meshes["caseSide"] = ring(.985f, .925f, -.075f, floatArrayOf(.20f,.22f,.27f,1f))
-        meshes["bezelOuter"] = ring(.965f, .925f, -.005f, floatArrayOf(.48f,.34f,.19f,1f))
-        meshes["bezelHighlight"] = ring(.957f, .941f, .012f, floatArrayOf(.98f,.78f,.43f,1f))
+        // Five visibly different case silhouettes: scale crest, lotus, predator,
+        // gear-tooth and stellar profiles. Every catalogue index alters the profile.
+        meshes["shadow"] = modelCaseDisc(spec, .99f, -.28f, floatArrayOf(.005f,.008f,.014f,1f))
+        meshes["body"] = modelCaseDisc(spec, .94f, -.16f, floatArrayOf(.12f,.14f,.18f,1f))
+        meshes["caseSide"] = modelCaseRing(spec, .985f, .925f, -.075f, floatArrayOf(.20f,.22f,.27f,1f))
+        meshes["bezelOuter"] = modelCaseRing(spec, .965f, .925f, -.005f, floatArrayOf(.48f,.34f,.19f,1f))
+        meshes["bezelHighlight"] = modelCaseRing(spec, .957f, .941f, .012f, floatArrayOf(.98f,.78f,.43f,1f))
         val screwMeshes = bezelScrews(spec.layoutCode)
         meshes["caseScrews"] = screwMeshes.first
         meshes["caseScrewSlots"] = screwMeshes.second
@@ -843,6 +845,86 @@ internal class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) 
             quad(a + Math.PI / 4.0 + Math.PI / 2.0)
         }
         return mesh(heads) to mesh(slots)
+    }
+
+    /** Family-specific radial profile used by the outer case, side wall and bezel. */
+    private fun caseProfile(spec: ClockModelSpec, angle: Double): Float {
+        val family = (spec.layoutCode / 40).coerceIn(0, 4)
+        val variant = spec.layoutCode % 40
+        val phase = variant * .021
+        val wave = when (family) {
+            0 -> { // mythic: overlapping scale / flame crest
+                val p = 10 + variant % 7
+                sin(angle * p + phase) * .022f + cos(angle * (p * 2) - phase) * .009f
+            }
+            1 -> { // sacred: rounded lotus petals
+                val p = 8 + (variant % 3) * 2
+                (cos(angle * p + phase).toFloat().coerceAtLeast(-.2f)) * .027f
+            }
+            2 -> { // predator: clipped shield / claw shoulders
+                val p = 8 + variant % 5
+                val wave = cos(angle * p + phase).toFloat()
+                (if (wave > .35f) wave else wave * .42f) * .032f
+            }
+            3 -> { // mechanical: unmistakable gear teeth
+                val p = 24 + variant % 9
+                val wave = cos(angle * p + phase).toFloat()
+                (if (wave > .30f) .032f else -.008f) + wave * .004f
+            }
+            else -> { // cosmic: alternating long and short star rays
+                val p = 8 + variant % 7
+                cos(angle * p + phase).toFloat() * .030f +
+                    sin(angle * (p / 2.0) + phase * 1.7).toFloat() * .008f
+            }
+        }
+        return wave
+    }
+
+    private fun modelCaseDisc(spec: ClockModelSpec, radius: Float, z: Float, rgba: FloatArray): Mesh {
+        val v = ArrayList<Float>()
+        val segments = 240
+        val variantScale = 1f + (spec.layoutCode % 6) * .0015f
+        for (i in 0 until segments) {
+            val a = i * Math.PI * 2.0 / segments
+            val b = (i + 1) * Math.PI * 2.0 / segments
+            val ra = radius * variantScale * (1f + caseProfile(spec, a))
+            val rb = radius * variantScale * (1f + caseProfile(spec, b))
+            vertex(v, 0f, 0f, z, rgba)
+            vertex(v, cos(a).toFloat() * ra, sin(a).toFloat() * ra, z, rgba)
+            vertex(v, cos(b).toFloat() * rb, sin(b).toFloat() * rb, z, rgba)
+        }
+        return mesh(v)
+    }
+
+    private fun modelCaseRing(
+        spec: ClockModelSpec,
+        outer: Float,
+        inner: Float,
+        z: Float,
+        rgba: FloatArray,
+    ): Mesh {
+        val v = ArrayList<Float>()
+        val segments = 240
+        val variantScale = 1f + (spec.layoutCode % 6) * .0015f
+        for (i in 0 until segments) {
+            val a = i * Math.PI * 2.0 / segments
+            val b = (i + 1) * Math.PI * 2.0 / segments
+            val profileA = caseProfile(spec, a)
+            val profileB = caseProfile(spec, b)
+            val ax = cos(a).toFloat(); val ay = sin(a).toFloat()
+            val bx = cos(b).toFloat(); val by = sin(b).toFloat()
+            val outerA = outer * variantScale * (1f + profileA)
+            val outerB = outer * variantScale * (1f + profileB)
+            val innerA = inner * variantScale * (1f + profileA * .34f)
+            val innerB = inner * variantScale * (1f + profileB * .34f)
+            vertex(v, ax*outerA, ay*outerA, z, rgba)
+            vertex(v, ax*innerA, ay*innerA, z, rgba)
+            vertex(v, bx*outerB, by*outerB, z, rgba)
+            vertex(v, bx*outerB, by*outerB, z, rgba)
+            vertex(v, ax*innerA, ay*innerA, z, rgba)
+            vertex(v, bx*innerB, by*innerB, z, rgba)
+        }
+        return mesh(v)
     }
 
     private fun disc(radius: Float, z: Float, rgba: FloatArray): Mesh {
