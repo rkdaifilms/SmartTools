@@ -1,5 +1,6 @@
 package com.smarttools.calendar
 
+import android.app.Activity
 import android.os.Bundle
 import android.Manifest
 import android.content.Intent
