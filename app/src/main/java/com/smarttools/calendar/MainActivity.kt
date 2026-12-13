@@ -1447,38 +1447,58 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
 private fun CalculatorScreen(appLanguage: String) {
     var expression by remember { mutableStateOf("") }
     var result by remember { mutableStateOf("0") }
+    var useRadians by remember { mutableStateOf(false) }
     val context = LocalContext.current
+    val prefs = remember(context) {
+        context.getSharedPreferences("smarttools_calculator", android.content.Context.MODE_PRIVATE)
+    }
+    var memory by remember { mutableStateOf(prefs.getString("memory", "0")?.toDoubleOrNull() ?: 0.0) }
     val history = remember {
         mutableStateListOf<Pair<String, String>>().apply {
-            val saved = context.getSharedPreferences("smarttools_calculator", android.content.Context.MODE_PRIVATE)
-                .getString("history", "") ?: ""
-            saved.lineSequence().filter { it.contains("\u001F") }.forEach { line ->
-                val parts = line.split("\u001F", limit = 2)
+            val saved = prefs.getString("history", "") ?: ""
+            saved.lineSequence().filter { it.contains("\\u001F") }.forEach { line ->
+                val parts = line.split("\\u001F", limit = 2)
                 if (parts.size == 2) add(parts[0] to parts[1])
             }
         }
     }
     fun saveHistory() {
-        val encoded = history.joinToString("\n") { (input, output) -> "$input\u001F$output" }
-        context.getSharedPreferences("smarttools_calculator", android.content.Context.MODE_PRIVATE)
-            .edit().putString("history", encoded).apply()
+        val encoded = history.take(100).joinToString("\\n") { (input, output) -> "$input\\u001F$output" }
+        prefs.edit().putString("history", encoded).apply()
     }
-    val keys = listOf("sin","cos","tan","÷","7","8","9","×","4","5","6","−","1","2","3","+","C","⌫","0",".","=","(",")","√","%","^")
+    fun saveMemory(value: Double) {
+        if (value.isFinite()) {
+            memory = value
+            prefs.edit().putString("memory", value.toString()).apply()
+        }
+    }
     fun calculate() {
-        try {
-            val entered = expression
+        val entered = expression.trim()
+        if (entered.isEmpty()) return
+        runCatching {
             val normalized = entered.replace('−', '-').replace("√", "sqrt")
-            val answer = ExpressionEvaluator(normalized).evaluate()
+            ExpressionEvaluator(normalized, useRadians).evaluate()
+        }.onSuccess { answer ->
             val formatted = if (answer == answer.toLong().toDouble()) answer.toLong().toString() else answer.toString()
             result = formatted
-            if (entered.isNotBlank()) {
-                history.add(0, entered to formatted)
-                saveHistory()
-            }
-        } catch (_: Exception) {
+            history.add(0, entered to formatted)
+            while (history.size > 100) history.removeAt(history.lastIndex)
+            saveHistory()
+        }.onFailure {
             result = "Invalid expression"
         }
     }
+    val keys = listOf(
+        "sin", "cos", "tan", "÷",
+        "7", "8", "9", "×",
+        "4", "5", "6", "−",
+        "1", "2", "3", "+",
+        "C", "⌫", "0", ".", 
+        "(", ")", "√", "^",
+        "asin", "acos", "atan", "!",
+        "log", "ln", "pi", "e",
+        "abs", "%", "=", "−"
+    )
     Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(24.dp)) {
         Column(Modifier.padding(16.dp)) {
             Column(
@@ -1488,7 +1508,27 @@ private fun CalculatorScreen(appLanguage: String) {
                 Text(expression.ifBlank { " " }, color = Muted, fontSize = 20.sp)
             }
             Text(result, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold, maxLines = 2, softWrap = true)
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                listOf("MC", "MR", "M+", "M−").forEach { key ->
+                    OutlinedButton(
+                        onClick = {
+                            when (key) {
+                                "MC" -> saveMemory(0.0)
+                                "MR" -> expression += memory.toString()
+                                "M+" -> runCatching { saveMemory(memory + ExpressionEvaluator(expression.replace('−', '-').replace("√", "sqrt"), useRadians).evaluate()) }
+                                "M−" -> runCatching { saveMemory(memory - ExpressionEvaluator(expression.replace('−', '-').replace("√", "sqrt"), useRadians).evaluate()) }
+                            }
+                        },
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 2.dp, vertical = 6.dp)
+                    ) { Text(key, fontSize = 11.sp) }
+                }
+                Button(onClick = { useRadians = !useRadians }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 2.dp, vertical = 6.dp)) {
+                    Text(if (useRadians) "RAD" else "DEG", fontSize = 11.sp)
+                }
+            }
+            Spacer(Modifier.height(8.dp))
             keys.chunked(4).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     row.forEach { key ->
@@ -1497,18 +1537,16 @@ private fun CalculatorScreen(appLanguage: String) {
                                 "C" -> { expression = ""; result = "0" }
                                 "⌫" -> { expression = expression.dropLast(1); result = "0" }
                                 "=" -> calculate()
-                                "√" -> expression += "sqrt("
-                                "sin", "cos", "tan" -> expression += "$key("
+                                "√", "sin", "cos", "tan", "asin", "acos", "atan", "log", "ln", "abs" -> expression += if (key == "√") "sqrt(" else "$key("
                                 else -> expression += key
                             }
-                        }, modifier = Modifier.weight(1f).height(52.dp), contentPadding = PaddingValues(0.dp),
+                        }, modifier = Modifier.weight(1f).height(48.dp), contentPadding = PaddingValues(0.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = if (key in listOf("=", "C")) Accent else Color(0xFF293854))) {
-                            Text(key, color = if (key in listOf("=", "C")) Ink else Color.White, fontSize = 17.sp)
+                            Text(key, color = if (key in listOf("=", "C")) Ink else Color.White, fontSize = 14.sp)
                         }
                     }
-                    repeat(4-row.size) { Spacer(Modifier.weight(1f)) }
                 }
-                Spacer(Modifier.height(7.dp))
+                Spacer(Modifier.height(6.dp))
             }
         }
     }
@@ -1525,7 +1563,10 @@ private fun CalculatorScreen(appLanguage: String) {
                     TextButton(onClick = { history.clear(); saveHistory() }) { Text(appText("clear", appLanguage), color = Muted) }
                 }
                 history.forEach { (input, output) ->
-                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Column(
+                        Modifier.fillMaxWidth().clickable { expression = input; result = output },
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
                         Text(input, color = Muted, fontSize = 13.sp, softWrap = true)
                         Text("= $output", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, softWrap = true)
                     }
@@ -1535,7 +1576,6 @@ private fun CalculatorScreen(appLanguage: String) {
     }
     ProfessionalCalculatorTools(appLanguage)
 }
-
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selectedCountryCode: String, selectedTimeZoneId: String, onTimeZoneChange: (String) -> Unit) {
