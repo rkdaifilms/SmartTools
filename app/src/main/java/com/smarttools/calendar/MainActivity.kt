@@ -515,7 +515,7 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
                         }
                     }
                     Image(
-                        painter = painterResource(id = R.drawable.ic_launcher_foreground),
+                        painter = painterResource(id = R.drawable.ic_launcher_art),
                         contentDescription = "SmartTools compass and utility logo",
                         modifier = Modifier.size(42.dp)
                     )
