@@ -285,7 +285,7 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
         onDispose { runCatching { locationManager.removeUpdates(listener) } }
     }
 
-    DisposableEffect(context, trackingEnabled) {
+    DisposableEffect(context) {
         val manager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
         val sensor = manager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
         compassAvailable = sensor != null
@@ -309,7 +309,7 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
             }
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) { compassAccuracy = accuracy }
         }
-        if (sensor != null && trackingEnabled) manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
+        if (sensor != null) manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
         onDispose { manager.unregisterListener(listener) }
     }
 
@@ -532,6 +532,40 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
                 }
             }
             Text(searchStatus, color = WorldMuted, fontSize = 11.sp, softWrap = true)
+            // Always-visible compass: it works from the phone sensor even without GPS or a selected destination.
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(Modifier.size(112.dp).background(WorldInk, RoundedCornerShape(56.dp)), contentAlignment = Alignment.Center) {
+                    Text("N", color = WorldGold, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.TopCenter).padding(top = 7.dp), fontSize = 12.sp)
+                    Text("S", color = WorldMuted, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 7.dp), fontSize = 12.sp)
+                    Text("W", color = WorldMuted, modifier = Modifier.align(Alignment.CenterStart).padding(start = 7.dp), fontSize = 12.sp)
+                    Text("E", color = WorldMuted, modifier = Modifier.align(Alignment.CenterEnd).padding(end = 7.dp), fontSize = 12.sp)
+                    Icon(
+                        Icons.Default.Explore,
+                        contentDescription = "Compass direction",
+                        tint = alignmentColor,
+                        modifier = Modifier.size(58.dp).graphicsLayer(rotationZ = if (bearing != null) relativeArrow else -trueHeading)
+                    )
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text(directionName ?: phoneDirection, color = WorldGold, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+                    Text("फोन का रुख: $phoneDirection · ${trueHeading.toInt()}°", color = Color(0xFF9FE3FF), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        when {
+                            destination == null -> "किसी जगह का नाम खोजें; कंपास तब भी चालू रहेगा।"
+                            distanceKm != null -> String.format(Locale.US, "%.2f km दूर", distanceKm)
+                            else -> appText("need_gps", language)
+                        },
+                        color = Color.White,
+                        fontSize = 13.sp,
+                        softWrap = true
+                    )
+                    if (bearing != null) Text(appText("bearing_note", language).replace("{bearing}", bearing.toInt().toString()), color = WorldMuted, fontSize = 11.sp)
+                    if (compassAccuracy <= SensorManager.SENSOR_STATUS_ACCURACY_LOW) {
+                        Text("कंपास को 8 की आकृति में धीरे-धीरे घुमाकर कैलिब्रेट करें।", color = WorldGold, fontSize = 11.sp)
+                    }
+                }
+            }
+            Text(appText("compass_note", language), color = WorldMuted, fontSize = 11.sp)
             destination?.let { selectedDestination ->
                 Divider(color = Color(0xFF34435F))
                 Text("${appText("destination_label", language)} ${selectedDestination.name}, ${selectedDestination.country}", color = Color.White, fontWeight = FontWeight.Bold, softWrap = true)
@@ -546,31 +580,6 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) { Text(appText("save_place", language)) }
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Box(Modifier.size(96.dp).background(WorldInk, RoundedCornerShape(48.dp)), contentAlignment = Alignment.Center) {
-                        Text("N", color = WorldGold, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.TopCenter).padding(top = 6.dp), fontSize = 12.sp)
-                        Text("S", color = WorldMuted, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp), fontSize = 12.sp)
-                        Text("W", color = WorldMuted, modifier = Modifier.align(Alignment.CenterStart).padding(start = 6.dp), fontSize = 12.sp)
-                        Text("E", color = WorldMuted, modifier = Modifier.align(Alignment.CenterEnd).padding(end = 6.dp), fontSize = 12.sp)
-                        Icon(Icons.Default.Explore, null, tint = alignmentColor, modifier = Modifier.size(48.dp).graphicsLayer(rotationZ = relativeArrow))
-                    }
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(directionName ?: "दिशा की प्रतीक्षा…", color = WorldGold, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 2, softWrap = true)
-                        Text(if (distanceKm != null) String.format(Locale.US, "%.2f km", distanceKm) else appText("need_gps", language), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 2, softWrap = true)
-                        Text("फोन का रुख: " + phoneDirection + " · " + trueHeading.toInt() + "°", color = Color(0xFF9FE3FF), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                        Text(if (bearing != null) appText("bearing_note", language).replace("{bearing}", bearing.toInt().toString()) else appText("waiting_signal", language), color = WorldMuted, fontSize = 11.sp, softWrap = true)
-                        if (compassAccuracy <= SensorManager.SENSOR_STATUS_ACCURACY_LOW) Text("कंपास को 8 की आकृति में धीरे-धीरे घुमाकर कैलिब्रेट करें।", color = WorldGold, fontSize = 11.sp)
-                        if (bearing != null) Text(
-                            when {
-                                alignmentError <= 10f -> "● सही दिशा में — आगे बढ़ें"
-                                alignmentError >= 25f -> "● दिशा मिलाएँ — फोन को रंगीन तीर की ओर घुमाएँ"
-                                else -> "● लगभग सही — थोड़ा और घुमाएँ"
-                            },
-                            color = alignmentColor, fontSize = 11.sp, fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-                Text(appText("compass_note", language), color = WorldMuted, fontSize = 11.sp)
                 OutlinedButton(
                     enabled = internetAvailable,
                     onClick = {
