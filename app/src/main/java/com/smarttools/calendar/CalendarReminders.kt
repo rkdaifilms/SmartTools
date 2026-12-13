@@ -78,6 +78,13 @@ class CalendarReminderStore(context: Context) {
     }
 
     @Synchronized
+    fun deleteAll() {
+        val alarmManager = appContext.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        getAll().forEach { reminder -> alarmManager.cancel(reminderPendingIntent(appContext, reminder)) }
+        persist(emptyList())
+    }
+
+    @Synchronized
     private fun persist(items: List<CalendarReminder>) {
         val array = JSONArray()
         items.forEach {
