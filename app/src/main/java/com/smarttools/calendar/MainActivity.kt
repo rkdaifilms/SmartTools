@@ -768,8 +768,19 @@ private fun SettingsDialog(
     onFontScaleChange: (Float) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val settingsContext = LocalContext.current
+    val settingsPrefs = remember(settingsContext) {
+        settingsContext.getSharedPreferences("smarttools_settings", android.content.Context.MODE_PRIVATE)
+    }
     var languageMenu by remember { mutableStateOf(false) }
     var languageSearch by remember { mutableStateOf("") }
+    var timeZoneMenu by remember { mutableStateOf(false) }
+    var firstDayMenu by remember { mutableStateOf(false) }
+    var firstDaySetting by remember { mutableStateOf(settingsPrefs.getString("calendar_first_day", "auto") ?: "auto") }
+    var showAlternateCalendar by remember { mutableStateOf(settingsPrefs.getBoolean("calendar_show_alternate", true)) }
+    var showHolidayMarkers by remember { mutableStateOf(settingsPrefs.getBoolean("calendar_show_holiday_markers", true)) }
+    var showSeconds by remember { mutableStateOf(settingsPrefs.getBoolean("clock_show_seconds", true)) }
+    var use24HourClock by remember { mutableStateOf(settingsPrefs.getBoolean("clock_24_hour", false)) }
     var privacyExpanded by remember { mutableStateOf(false) }
     var aboutExpanded by remember { mutableStateOf(false) }
     // Show every ISO country with its flag and the language selected for that country.
@@ -891,6 +902,80 @@ private fun SettingsDialog(
                     Text("${appText("text_size", language)} · ${(fontScale * 100).toInt()}%", color = Color.White, fontWeight = FontWeight.SemiBold)
                 }
                 Slider(value = fontScale, onValueChange = onFontScaleChange, valueRange = 0.85f..1.3f)
+
+                Divider(color = Color(0xFF34435F))
+                Text(if (language == "hi") "क्षेत्रीय सेटिंग्स" else "Regional settings", color = Accent, fontWeight = FontWeight.Bold)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Public, contentDescription = null, tint = Accent)
+                    Spacer(Modifier.width(8.dp))
+                    Text(if (language == "hi") "देश का समय क्षेत्र" else "Country time zone", color = Color.White, modifier = Modifier.weight(1f))
+                    Box {
+                        TextButton(onClick = { timeZoneMenu = true }) {
+                            Text(selectedTimeZoneId.substringAfterLast('/').replace('_', ' '), color = Accent, maxLines = 1)
+                        }
+                        DropdownMenu(expanded = timeZoneMenu, onDismissRequest = { timeZoneMenu = false }) {
+                            countryTimeZoneChoices(selectedCountryCode).forEach { zone ->
+                                DropdownMenuItem(
+                                    text = { Text(zone.replace('_', ' ')) },
+                                    onClick = { onTimeZoneChange(zone); timeZoneMenu = false }
+                                )
+                            }
+                        }
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (language == "hi") "सप्ताह का पहला दिन" else "First day of week", color = Color.White, modifier = Modifier.weight(1f))
+                    Box {
+                        TextButton(onClick = { firstDayMenu = true }) {
+                            Text(when (firstDaySetting) {
+                                "sunday" -> if (language == "hi") "रविवार" else "Sunday"
+                                "monday" -> if (language == "hi") "सोमवार" else "Monday"
+                                else -> if (language == "hi") "देश के अनुसार" else "Country default"
+                            }, color = Accent)
+                        }
+                        DropdownMenu(expanded = firstDayMenu, onDismissRequest = { firstDayMenu = false }) {
+                            listOf("auto" to if (language == "hi") "देश के अनुसार" else "Country default",
+                                "sunday" to if (language == "hi") "रविवार" else "Sunday",
+                                "monday" to if (language == "hi") "सोमवार" else "Monday").forEach { (key, label) ->
+                                DropdownMenuItem(text = { Text(label) }, onClick = {
+                                    firstDaySetting = key
+                                    settingsPrefs.edit().putString("calendar_first_day", key).apply()
+                                    firstDayMenu = false
+                                })
+                            }
+                        }
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (language == "hi") "वैकल्पिक कैलेंडर तारीख दिखाएँ" else "Show alternate calendar dates", color = Color.White, modifier = Modifier.weight(1f))
+                    Switch(checked = showAlternateCalendar, onCheckedChange = {
+                        showAlternateCalendar = it
+                        settingsPrefs.edit().putBoolean("calendar_show_alternate", it).apply()
+                    })
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (language == "hi") "छुट्टी के निशान दिखाएँ" else "Show public-holiday markers", color = Color.White, modifier = Modifier.weight(1f))
+                    Switch(checked = showHolidayMarkers, onCheckedChange = {
+                        showHolidayMarkers = it
+                        settingsPrefs.edit().putBoolean("calendar_show_holiday_markers", it).apply()
+                    })
+                }
+                Divider(color = Color(0xFF34435F))
+                Text(if (language == "hi") "घड़ी सेटिंग्स" else "Clock settings", color = Accent, fontWeight = FontWeight.Bold)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (language == "hi") "24 घंटे का समय" else "24-hour time", color = Color.White, modifier = Modifier.weight(1f))
+                    Switch(checked = use24HourClock, onCheckedChange = {
+                        use24HourClock = it
+                        settingsPrefs.edit().putBoolean("clock_24_hour", it).apply()
+                    })
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (language == "hi") "सेकंड दिखाएँ" else "Show seconds", color = Color.White, modifier = Modifier.weight(1f))
+                    Switch(checked = showSeconds, onCheckedChange = {
+                        showSeconds = it
+                        settingsPrefs.edit().putBoolean("clock_show_seconds", it).apply()
+                    })
+                }
                 Divider(color = Color(0xFF34435F))
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { privacyExpanded = !privacyExpanded }.padding(vertical = 8.dp),
@@ -1173,7 +1258,6 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
     val calendarPreferences = remember(context) {
         context.getSharedPreferences("smarttools_settings", android.content.Context.MODE_PRIVATE)
     }
-    val calendarLocale = remember(appLanguage) { Locale.forLanguageTag(appLanguage) }
     var month by remember(selectedCountryCode, selectedTimeZoneId) { mutableStateOf(YearMonth.from(java.time.ZonedDateTime.now(java.time.ZoneId.of(selectedTimeZoneId)).toLocalDate())) }
     val countryZone = remember(selectedCountryCode, selectedTimeZoneId) { java.time.ZoneId.of(selectedTimeZoneId) }
     val today = java.time.ZonedDateTime.now(countryZone).toLocalDate()
@@ -1191,6 +1275,11 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
         calendarPreferences.edit().putString("calendar_country", selectedCountryCode).apply()
         month = YearMonth.from(java.time.ZonedDateTime.now(countryZone).toLocalDate())
         selectedDate = java.time.ZonedDateTime.now(countryZone).toLocalDate()
+    }
+    val calendarLocale = remember(appLanguage, countryCode) {
+        runCatching {
+            Locale.Builder().setLocale(Locale.forLanguageTag(appLanguage)).setRegion(countryCode).build()
+        }.getOrDefault(Locale.forLanguageTag(appLanguage))
     }
     var countryMenu by remember { mutableStateOf(false) }
     var countrySearch by remember { mutableStateOf("") }
@@ -1247,7 +1336,17 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
         if (YearMonth.from(selectedDate) != month) selectedDate = month.atDay(1)
     }
     val first = month.atDay(1)
-    val offset = first.dayOfWeek.value % 7
+    val firstDayPreference = calendarPreferences.getString("calendar_first_day", "auto") ?: "auto"
+    val localeFirstDay = java.util.Calendar.getInstance(calendarLocale).firstDayOfWeek
+    val firstDayValue = when (firstDayPreference) {
+        "sunday" -> 7
+        "monday" -> 1
+        else -> if (localeFirstDay == java.util.Calendar.SUNDAY) 7 else localeFirstDay - 1
+    }
+    val offset = (first.dayOfWeek.value - firstDayValue + 7) % 7
+    val orderedWeekdays = (0..6).map { ((firstDayValue - 1 + it) % 7) + 1 }
+    val showAlternateDates = calendarPreferences.getBoolean("calendar_show_alternate", true)
+    val showHolidayMarkers = calendarPreferences.getBoolean("calendar_show_holiday_markers", true)
     val days = (List(offset) { null } + (1..month.lengthOfMonth()).map { it })
     Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(24.dp)) {
         Column(Modifier.padding(16.dp)) {
@@ -1326,7 +1425,7 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
                 IconButton(onClick = { month = month.plusMonths(1) }) { Icon(Icons.Default.ChevronRight, "Next month", tint = Color.White) }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                listOf(7,1,2,3,4,5,6).forEach { dayIndex ->
+                orderedWeekdays.forEach { dayIndex ->
                     val dayName = java.time.DayOfWeek.of(dayIndex).getDisplayName(TextStyle.SHORT, calendarLocale)
                     Text(dayName, color = Muted, modifier = Modifier.weight(1f), fontSize = 11.sp)
                 }
@@ -1355,9 +1454,9 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
                                 Text("$day", color = if (gregorianDate == today) Ink else Color.White,
                                     fontWeight = if (gregorianDate == today) FontWeight.Bold else FontWeight.Normal,
                                     fontSize = 13.sp)
-                                if (nepaliDay != null) Text("$nepaliDay", color = if (gregorianDate == today) Ink else Muted, fontSize = 8.sp)
-                                else if (alternateDay != null) Text(alternateDay, color = if (gregorianDate == today) Ink else Color(0xFF9FE3FF), fontSize = 8.sp)
-                                if (!publicHolidays[gregorianDate.toString()].isNullOrEmpty()) Text("•", color = Color(0xFFFF8A80), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                if (showAlternateDates && nepaliDay != null) Text("$nepaliDay", color = if (gregorianDate == today) Ink else Muted, fontSize = 8.sp)
+                                else if (showAlternateDates && alternateDay != null) Text(alternateDay, color = if (gregorianDate == today) Ink else Color(0xFF9FE3FF), fontSize = 8.sp)
+                                if (showHolidayMarkers && !publicHolidays[gregorianDate.toString()].isNullOrEmpty()) Text("•", color = Color(0xFFFF8A80), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -1396,10 +1495,10 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
             val alternateDate = remember(selectedDate, calendarSystem, appLanguage, countryCode) {
                 formatAlternateCalendarDate(selectedDate, calendarSystem, calendarLocale, countryCode)
             }
-            if (alternateDate != null) {
+            if (showAlternateDates && alternateDate != null) {
                 Text(alternateDate, color = Color(0xFF9FE3FF), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             }
-            publicHolidays[selectedDate.toString()].orEmpty().forEach { Text("• " + it.substringBefore(" · "), color = Accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
+            if (showHolidayMarkers) publicHolidays[selectedDate.toString()].orEmpty().forEach { Text("• " + it.substringBefore(" · "), color = Accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
             if (selectedBs != null) {
                 Text("विक्रम संवत: " + selectedBs.toLongString(lang = Lang.NEPALI), color = Color.White, fontSize = 16.sp)
                 selectedPatro?.tithi?.nepali?.let { Text("तिथि: " + it, color = Muted, fontSize = 12.sp) }
