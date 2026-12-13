@@ -1456,14 +1456,22 @@ private fun CalculatorScreen(appLanguage: String) {
     val history = remember {
         mutableStateListOf<Pair<String, String>>().apply {
             val saved = prefs.getString("history", "") ?: ""
-            saved.lineSequence().filter { it.contains("\\u001F") }.forEach { line ->
-                val parts = line.split("\\u001F", limit = 2)
-                if (parts.size == 2) add(parts[0] to parts[1])
+            // Read both the control-character format and the older escaped format.
+            if (saved.contains('\u001F')) {
+                saved.lineSequence().forEach { line ->
+                    val splitAt = line.indexOf('\u001F')
+                    if (splitAt >= 0) add(line.substring(0, splitAt) to line.substring(splitAt + 1))
+                }
+            } else if (saved.contains("\\u001F")) {
+                saved.split("\\n").forEach { line ->
+                    val splitAt = line.indexOf("\\u001F")
+                    if (splitAt >= 0) add(line.substring(0, splitAt) to line.substring(splitAt + 6))
+                }
             }
         }
     }
     fun saveHistory() {
-        val encoded = history.take(100).joinToString("\\n") { (input, output) -> "$input\\u001F$output" }
+        val encoded = history.take(100).joinToString("\n") { (input, output) -> "$input\u001F$output" }
         prefs.edit().putString("history", encoded).apply()
     }
     fun saveMemory(value: Double) {
@@ -1497,7 +1505,8 @@ private fun CalculatorScreen(appLanguage: String) {
         "(", ")", "√", "^",
         "asin", "acos", "atan", "!",
         "log", "ln", "pi", "e",
-        "abs", "%", "=", "−"
+        "abs", "%", "=", "exp",
+        "sinh", "cosh", "tanh"
     )
     Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(24.dp)) {
         Column(Modifier.padding(16.dp)) {
@@ -1537,7 +1546,7 @@ private fun CalculatorScreen(appLanguage: String) {
                                 "C" -> { expression = ""; result = "0" }
                                 "⌫" -> { expression = expression.dropLast(1); result = "0" }
                                 "=" -> calculate()
-                                "√", "sin", "cos", "tan", "asin", "acos", "atan", "log", "ln", "abs" -> expression += if (key == "√") "sqrt(" else "$key("
+                                "√", "sin", "cos", "tan", "asin", "acos", "atan", "log", "ln", "abs", "exp", "sinh", "cosh", "tanh" -> expression += if (key == "√") "sqrt(" else "$key("
                                 else -> expression += key
                             }
                         }, modifier = Modifier.weight(1f).height(48.dp), contentPadding = PaddingValues(0.dp),
