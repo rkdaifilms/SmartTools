@@ -545,6 +545,7 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
                             .edit().putString("selected_country", code).putString("app_language", nextLanguage)
                             .putString("calendar_language", nextLanguage).putString("calendar_country", code).apply()
                         Locale.setDefault(Locale.forLanguageTag(nextLanguage))
+                    ensureHourlyChimeScheduled(context)
                     })
                     2 -> CalculatorScreen(appLanguage)
                     3 -> ClockScreen(onSpeak, appLanguage, selectedCountryCode)
@@ -1648,10 +1649,10 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
                 runCatching { context.startActivity(settingsIntent) }
                 return
             }
-            val nextHour = java.time.LocalDateTime.now().withMinute(0).withSecond(0).withNano(0).plusHours(1)
+            val nextHour = java.time.ZonedDateTime.now(clockZone).toLocalDateTime().withMinute(0).withSecond(0).withNano(0).plusHours(1)
             alarmManager.setExactAndAllowWhileIdle(
                 android.app.AlarmManager.RTC_WAKEUP,
-                nextHour.atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli(),
+                nextHour.atZone(clockZone).toInstant().toEpochMilli(),
                 pending
             )
             chimeStatus = appText("chime_enabled", appLanguage)
