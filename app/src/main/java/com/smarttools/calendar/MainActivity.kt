@@ -501,14 +501,14 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
                     NavigationBarItem(selected = tab == i, onClick = {
                         if (tab != i) {
                             val validHistory = tabHistory.split(",")
-                                .mapNotNull { it.toIntOrNull()?.takeIf { index -> index in 0..3 } }
+                                .mapNotNull { it.toIntOrNull()?.takeIf { index -> index in 0..4 } }
                             // Keep a bounded history so repeated tab switching cannot grow preferences forever.
                             tabHistory = (validHistory + tab).takeLast(20).joinToString(",")
                             tab = i
                         }
                     },
                         icon = { Icon(icons[i], contentDescription = label) },
-                        label = { Text(label, fontSize = 10.sp) },
+                        label = null,
                         colors = NavigationBarItemDefaults.colors(selectedIconColor = Accent, indicatorColor = Color(0xFF263650), selectedTextColor = Accent, unselectedTextColor = Muted))
                 }
             }
@@ -736,7 +736,7 @@ private fun HomeToolCard(
     modifier: Modifier = Modifier
 ) {
     Card(
-        modifier = modifier.height(124.dp).clickable(onClick = onClick),
+        modifier = modifier.height(108.dp).clickable(onClick = onClick),
         shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(containerColor = Panel),
         elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
@@ -747,13 +747,11 @@ private fun HomeToolCard(
             verticalArrangement = Arrangement.Center
         ) {
             Box(
-                modifier = Modifier.size(58.dp).clip(RoundedCornerShape(18.dp)).background(Color(0xFF293B59)),
+                modifier = Modifier.size(64.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xFF293B59)),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(icon, contentDescription = label, tint = Accent, modifier = Modifier.size(32.dp))
+                Icon(icon, contentDescription = label, tint = Accent, modifier = Modifier.size(36.dp))
             }
-            Spacer(Modifier.height(9.dp))
-            Text(label, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }
