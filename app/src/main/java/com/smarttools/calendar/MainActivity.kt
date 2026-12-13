@@ -71,6 +71,7 @@ import kotlin.coroutines.resumeWithException
 import org.json.JSONObject
 import com.google.mlkit.common.model.DownloadConditions
 import com.google.mlkit.nl.translate.Translation
+import com.google.mlkit.nl.translate.Translator
 import com.google.mlkit.nl.translate.TranslatorOptions
 import com.google.mlkit.nl.translate.TranslateLanguage
 import java.net.HttpURLConnection
@@ -2483,8 +2484,14 @@ private fun TranslatorCard(language: String) {
     val context = LocalContext.current
     val ttsReady = remember { mutableStateOf(false) }
     val tts = remember(context) { TextToSpeech(context) { ttsReady.value = it == TextToSpeech.SUCCESS } }
-    DisposableEffect(tts) {
-        onDispose { tts.stop(); tts.shutdown() }
+    val activeTranslator = remember { mutableStateOf<Translator?>(null) }
+    DisposableEffect(tts, activeTranslator) {
+        onDispose {
+            activeTranslator.value?.let { runCatching { it.close() } }
+            activeTranslator.value = null
+            runCatching { tts.stop() }
+            runCatching { tts.shutdown() }
+        }
     }
 
     fun copyTranslation(text: String) {
@@ -2527,31 +2534,54 @@ private fun TranslatorCard(language: String) {
         busy = true
         error = false
         status = "Language model तैयार हो रहा है…"
-        val options = TranslatorOptions.Builder().setSourceLanguage(from).setTargetLanguage(to).build()
-        val translator = Translation.getClient(options)
-        translator.downloadModelIfNeeded()
-            .addOnSuccessListener {
-                status = "अनुवाद हो रहा है…"
-                translator.translate(text)
-                    .addOnSuccessListener { output ->
-                        onResult(output)
-                        status = "अनुवाद पूरा हुआ · इस डिवाइस पर प्रोसेस किया गया।"
-                        busy = false
-                        translator.close()
-                    }
-                    .addOnFailureListener {
-                        status = "अनुवाद नहीं हो पाया। दोबारा कोशिश करें।"
-                        error = true
-                        busy = false
-                        translator.close()
-                    }
-            }
-            .addOnFailureListener {
-                status = "भाषा मॉडल डाउनलोड नहीं हुआ। इंटरनेट कनेक्शन जाँचें।"
-                error = true
-                busy = false
-                translator.close()
-            }
+        activeTranslator.value?.let { runCatching { it.close() } }
+        val translator = try {
+            val options = TranslatorOptions.Builder().setSourceLanguage(from).setTargetLanguage(to).build()
+            Translation.getClient(options).also { activeTranslator.value = it }
+        } catch (_: Exception) {
+            busy = false
+            error = true
+            status = "अनुवाद सेवा शुरू नहीं हो पाई। भाषा चुनकर फिर कोशिश करें।"
+            return
+        }
+        fun releaseTranslator() {
+            if (activeTranslator.value === translator) activeTranslator.value = null
+            runCatching { translator.close() }
+        }
+        try {
+            translator.downloadModelIfNeeded()
+                .addOnSuccessListener {
+                    if (activeTranslator.value !== translator) return@addOnSuccessListener
+                    status = "अनुवाद हो रहा है…"
+                    translator.translate(text)
+                        .addOnSuccessListener { output ->
+                            if (activeTranslator.value !== translator) return@addOnSuccessListener
+                            onResult(output)
+                            status = "अनुवाद पूरा हुआ · इस डिवाइस पर प्रोसेस किया गया।"
+                            busy = false
+                            releaseTranslator()
+                        }
+                        .addOnFailureListener {
+                            if (activeTranslator.value !== translator) return@addOnFailureListener
+                            status = "अनुवाद नहीं हो पाया। टेक्स्ट और भाषा जाँचकर फिर कोशिश करें।"
+                            error = true
+                            busy = false
+                            releaseTranslator()
+                        }
+                }
+                .addOnFailureListener {
+                    if (activeTranslator.value !== translator) return@addOnFailureListener
+                    status = "भाषा मॉडल डाउनलोड नहीं हुआ। इंटरनेट कनेक्शन जाँचें और फिर कोशिश करें।"
+                    error = true
+                    busy = false
+                    releaseTranslator()
+                }
+        } catch (_: Exception) {
+            status = "अनुवाद शुरू नहीं हो पाया। दोबारा कोशिश करें।"
+            error = true
+            busy = false
+            releaseTranslator()
+        }
     }
 
     var pendingSpeechIntent by remember { mutableStateOf<Intent?>(null) }
@@ -2998,35 +3028,3 @@ private fun InteractiveClockWallpaperPreview(
             datePaint.color = android.graphics.Color.WHITE
             datePaint.textAlign = android.graphics.Paint.Align.CENTER
             datePaint.textSize = radius * .052f
-            native.drawText(now.format(java.time.format.DateTimeFormatter.ofPattern("dd MMM")), cx, cy + radius * .755f, datePaint)
-            fun hand(value: Float, max: Float, length: Float, width: Float, color: Color) {
-                val angle = value / max * (2.0 * Math.PI) - Math.PI / 2.0
-                val end = androidx.compose.ui.geometry.Offset(cx + kotlin.math.cos(angle).toFloat() * radius * length,
-                    cy + kotlin.math.sin(angle).toFloat() * radius * length)
-                drawLine(Color.Black.copy(alpha = .75f), center + androidx.compose.ui.geometry.Offset(2.dp.toPx(), 2.dp.toPx()),
-                    end + androidx.compose.ui.geometry.Offset(2.dp.toPx(), 2.dp.toPx()), width * 1.8f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
-                drawLine(color, center, end, width, cap = androidx.compose.ui.graphics.StrokeCap.Round)
-                drawLine(Color.White.copy(alpha = .62f), center, end, maxOf(1f, width * .14f), cap = androidx.compose.ui.graphics.StrokeCap.Round)
-            }
-            hand(now.hour % 12 + now.minute / 60f, 12f, .48f, radius * .045f, metal)
-            hand(now.minute + now.second / 60f, 60f, .67f, radius * .026f, Color(0xFFFFE9B0))
-            hand(now.second.toFloat(), 60f, .76f, radius * .009f, Color(0xFFFF6D61))
-            drawCircle(Brush.radialGradient(listOf(Color.White, metal, Color(0xFF493018))), radius * .065f, center)
-            drawCircle(Color(0xFF0B111C), radius * .022f, center)
-            // Small faceted crystal markers at the four cardinal points.
-            for (i in 0 until 12) {
-                val a = Math.PI * i / 6.0 - Math.PI / 2.0
-                val x = cx + kotlin.math.cos(a).toFloat() * radius * 1.025f
-                val y = cy + kotlin.math.sin(a).toFloat() * radius * 1.025f
-                drawCircle(if (i % 3 == 0) Color.White else metal, radius * if (i % 3 == 0) .018f else .011f,
-                    androidx.compose.ui.geometry.Offset(x, y))
-            }
-        }
-        Text(
-            if (clockScale < .72f) "SMALL" else if (clockScale > 1.18f) "LARGE" else "DRAG  •  PINCH TO RESIZE",
-            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp)
-                .background(Color(0x99050A14), RoundedCornerShape(50)).padding(horizontal = 14.dp, vertical = 7.dp),
-            color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp
-        )
-    }
-}
