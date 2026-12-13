@@ -889,7 +889,7 @@ fun ensureHourlyChimeScheduled(context: Context) {
     val prefs = context.getSharedPreferences("smarttools_clock", Context.MODE_PRIVATE)
     if (!prefs.getBoolean("hourly_chime", false)) return
     val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarmManager.canScheduleExactAlarms()) return
+    // Try exact scheduling first; if permission is unavailable, use the allowed inexact fallback.
 
     val intent = Intent(context, HourlyChimeReceiver::class.java)
     val pending = PendingIntent.getBroadcast(
