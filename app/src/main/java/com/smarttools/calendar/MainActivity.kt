@@ -405,6 +405,13 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
             tabHistory = ""
         }
     }
+    fun navigateToTab(nextTab: Int) {
+        if (nextTab !in 0..4 || nextTab == tab) return
+        val validHistory = tabHistory.split(",")
+            .mapNotNull { it.toIntOrNull()?.takeIf { index -> index in 0..4 } }
+        tabHistory = (validHistory + tab).takeLast(20).joinToString(",")
+        tab = nextTab
+    }
     var appLanguage by remember {
         mutableStateOf(context.getSharedPreferences("smarttools_settings", android.content.Context.MODE_PRIVATE).getString("app_language", "en") ?: "en")
     }
@@ -519,11 +526,11 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
                 when (tab) {
                     0 -> SmartToolsHomeScreen(
                         language = appLanguage,
-                        onOpenClock = { tab = 3 },
-                        onOpenCalendar = { tab = 1 },
-                        onOpenCalculator = { tab = 2 },
-                        onOpenCompass = { toolsSelection = 0; tab = 4 },
-                        onOpenTranslator = { toolsSelection = 2; tab = 4 }
+                        onOpenClock = { navigateToTab(3) },
+                        onOpenCalendar = { navigateToTab(1) },
+                        onOpenCalculator = { navigateToTab(2) },
+                        onOpenCompass = { toolsSelection = 0; navigateToTab(4) },
+                        onOpenTranslator = { toolsSelection = 2; navigateToTab(4) }
                     )
                     1 -> CalendarScreen(appLanguage)
                     2 -> CalculatorScreen(appLanguage)
