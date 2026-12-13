@@ -48,6 +48,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import org.json.JSONArray
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
@@ -169,6 +173,36 @@ fun WorldClockCard(language: String = Locale.getDefault().language, selectedCoun
 
 private data class PlacePoint(val name: String, val country: String, val lat: Double, val lon: Double)
 
+private suspend fun searchGlobalPlaces(query: String, language: String): List<PlacePoint> = withContext(Dispatchers.IO) {
+    val q = URLEncoder.encode(query, "UTF-8")
+    val lang = URLEncoder.encode(language.ifBlank { "en" }, "UTF-8")
+    val connection = (URL("https://nominatim.openstreetmap.org/search?q=" + q + "&format=jsonv2&addressdetails=1&limit=6&accept-language=" + lang).openConnection() as HttpURLConnection)
+    connection.requestMethod = "GET"
+    connection.connectTimeout = 10000
+    connection.readTimeout = 12000
+    connection.setRequestProperty("User-Agent", "SmartTools-Android/1.0")
+    connection.setRequestProperty("Accept", "application/json")
+    try {
+        if (connection.responseCode !in 200..299) return@withContext emptyList()
+        val array = JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
+        buildList {
+            for (i in 0 until array.length()) {
+                val item = array.optJSONObject(i) ?: continue
+                val lat = item.optString("lat").toDoubleOrNull() ?: continue
+                val lon = item.optString("lon").toDoubleOrNull() ?: continue
+                val address = item.optJSONObject("address")
+                val name = listOf("city", "town", "village", "hamlet", "road", "county", "state")
+                    .mapNotNull { address?.optString(it)?.takeIf { value -> value.isNotBlank() && value != "null" } }
+                    .firstOrNull() ?: item.optString("name").takeIf { it.isNotBlank() && it != "null" } ?: query
+                val country = address?.optString("country")?.takeIf { it.isNotBlank() && it != "null" } ?: "Unknown country"
+                add(PlacePoint(name, country, lat, lon))
+            }
+        }.distinctBy { it.lat to it.lon }
+    } finally {
+        connection.disconnect()
+    }
+}
+
 @Composable
 fun DirectionFinderCard(language: String = Locale.getDefault().language, selectedCountryCode: String = "NP") {
     val context = LocalContext.current
@@ -183,6 +217,7 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
     var trackingEnabled by remember { mutableStateOf(hasLocationPermission) }
     var locationStatus by remember { mutableStateOf(appText("location_wait", language)) }
     var destination by remember { mutableStateOf<PlacePoint?>(null) }
+    var onlineResults by remember { mutableStateOf(emptyList<PlacePoint>()) }
     var offlineCities by remember { mutableStateOf(emptyList<OfflineCity>()) }
     LaunchedEffect(context) {
         offlineCities = withContext(Dispatchers.IO) { OfflineCityDatabase.load(context) }
@@ -191,6 +226,7 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
     var searchStatus by remember { mutableStateOf(appText("offline_search_hint", language)) }
     LaunchedEffect(selectedCountryCode) {
         destination = null
+        onlineResults = emptyList()
         query = ""
         searchStatus = appText("offline_search_hint", language)
     }
@@ -458,60 +494,39 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
             fun searchDestination(searchText: String = query) {
                 val searchTerm = searchText.trim()
                 if (searchTerm.isBlank() || searching) return
-                val exactCity = offlineCities.firstOrNull { city ->
-                    city.name.equals(searchTerm, ignoreCase = true) ||
-                        city.asciiName.equals(searchTerm, ignoreCase = true) ||
-                        (city.name + ", " + city.countryName(language)).equals(searchTerm, ignoreCase = true) ||
-                        (city.name + ", " + city.countryCode).equals(searchTerm, ignoreCase = true)
-                }
-                val exactOffline = exactCity?.let {
-                    PlacePoint(it.name, it.countryName(language), it.latitude, it.longitude)
-                }
-                if (exactOffline != null) {
-                    destination = exactOffline
-                    searchStatus = appText("destination_selected", language).replace("{place}", "${exactOffline.name}, ${exactOffline.country}")
-                    return
-                }
                 searching = true
+                searchStatus = if (language == "hi") "दुनिया भर में जगह खोजी जा रही है…" else "Searching places worldwide…"
                 scope.launch {
                     try {
-                        val address = withContext(Dispatchers.IO) {
-                            if (!Geocoder.isPresent()) null else {
+                        val results = try { searchGlobalPlaces(searchTerm, language) } catch (_: Exception) { emptyList() }
+                        val resolved = if (results.isNotEmpty()) results else withContext(Dispatchers.IO) {
+                            if (!Geocoder.isPresent()) emptyList() else {
                                 @Suppress("DEPRECATION")
-                                Geocoder(context, Locale.forLanguageTag(language)).getFromLocationName(searchTerm, 5)?.firstOrNull()
+                                Geocoder(context, Locale.forLanguageTag(language)).getFromLocationName(searchTerm, 6).orEmpty().map { address ->
+                                    PlacePoint(address.featureName?.takeIf { it.isNotBlank() } ?: searchTerm,
+                                        address.countryName ?: "Unknown country", address.latitude, address.longitude)
+                                }
                             }
                         }
                         if (query.trim() == searchTerm) {
-                            if (address != null) {
-                                destination = PlacePoint(
-                                    address.featureName?.takeIf { it.isNotBlank() } ?: searchTerm,
-                                    address.countryName ?: "Search result",
-                                    address.latitude, address.longitude
-                                )
-                                searchStatus = appText("destination_compass", language)
-                            } else searchStatus = appText("place_not_found", language)
+                            onlineResults = resolved
+                            destination = if (resolved.size == 1) resolved.first() else null
+                            searchStatus = when {
+                                resolved.isEmpty() -> if (language == "hi") "जगह नहीं मिली। शहर/देश का नाम जोड़कर खोजें।" else "No match found. Add a city or country and search again."
+                                resolved.size == 1 -> appText("destination_compass", language)
+                                else -> if (language == "hi") "कई जगहें मिलीं—सही जगह चुनें।" else "Several matches found—select the correct place."
+                            }
                         }
                     } catch (_: Exception) {
-                        if (query.trim() == searchTerm) {
-                            searchStatus = appText("online_search_unavailable", language)
-                        }
+                        if (query.trim() == searchTerm) searchStatus = appText("online_search_unavailable", language)
                     } finally { searching = false }
-                }
-            }
-            LaunchedEffect(query) {
-                val typed = query.trim()
-                if (typed.length >= 3) {
-                    delay(700)
-                    if (typed == query.trim()) {
-                        while (searching && typed == query.trim()) delay(100)
-                        if (typed == query.trim()) searchDestination(typed)
-                    }
                 }
             }
             OutlinedTextField(
                 value = query, onValueChange = {
                     query = it
                     destination = null
+                    onlineResults = emptyList()
                 },
                 modifier = Modifier.fillMaxWidth(), singleLine = true,
                 label = { Text(appText("destination_hint", language)) },
@@ -525,6 +540,18 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
                 }
             )
             Text(appText("offline_places", language) + if (offlineCities.isNotEmpty()) " · ${offlineCities.size}" else "", color = WorldGold, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+            onlineResults.forEach { place ->
+                TextButton(onClick = {
+                    destination = place
+                    searchStatus = appText("destination_compass", language)
+                }, modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.Start) {
+                        Text(place.name, color = if (destination == place) WorldGold else Color.White, fontWeight = FontWeight.SemiBold)
+                        Text(place.country, color = WorldMuted, fontSize = 11.sp)
+                    }
+                    if (destination == place) Text(appText("selected", language), color = WorldGold, fontSize = 10.sp)
+                }
+            }
             filtered.take(6).forEach { place ->
                 TextButton(onClick = { destination = place; query = place.name; searchStatus = appText("offline_place_selected", language).replace("{place}", "${place.name}, ${place.country}") }, modifier = Modifier.fillMaxWidth()) {
                     Text("${place.name}, ${place.country}", color = if (destination == place) WorldGold else Color.White)
