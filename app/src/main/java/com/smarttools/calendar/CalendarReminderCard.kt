@@ -49,9 +49,12 @@ private val ReminderAccent = Color(0xFFFFB84D)
 private val ReminderMuted = Color(0xFF9EABC2)
 
 @Composable
-internal fun CalendarReminderCard(selectedDate: LocalDate, language: String) {
+internal fun CalendarReminderCard(selectedDate: LocalDate, language: String, selectedTimeZoneId: String) {
     val context = LocalContext.current
     val store = remember(context) { CalendarReminderStore(context) }
+    val reminderZone = remember(selectedTimeZoneId) {
+        runCatching { java.time.ZoneId.of(selectedTimeZoneId) }.getOrDefault(java.time.ZoneId.systemDefault())
+    }
     val reminders = remember(store) { mutableStateListOf<CalendarReminder>().apply { addAll(store.getAll()) } }
     var title by remember { mutableStateOf("") }
     var time by remember { mutableStateOf("09:00") }
@@ -63,7 +66,7 @@ internal fun CalendarReminderCard(selectedDate: LocalDate, language: String) {
     fun savePendingReminder() {
         val pendingName = pendingTitle ?: return
         val pendingTime = pendingDateTime ?: return
-        val saved = store.save(pendingName, pendingTime)
+        val saved = store.save(pendingName, pendingTime, reminderZone)
         if (saved != null) {
             reminders.clear()
             reminders.addAll(store.getAll())
@@ -126,7 +129,7 @@ internal fun CalendarReminderCard(selectedDate: LocalDate, language: String) {
                             parsedTime == null -> status = appText("reminder_time_format", language)
                             else -> {
                                 val dateTime = LocalDateTime.of(selectedDate, parsedTime)
-                                if (!dateTime.isAfter(LocalDateTime.now())) {
+                                if (!dateTime.isAfter(LocalDateTime.now(reminderZone))) {
                                     status = appText("reminder_future_required", language)
                                 } else {
                                     pendingTitle = title.trim()
@@ -154,7 +157,7 @@ internal fun CalendarReminderCard(selectedDate: LocalDate, language: String) {
                             Text(reminder.title, color = Color.White, fontWeight = FontWeight.SemiBold)
                             Text(
                                 java.time.Instant.ofEpochMilli(reminder.triggerAtMillis)
-                                    .atZone(java.time.ZoneId.systemDefault())
+                                    .atZone(reminderZone)
                                     .format(DateTimeFormatter.ofPattern("dd MMM yyyy · HH:mm")),
                                 color = ReminderMuted,
                                 fontSize = 11.sp
