@@ -32,18 +32,24 @@ import kotlin.math.sin
  * gear teeth and tapered hands); this is independent of the 2D wallpaper renderer.
  */
 @Composable
-internal fun MechanicalClock3DPreview(spec: ClockModelSpec, modifier: Modifier = Modifier) {
+internal fun MechanicalClock3DPreview(
+    spec: ClockModelSpec,
+    modifier: Modifier = Modifier,
+    mode: String = "ANALOG",
+) {
     val lifecycleOwner = LocalLifecycleOwner.current
     AndroidView(
         modifier = modifier,
         factory = { context ->
             Clock3DGlSurface(context).apply {
                 clockModel = spec
+                clockMode = mode
                 bindLifecycle(lifecycleOwner)
             }
         },
         update = {
             it.clockModel = spec
+            it.clockMode = mode
             it.bindLifecycle(lifecycleOwner)
         }
     )
@@ -51,6 +57,8 @@ internal fun MechanicalClock3DPreview(spec: ClockModelSpec, modifier: Modifier =
 
 private class Clock3DGlSurface(context: Context) : GLSurfaceView(context) {
     @Volatile var clockModel: ClockModelSpec = ClockModelCatalog.models.first()
+    @Volatile var clockMode: String = "ANALOG"
+        set(value) { field = if (value == "DIGITAL") "DIGITAL" else "ANALOG"; clockRenderer.clockMode = field }
     private val clockRenderer = Clock3DRenderer { clockModel }
     private var attachedLifecycleOwner: LifecycleOwner? = null
     private var isGlResumed = false
@@ -116,6 +124,8 @@ private class Clock3DGlSurface(context: Context) : GLSurfaceView(context) {
 }
 
 internal class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) : GLSurfaceView.Renderer {
+    /** Display mode is shared by the interactive preview and native live wallpaper. */
+    @Volatile var clockMode: String = "ANALOG"
     /** Set by the offline MP4 exporter; null keeps the live preview on device time. */
     @Volatile var exportTime: LocalDateTime? = null
     @Volatile var timeZoneId: String? = null
@@ -432,26 +442,29 @@ internal class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) 
         draw("trainHub2", 0f, .22f, .34f, .205f, 1f)
         // Fine guilloche engraving rotates slowly as a decorative mechanical dial detail.
         draw("guilloche", elapsed * (if (spec.layoutCode % 2 == 0) 0.18f else -0.18f), 0f, 0f, 0f, 1f)
-        draw("markers", 0f, 0f, 0f, 0f, 1f)
-        draw("gemMarkers", 0f, 0f, 0f, 0f, 1f)
         val calendar = frameTime ?: LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(now), zone)
-        val digitalSecond = calendar.toLocalDate().toEpochDay() * 86400L +
-            calendar.hour * 3600L + calendar.minute * 60L + calendar.second
-        if (digitalSecond != lastDigitalSecond) {
-            updateDigitalTextTexture(calendar)
-            lastDigitalSecond = digitalSecond
+        if (clockMode == "DIGITAL") {
+            // Digital mode uses the recessed HH:MM:SS display without analog hands or hour markers.
+            val digitalSecond = calendar.toLocalDate().toEpochDay() * 86400L +
+                calendar.hour * 3600L + calendar.minute * 60L + calendar.second
+            if (digitalSecond != lastDigitalSecond) {
+                updateDigitalTextTexture(calendar)
+                lastDigitalSecond = digitalSecond
+            }
+            draw("digitalPanel", 0f, 0f, 0f, 0f, 1f)
+            drawDigitalText()
+        } else {
+            // Analog mode shows the graduated dial and three continuously advancing hands.
+            draw("markers", 0f, 0f, 0f, 0f, 1f)
+            draw("gemMarkers", 0f, 0f, 0f, 0f, 1f)
+            val sec = calendar.second + calendar.nano / 1_000_000_000f
+            val minute = calendar.minute + sec / 60f
+            val hour = calendar.hour % 12 + minute / 60f
+            draw("hourHand", -hour * 30f, 0f, 0f, 0f, 1f)
+            draw("minuteHand", -minute * 6f, 0f, 0f, 0f, 1f)
+            draw("secondHand", -sec * 6f, 0f, 0f, 0f, 1f)
+            draw("hub", 0f, 0f, 0f, 0f, 1f)
         }
-        draw("digitalPanel", 0f, 0f, 0f, 0f, 1f)
-        drawDigitalText()
-        val sec = calendar.second + calendar.nano / 1_000_000_000f
-        val minuteBase = calendar.minute
-        val hourBase = calendar.hour % 12
-        val minute = minuteBase + sec / 60f
-        val hour = hourBase + minute / 60f
-        draw("hourHand", -hour * 30f, 0f, 0f, 0f, 1f)
-        draw("minuteHand", -minute * 6f, 0f, 0f, 0f, 1f)
-        draw("secondHand", -sec * 6f, 0f, 0f, 0f, 1f)
-        draw("hub", 0f, 0f, 0f, 0f, 1f)
     }
 
     private fun draw(name: String, rotation: Float, x: Float, y: Float, z: Float, scale: Float) {
