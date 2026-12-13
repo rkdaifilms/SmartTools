@@ -163,8 +163,7 @@ class Native3DClockWallpaperService : WallpaperService() {
             }
             val decoded = runCatching { BitmapFactory.decodeFile(path, options) }.getOrNull()
                 ?: return null
-            // Gallery photos can carry EXIF rotation/mirroring metadata. Apply it before
-            // uploading the texture so portrait photos are not shown sideways in the dial.
+            // Apply EXIF rotation/mirroring before uploading the image into the clock dial.
             val orientation = runCatching {
                 ExifInterface(path).getAttributeInt(
                     ExifInterface.TAG_ORIENTATION,
@@ -189,18 +188,12 @@ class Native3DClockWallpaperService : WallpaperService() {
             }
             if (transform.isIdentity) return decoded
             return runCatching {
-                BitmapFactory.decodeFile(path, options)?.let { original ->
-                    val corrected = BitmapFactory.decodeFile(path, options) // keep decode bounded if metadata is malformed
-                    corrected?.recycle()
-                }
                 android.graphics.Bitmap.createBitmap(
                     decoded, 0, 0, decoded.width, decoded.height, transform, true
                 ).also { corrected ->
                     if (corrected !== decoded) decoded.recycle()
                 }
-            }.getOrElse {
-                decoded
-            }
+            }.getOrElse { decoded }
         }
 
         private fun drawFrame() {
