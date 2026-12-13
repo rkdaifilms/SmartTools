@@ -172,7 +172,7 @@ fun WorldClockCard(language: String = Locale.getDefault().language) {
 private data class PlacePoint(val name: String, val country: String, val lat: Double, val lon: Double)
 
 @Composable
-fun DirectionFinderCard(language: String = Locale.getDefault().language) {
+fun DirectionFinderCard(language: String = Locale.getDefault().language, selectedCountryCode: String = "NP") {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val placesStore = remember(context) { LocalPlacesStore(context) }
@@ -318,9 +318,10 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language) {
         }
     }
 
-        val filtered = remember(offlineCities, query, language) {
+        val filtered = remember(offlineCities, query, language, selectedCountryCode) {
             val term = query.trim()
             offlineCities.asSequence()
+                .filter { city -> city.countryCode.equals(selectedCountryCode, ignoreCase = true) }
                 .filter { city ->
                     term.isBlank() ||
                         city.name.contains(term, true) ||
