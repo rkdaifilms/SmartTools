@@ -343,6 +343,13 @@ internal class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) 
         }
         draw("innerDial", 0f, 0f, 0f, 0f, 1f)
         draw("dialEngraving", 0f, 0f, 0f, 0f, 1f)
+        // A compact three-gear train turns in alternating directions with tooth-count ratios.
+        draw("trainGear0", elapsed * 9f, -.22f, .34f, .19f, 1f)
+        draw("trainHub0", 0f, -.22f, .34f, .205f, 1f)
+        draw("trainGear1", -elapsed * (9f * 12f / 14f), 0f, .34f, .19f, 1f)
+        draw("trainHub1", 0f, 0f, .34f, .205f, 1f)
+        draw("trainGear2", elapsed * 9f, .22f, .34f, .19f, 1f)
+        draw("trainHub2", 0f, .22f, .34f, .205f, 1f)
         // Fine guilloche engraving rotates slowly as a decorative mechanical dial detail.
         draw("guilloche", elapsed * (if (spec.layoutCode % 2 == 0) 0.18f else -0.18f), 0f, 0f, 0f, 1f)
         draw("markers", 0f, 0f, 0f, 0f, 1f)
@@ -405,6 +412,15 @@ internal class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) 
         meshes["inner"] = ring(.78f, .73f, .015f, floatArrayOf(.58f,.39f,.17f,1f))
         meshes["innerBevel"] = ring(.738f, .718f, .052f, floatArrayOf(.91f,.75f,.48f,1f))
         meshes["gear"] = gearRing(.70f, .63f, .075f, spec.gearCount.coerceIn(6, 24))
+        // Three individually modeled brass gears form a visible, counter-rotating train.
+        val trainGold = floatArrayOf(.88f,.61f,.27f,1f)
+        val trainDark = floatArrayOf(.25f,.16f,.075f,1f)
+        meshes["trainGear0"] = gearRing(.105f, .068f, .19f, 12)
+        meshes["trainGear1"] = gearRing(.105f, .068f, .19f, 14)
+        meshes["trainGear2"] = gearRing(.105f, .068f, .19f, 12)
+        meshes["trainHub0"] = disc(.031f, .205f, trainGold)
+        meshes["trainHub1"] = disc(.031f, .205f, trainDark)
+        meshes["trainHub2"] = disc(.031f, .205f, trainGold)
         val extraRings = spec.ringCount.coerceIn(2, 6)
         for (i in 0 until extraRings) {
             val outerRadius = .88f - i * .105f
