@@ -1754,7 +1754,7 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
         }
     }
     Spacer(Modifier.height(8.dp))
-    CalendarReminderCard(selectedDate, appLanguage)
+    CalendarReminderCard(selectedDate, appLanguage, selectedTimeZoneId)
     BirthdayEventsCard(appLanguage)
 
 }
