@@ -138,6 +138,7 @@ internal class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) 
     private val mvp = FloatArray(16)
     private val accent = floatArrayOf(0.95f, 0.66f, 0.25f, 1f)
     private var lastStyle = ""
+    private var lastDigitalSecond = -1L
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         GLES20.glClearColor(0.025f, 0.035f, 0.055f, 1f)
@@ -337,6 +338,14 @@ internal class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) 
         draw("markers", 0f, 0f, 0f, 0f, 1f)
         draw("gemMarkers", 0f, 0f, 0f, 0f, 1f)
         val calendar = frameTime ?: LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(now), zone)
+        val digitalSecond = calendar.toLocalDate().toEpochDay() * 86400L +
+            calendar.hour * 3600L + calendar.minute * 60L + calendar.second
+        if (digitalSecond != lastDigitalSecond) {
+            meshes["digitalReadout"] = digitalReadout(calendar)
+            lastDigitalSecond = digitalSecond
+        }
+        draw("digitalPanel", 0f, 0f, 0f, 0f, 1f)
+        draw("digitalReadout", 0f, 0f, 0f, 0f, 1f)
         val sec = calendar.second + calendar.nano / 1_000_000_000f
         val minuteBase = calendar.minute
         val hourBase = calendar.hour % 12
@@ -402,6 +411,8 @@ internal class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) 
         }
         meshes["innerDial"] = disc(.615f, .088f, floatArrayOf(.055f,.068f,.085f,1f))
         meshes["dialEngraving"] = dialEngraving(spec.layoutCode)
+        meshes["digitalPanel"] = digitalPanel()
+        lastDigitalSecond = -1L
         meshes["mazeTrack"] = puzzleMaze(spec.mazeTopology, spec.layoutCode)
         meshes["markers"] = markers(spec.layoutCode, spec.mazeTopology)
         meshes["gemMarkers"] = gemMarkers(spec.layoutCode, spec.mazeTopology)
@@ -409,6 +420,84 @@ internal class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) 
         meshes["minuteHand"] = hand(.66f, .027f, .10f, .18f, floatArrayOf(.93f,.91f,.82f,1f))
         meshes["secondHand"] = hand(.73f, .010f, .06f, .22f, floatArrayOf(1f,.25f,.20f,1f))
         meshes["hub"] = disc(.075f, .25f, accent)
+    }
+
+
+    /** Recessed HH:MM:SS seven-segment readout, refreshed once per second. */
+    private fun digitalPanel(): Mesh {
+        val v = ArrayList<Float>()
+        val panel = floatArrayOf(.012f,.022f,.030f,1f)
+        val edge = floatArrayOf(.72f,.48f,.20f,1f)
+        fun rect(cx: Float, cy: Float, w: Float, h: Float, z: Float, color: FloatArray) {
+            val l = cx - w / 2f; val r = cx + w / 2f
+            val b = cy - h / 2f; val t = cy + h / 2f
+            vertex(v,l,b,z,color); vertex(v,r,b,z,color); vertex(v,r,t,z,color)
+            vertex(v,l,b,z,color); vertex(v,r,t,z,color); vertex(v,l,t,z,color)
+        }
+        rect(0f, -.392f, .405f, .105f, .188f, edge)
+        rect(0f, -.392f, .393f, .093f, .195f, panel)
+        return mesh(v)
+    }
+
+    private fun digitalReadout(time: LocalDateTime): Mesh {
+        val v = ArrayList<Float>()
+        val lit = floatArrayOf(1f,.66f,.24f,1f)
+        val dim = floatArrayOf(.16f,.105f,.045f,1f)
+        val digits = "%02d%02d%02d".format(
+            java.util.Locale.US, time.hour, time.minute, time.second
+        )
+        val patterns = intArrayOf(
+            0b1111110, 0b0110000, 0b1101101, 0b1111001, 0b0110011,
+            0b1011011, 0b1011111, 0b1110000, 0b1111111, 0b1111011
+        )
+        fun rect(cx: Float, cy: Float, w: Float, h: Float, z: Float, color: FloatArray) {
+            val l = cx - w / 2f; val r = cx + w / 2f
+            val b = cy - h / 2f; val t = cy + h / 2f
+            vertex(v,l,b,z,color); vertex(v,r,b,z,color); vertex(v,r,t,z,color)
+            vertex(v,l,b,z,color); vertex(v,r,t,z,color); vertex(v,l,t,z,color)
+        }
+        val startX = -.1575f
+        val pitch = .045f
+        val digitW = .032f
+        val digitH = .070f
+        val thick = .0052f
+        val horizontalW = .024f
+        val verticalH = .024f
+        for (slot in 0 until 8) {
+            val cx = startX + slot * pitch
+            if (slot == 2 || slot == 5) {
+                rect(cx, -.381f, .006f, .006f, .211f, lit)
+                rect(cx, -.403f, .006f, .006f, .211f, lit)
+                continue
+            }
+            val digitIndex = when {
+                slot < 2 -> slot
+                slot < 5 -> slot - 1
+                else -> slot - 2
+            }
+            val value = digits[digitIndex].digitToInt()
+            val mask = patterns[value]
+            val topY = -.362f
+            val midY = -.392f
+            val bottomY = -.422f
+            val leftX = cx - digitW / 2f + thick / 2f
+            val rightX = cx + digitW / 2f - thick / 2f
+            val segments = arrayOf(
+                floatArrayOf(cx, topY, horizontalW, thick),             // A
+                floatArrayOf(rightX, -.377f, thick, verticalH),         // B
+                floatArrayOf(rightX, -.407f, thick, verticalH),         // C
+                floatArrayOf(cx, bottomY, horizontalW, thick),          // D
+                floatArrayOf(leftX, -.407f, thick, verticalH),          // E
+                floatArrayOf(leftX, -.377f, thick, verticalH),          // F
+                floatArrayOf(cx, midY, horizontalW, thick)              // G
+            )
+            for (segment in 0 until 7) {
+                val on = (mask and (1 shl (6 - segment))) != 0
+                val s = segments[segment]
+                rect(s[0], s[1], s[2], s[3], .211f, if (on) lit else dim)
+            }
+        }
+        return mesh(v)
     }
 
     /** Small recessed fasteners around the bezel, with contrasting cross-cut slots. */
