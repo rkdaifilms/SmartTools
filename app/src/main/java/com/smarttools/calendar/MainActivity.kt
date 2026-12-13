@@ -412,8 +412,13 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
         tabHistory = (validHistory + tab).takeLast(20).joinToString(",")
         tab = nextTab
     }
+    var selectedCountryCode by remember {
+        mutableStateOf(context.getSharedPreferences("smarttools_settings", android.content.Context.MODE_PRIVATE)
+            .getString("selected_country", Locale.getDefault().country.takeIf { it in Locale.getISOCountries() } ?: "NP") ?: "NP")
+    }
     var appLanguage by remember {
-        mutableStateOf(context.getSharedPreferences("smarttools_settings", android.content.Context.MODE_PRIVATE).getString("app_language", "en") ?: "en")
+        mutableStateOf(context.getSharedPreferences("smarttools_settings", android.content.Context.MODE_PRIVATE)
+            .getString("app_language", countryDefaultLanguage(selectedCountryCode)) ?: countryDefaultLanguage(selectedCountryCode))
     }
     var appFontScale by remember {
         mutableFloatStateOf(context.getSharedPreferences("smarttools_settings", android.content.Context.MODE_PRIVATE).getFloat("font_scale", 1f).coerceIn(0.85f, 1.3f))
@@ -532,16 +537,26 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
                         onOpenCompass = { toolsSelection = 0; navigateToTab(4) },
                         onOpenTranslator = { toolsSelection = 2; navigateToTab(4) }
                     )
-                    1 -> CalendarScreen(appLanguage)
+                    1 -> CalendarScreen(appLanguage, selectedCountryCode)
                     2 -> CalculatorScreen(appLanguage)
-                    3 -> ClockScreen(onSpeak, appLanguage)
-                    else -> ToolsScreen(appLanguage, toolsSelection)
+                    3 -> ClockScreen(onSpeak, appLanguage, selectedCountryCode)
+                    else -> ToolsScreen(appLanguage, toolsSelection, selectedCountryCode)
                 }
             }
         }
         if (settingsOpen) {
             SettingsDialog(
                 language = appLanguage,
+                selectedCountryCode = selectedCountryCode,
+                onCountryChange = { code ->
+                    selectedCountryCode = code
+                    val nextLanguage = countryDefaultLanguage(code)
+                    appLanguage = nextLanguage
+                    context.getSharedPreferences("smarttools_settings", android.content.Context.MODE_PRIVATE)
+                        .edit().putString("selected_country", code).putString("app_language", nextLanguage)
+                        .putString("calendar_language", nextLanguage).putString("calendar_country", code).apply()
+                    Locale.setDefault(Locale.forLanguageTag(nextLanguage))
+                },
                 fontScale = appFontScale,
                 onLanguageChange = { code ->
                     appLanguage = code
@@ -724,6 +739,8 @@ private fun HomeToolCard(
 @Composable
 private fun SettingsDialog(
     language: String,
+    selectedCountryCode: String,
+    onCountryChange: (String) -> Unit,
     fontScale: Float,
     onLanguageChange: (String) -> Unit,
     onFontScaleChange: (Float) -> Unit,
@@ -820,7 +837,8 @@ private fun SettingsDialog(
                                                 }
                                             },
                                             onClick = {
-                                                onLanguageChange(languageInfo.first)
+                                                onCountryChange(countryCode)
+                                                if (languageInfo.first != language) onLanguageChange(languageInfo.first)
                                                 languageMenu = false
                                                 languageSearch = ""
                                             }
@@ -1129,7 +1147,7 @@ private fun calendarStatusText(key: String, language: String, country: String = 
 }
 
 @Composable
-private fun CalendarScreen(appLanguage: String) {
+private fun CalendarScreen(appLanguage: String, selectedCountryCode: String) {
     val context = LocalContext.current
     val calendarPreferences = remember(context) {
         context.getSharedPreferences("smarttools_settings", android.content.Context.MODE_PRIVATE)
@@ -1142,7 +1160,7 @@ private fun CalendarScreen(appLanguage: String) {
         mutableStateOf(
             calendarPreferences.getString(
                 "calendar_country",
-                Locale.getDefault().country.takeIf { it in Locale.getISOCountries() } ?: "NP"
+                selectedCountryCode
             ) ?: "NP"
         )
     }
@@ -1493,11 +1511,12 @@ private fun CalculatorScreen(appLanguage: String) {
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String) {
+private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selectedCountryCode: String) {
     val clockLocale = remember(appLanguage) { Locale.forLanguageTag(appLanguage) }
+    val clockZone = remember(selectedCountryCode) { java.time.ZoneId.of(countryTimeZoneId(selectedCountryCode)) }
     val context = LocalContext.current
     val formatter = remember(appLanguage) { java.time.format.DateTimeFormatter.ofPattern("hh:mm:ss a", Locale.forLanguageTag(appLanguage)) }
-    var now by remember { mutableStateOf(java.time.LocalDateTime.now()) }
+    var now by remember(selectedCountryCode) { mutableStateOf(java.time.ZonedDateTime.now(clockZone).toLocalDateTime()) }
     var hourlyChime by remember {
         mutableStateOf(context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE)
             .getBoolean("hourly_chime", false))
@@ -1587,9 +1606,9 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String) {
         }
     }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(clockZone) {
         while (true) {
-            now = java.time.LocalDateTime.now()
+            now = java.time.ZonedDateTime.now(clockZone).toLocalDateTime()
             val millisToNextSecond = 1000L - (System.currentTimeMillis() % 1000L)
             kotlinx.coroutines.delay(millisToNextSecond.coerceIn(50L, 1000L))
         }
@@ -2391,7 +2410,7 @@ private fun ConversationSideCard(
 }
 
 @Composable
-private fun ToolsScreen(language: String, initialTool: Int = 0) {
+private fun ToolsScreen(language: String, initialTool: Int = 0, selectedCountryCode: String = "NP") {
     val context = LocalContext.current
     var selectedTool by rememberSaveable(initialTool) { mutableIntStateOf(initialTool.coerceIn(0, 2)) }
     var amount by remember { mutableStateOf("1") }
@@ -2430,7 +2449,7 @@ private fun ToolsScreen(language: String, initialTool: Int = 0) {
         }
 
         when (selectedTool) {
-            0 -> DirectionFinderCard(language)
+            0 -> DirectionFinderCard(language, selectedCountryCode)
             1 -> Card(
                 Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = Panel),
