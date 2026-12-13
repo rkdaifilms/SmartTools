@@ -176,10 +176,11 @@ private fun GemMatchBoard(appLanguage: String) {
         Canvas(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(18.dp)).background(Color(0xFF080F1D)).padding(8.dp)
             .pointerInput(gems.toList(), selected) {
                 detectTapGestures { point ->
-                    val gap = size.minDimension * .025f
-                    val cell = (size.minDimension - gap * 6f) / 5f
-                    val ox = (size.width - (cell * 5f + gap * 4f)) / 2f
-                    val oy = (size.height - (cell * 5f + gap * 4f)) / 2f
+                    val minSide = minOf(size.width, size.height).toFloat()
+                    val gap = minSide * .025f
+                    val cell = (minSide - gap * 6f) / 5f
+                    val ox = (size.width.toFloat() - (cell * 5f + gap * 4f)) / 2f
+                    val oy = (size.height.toFloat() - (cell * 5f + gap * 4f)) / 2f
                     val col = ((point.x - ox) / (cell + gap)).toInt()
                     val row = ((point.y - oy) / (cell + gap)).toInt()
                     if (row in 0..4 && col in 0..4) tapCell(row * 5 + col)
