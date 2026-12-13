@@ -855,7 +855,7 @@ internal class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) 
         val wave = when (family) {
             0 -> { // mythic: overlapping scale / flame crest
                 val p = 10 + variant % 7
-                sin(angle * p + phase) * .022f + cos(angle * (p * 2) - phase) * .009f
+                sin(angle * p + phase).toFloat() * .022f + cos(angle * (p * 2) - phase).toFloat() * .009f
             }
             1 -> { // sacred: rounded lotus petals
                 val p = 8 + (variant % 3) * 2
