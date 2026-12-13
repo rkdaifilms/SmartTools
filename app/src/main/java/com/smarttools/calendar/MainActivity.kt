@@ -682,7 +682,7 @@ private fun SmartToolsHomeScreen(
                         val pickerIntent = Intent(android.app.WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).apply {
                             putExtra(
                                 android.app.WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT,
-                                android.content.ComponentName(context, GoldenClockWallpaperService::class.java)
+                                android.content.ComponentName(context, Native3DClockWallpaperService::class.java)
                             )
                         }
                         runCatching { context.startActivity(pickerIntent) }
@@ -1579,7 +1579,7 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
     }
     val wallpaperManager = remember(context) { android.app.WallpaperManager.getInstance(context) }
     var wallpaperApplied by remember {
-        mutableStateOf(runCatching { wallpaperManager.wallpaperInfo?.serviceName?.let { it.endsWith("GoldenClockWallpaperService") } == true }.getOrDefault(false))
+        mutableStateOf(runCatching { wallpaperManager.wallpaperInfo?.serviceName?.let { it.endsWith("Native3DClockWallpaperService") } == true }.getOrDefault(false))
     }
     var wallpaperActionStatus by remember { mutableStateOf("") }
     var showWallpaperSetupHelp by remember { mutableStateOf(false) }
@@ -1976,7 +1976,7 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
                             showWallpaperSetupHelp = false
                             val wallpaperIntent = Intent(android.app.WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).apply {
                                 putExtra(android.app.WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT,
-                                    android.content.ComponentName(context, GoldenClockWallpaperService::class.java))
+                                    android.content.ComponentName(context, Native3DClockWallpaperService::class.java))
                             }
                             runCatching { context.startActivity(wallpaperIntent) }
                                 .onFailure { chimeStatus = appText("wallpaper_open_failed", appLanguage) }
@@ -2059,7 +2059,7 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
             }
             OutlinedButton(
                 onClick = {
-                    wallpaperApplied = runCatching { wallpaperManager.wallpaperInfo?.serviceName?.endsWith("GoldenClockWallpaperService") == true }.getOrDefault(false)
+                    wallpaperApplied = runCatching { wallpaperManager.wallpaperInfo?.serviceName?.endsWith("Native3DClockWallpaperService") == true }.getOrDefault(false)
                     wallpaperActionStatus = appText(if (wallpaperApplied) "wallpaper_check_active" else "wallpaper_check_inactive", appLanguage)
                 },
                 modifier = Modifier.fillMaxWidth()
