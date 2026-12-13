@@ -171,7 +171,7 @@ fun WorldClockCard(language: String = Locale.getDefault().language, selectedCoun
     }
 }
 
-private data class PlacePoint(val name: String, val country: String, val lat: Double, val lon: Double)
+private data class PlacePoint(val name: String, val country: String, val lat: Double, val lon: Double, val displayAddress: String = "")
 
 private suspend fun searchGlobalPlaces(query: String, language: String): List<PlacePoint> = withContext(Dispatchers.IO) {
     val q = URLEncoder.encode(query, "UTF-8")
@@ -191,11 +191,12 @@ private suspend fun searchGlobalPlaces(query: String, language: String): List<Pl
                 val lat = item.optString("lat").toDoubleOrNull() ?: continue
                 val lon = item.optString("lon").toDoubleOrNull() ?: continue
                 val address = item.optJSONObject("address")
-                val name = listOf("city", "town", "village", "hamlet", "road", "county", "state")
-                    .mapNotNull { address?.optString(it)?.takeIf { value -> value.isNotBlank() && value != "null" } }
-                    .firstOrNull() ?: item.optString("name").takeIf { it.isNotBlank() && it != "null" } ?: query
+                val displayAddress = item.optString("display_name").takeIf { it.isNotBlank() && it != "null" }.orEmpty()
+                val name = item.optString("name").takeIf { it.isNotBlank() && it != "null" }
+                    ?: displayAddress.substringBefore(",").takeIf { it.isNotBlank() }
+                    ?: query
                 val country = address?.optString("country")?.takeIf { it.isNotBlank() && it != "null" } ?: "Unknown country"
-                add(PlacePoint(name, country, lat, lon))
+                add(PlacePoint(name, country, lat, lon, displayAddress))
             }
         }.distinctBy { it.lat to it.lon }
     } finally {
@@ -547,7 +548,7 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
                 }, modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.Start) {
                         Text(place.name, color = if (destination == place) WorldGold else Color.White, fontWeight = FontWeight.SemiBold)
-                        Text(place.country, color = WorldMuted, fontSize = 11.sp)
+                        Text(place.displayAddress.ifBlank { place.country }, color = WorldMuted, fontSize = 11.sp, maxLines = 2)
                     }
                     if (destination == place) Text(appText("selected", language), color = WorldGold, fontSize = 10.sp)
                 }
@@ -597,6 +598,8 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
             destination?.let { selectedDestination ->
                 Divider(color = Color(0xFF34435F))
                 Text("${appText("destination_label", language)} ${selectedDestination.name}, ${selectedDestination.country}", color = Color.White, fontWeight = FontWeight.Bold, softWrap = true)
+                if (selectedDestination.displayAddress.isNotBlank()) Text(selectedDestination.displayAddress, color = WorldMuted, fontSize = 11.sp, softWrap = true)
+                Text(String.format(Locale.US, "Coordinates: %.6f, %.6f", selectedDestination.lat, selectedDestination.lon), color = WorldMuted, fontSize = 11.sp)
                 OutlinedButton(
                     onClick = {
                         val place = selectedDestination
