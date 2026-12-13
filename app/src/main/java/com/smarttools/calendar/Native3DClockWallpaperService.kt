@@ -212,6 +212,8 @@ class Native3DClockWallpaperService : WallpaperService() {
 
                 val prefs = getSharedPreferences("smarttools_clock", Context.MODE_PRIVATE)
                 renderer?.timeZoneId = selectedZoneId()
+                renderer?.clockMode = prefs.getString("clock_mode", "ANALOG")
+                    ?.takeIf { it == "DIGITAL" } ?: "ANALOG"
                 renderer?.exportScale = prefs.getFloat("wallpaper_clock_scale", 1f).coerceIn(0.45f, 1.35f)
                 val clockX = prefs.getFloat("wallpaper_clock_x", 0.5f).coerceIn(0.12f, 0.88f)
                 val clockY = prefs.getFloat("wallpaper_clock_y", 0.39f).coerceIn(0.16f, 0.84f)
