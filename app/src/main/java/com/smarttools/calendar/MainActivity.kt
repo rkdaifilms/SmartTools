@@ -679,33 +679,20 @@ private fun SmartToolsHomeScreen(
                 }
                 Button(
                     onClick = {
-                        val savedVideo = context.getSharedPreferences("smarttools_clock", Context.MODE_PRIVATE)
-                            .getString("video_wallpaper_file", null)
-                        val videoReady = !savedVideo.isNullOrBlank() &&
-                            runCatching { java.io.File(savedVideo).let { it.isFile && it.length() > 0L } }.getOrDefault(false)
-                        if (!videoReady) {
-                            android.widget.Toast.makeText(
-                                context,
-                                if (language == "hi") "पहले 3D घड़ी खोलकर वॉलपेपर वीडियो तैयार करें" else "Open the 3D clock first to prepare the wallpaper video",
-                                android.widget.Toast.LENGTH_LONG
-                            ).show()
-                            onOpenClock()
-                        } else {
-                            val pickerIntent = Intent(android.app.WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).apply {
-                                putExtra(
-                                    android.app.WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT,
-                                    android.content.ComponentName(context, VideoClockWallpaperService::class.java)
-                                )
-                            }
-                            runCatching { context.startActivity(pickerIntent) }
-                                .onFailure {
-                                    android.widget.Toast.makeText(
-                                        context,
-                                        if (language == "hi") "वॉलपेपर प्रीव्यू नहीं खुल सका" else "Could not open wallpaper preview",
-                                        android.widget.Toast.LENGTH_LONG
-                                    ).show()
-                                }
+                        val pickerIntent = Intent(android.app.WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).apply {
+                            putExtra(
+                                android.app.WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT,
+                                android.content.ComponentName(context, GoldenClockWallpaperService::class.java)
+                            )
                         }
+                        runCatching { context.startActivity(pickerIntent) }
+                            .onFailure {
+                                android.widget.Toast.makeText(
+                                    context,
+                                    if (language == "hi") "वॉलपेपर प्रीव्यू नहीं खुल सका" else "Could not open wallpaper preview",
+                                    android.widget.Toast.LENGTH_LONG
+                                ).show()
+                            }
                     },
                     modifier = Modifier.fillMaxWidth().height(54.dp),
                     shape = RoundedCornerShape(17.dp)
@@ -1578,12 +1565,9 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
     }
     val wallpaperManager = remember(context) { android.app.WallpaperManager.getInstance(context) }
     var wallpaperApplied by remember {
-        mutableStateOf(runCatching { wallpaperManager.wallpaperInfo?.serviceName?.let { it.endsWith("VideoClockWallpaperService") || it.endsWith("GoldenClockWallpaperService") } == true }.getOrDefault(false))
+        mutableStateOf(runCatching { wallpaperManager.wallpaperInfo?.serviceName?.let { it.endsWith("GoldenClockWallpaperService") } == true }.getOrDefault(false))
     }
     var wallpaperActionStatus by remember { mutableStateOf("") }
-    var videoGenerating by remember { mutableStateOf(false) }
-    var videoWallpaperStatus by remember { mutableStateOf("") }
-    val wallpaperScope = rememberCoroutineScope()
     var showWallpaperSetupHelp by remember { mutableStateOf(false) }
     var wallpaperTarget by remember {
         mutableStateOf(context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE).getString("wallpaper_target", "BOTH") ?: "BOTH")
@@ -1937,38 +1921,12 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
                 }
             }
             OutlinedButton(
-                onClick = {
-                    if (!videoGenerating) {
-                        videoGenerating = true
-                        videoWallpaperStatus = if (appLanguage == "hi") "फोन पर वीडियो तैयार हो रहा है…" else "Generating video on this phone…"
-                        wallpaperScope.launch {
-                            val result = runCatching {
-                                withContext(Dispatchers.IO) {
-                                    ClockVideoGenerator.generate(context.applicationContext, selectedWallpaperStyle)
-                                }
-                            }
-                            videoGenerating = false
-                            videoWallpaperStatus = result.fold(
-                                { file -> if (appLanguage == "hi") "वीडियो सेव हो गया (${file.length() / 1024} KB)। अब वॉलपेपर लागू करें।" else "Video saved (${file.length() / 1024} KB). Apply it as wallpaper." },
-                                { error -> if (appLanguage == "hi") "वीडियो नहीं बन सका: ${error.message ?: "त्रुटि"}" else "Video generation failed: ${error.message ?: "error"}" }
-                            )
-                        }
-                    }
-                },
-                enabled = !videoGenerating,
+                onClick = { showWallpaperSetupHelp = true },
                 modifier = Modifier.fillMaxWidth()
             ) {
-                if (videoGenerating) {
-                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                    Spacer(Modifier.width(8.dp))
-                } else {
-                    Icon(Icons.Default.Movie, null)
-                    Spacer(Modifier.width(8.dp))
-                }
-                Text(if (appLanguage == "hi") "वीडियो वॉलपेपर बनाएँ" else "Create video wallpaper")
-            }
-            if (videoWallpaperStatus.isNotBlank()) {
-                Text(videoWallpaperStatus, color = if (videoWallpaperStatus.contains("failed", true) || videoWallpaperStatus.contains("नहीं", true)) Color(0xFFFF8A80) else Accent, fontSize = 12.sp)
+                Icon(Icons.Default.Wallpaper, null)
+                Spacer(Modifier.width(8.dp))
+                Text(if (appLanguage == "hi") "3D लाइव वॉलपेपर लागू करें" else "Apply live clock wallpaper")
             }
             if (showWallpaperSetupHelp) {
                 androidx.compose.material3.AlertDialog(
@@ -2004,7 +1962,7 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
                             showWallpaperSetupHelp = false
                             val wallpaperIntent = Intent(android.app.WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).apply {
                                 putExtra(android.app.WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT,
-                                    android.content.ComponentName(context, VideoClockWallpaperService::class.java))
+                                    android.content.ComponentName(context, GoldenClockWallpaperService::class.java))
                             }
                             runCatching { context.startActivity(wallpaperIntent) }
                                 .onFailure { chimeStatus = appText("wallpaper_open_failed", appLanguage) }
@@ -2016,16 +1974,6 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
                         }
                     }
                 )
-            }
-            OutlinedButton(
-                onClick = {
-                    val savedVideo = context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE).getString("video_wallpaper_file", null)
-                    if (savedVideo != null && java.io.File(savedVideo).isFile && java.io.File(savedVideo).length() > 0L) showWallpaperSetupHelp = true
-                    else videoWallpaperStatus = if (appLanguage == "hi") "पहले वीडियो वॉलपेपर बनाएँ।" else "Create the video wallpaper first."
-                },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Icon(Icons.Default.Wallpaper, null); Spacer(Modifier.width(8.dp)); Text(if (appLanguage == "hi") "वीडियो वॉलपेपर लागू करें" else "Apply video wallpaper")
             }
             Column(
                 Modifier.fillMaxWidth().background(Color(0xFF101827), RoundedCornerShape(18.dp)).padding(14.dp),
