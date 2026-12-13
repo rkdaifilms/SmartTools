@@ -1,5 +1,6 @@
 package com.smarttools.calendar
 
+import android.os.Build
 import java.util.Locale
 import java.util.TimeZone
 
@@ -50,7 +51,9 @@ fun countryTimeZoneId(countryCode: String): String {
         "RU" -> "Europe/Moscow"
         "FR" -> "Europe/Paris"
         "DE" -> "Europe/Berlin"
-        else -> TimeZone.getAvailableIDs(countryCode.uppercase(Locale.ROOT)).sorted().firstOrNull()
+        else -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            android.icu.util.TimeZone.getAvailableIDs(countryCode.uppercase(Locale.ROOT)).sorted().firstOrNull()
+        } else null
     }
     return preferred?.takeIf { it in TimeZone.getAvailableIDs() } ?: TimeZone.getDefault().id
 }
