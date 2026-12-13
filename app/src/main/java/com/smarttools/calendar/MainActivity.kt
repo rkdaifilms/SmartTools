@@ -1464,6 +1464,10 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
             ) ?: "NP"
         )
     }
+    LaunchedEffect(selectedTimeZoneId) {
+        // Keep the hourly chime aligned with the app-selected regional time zone.
+        ensureHourlyChimeScheduled(context)
+    }
     LaunchedEffect(selectedCountryCode) {
         countryCode = selectedCountryCode
         calendarPreferences.edit().putString("calendar_country", selectedCountryCode).apply()
