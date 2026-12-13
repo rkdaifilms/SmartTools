@@ -1452,7 +1452,7 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
     val calendarPreferences = remember(context) {
         context.getSharedPreferences("smarttools_settings", android.content.Context.MODE_PRIVATE)
     }
-    var month by remember(selectedCountryCode, selectedTimeZoneId) { mutableStateOf(YearMonth.from(java.time.ZonedDateTime.now(java.time.ZoneId.of(selectedTimeZoneId)).toLocalDate())) }
+    var monthAnchorDate by remember(selectedCountryCode, selectedTimeZoneId) { mutableStateOf(java.time.ZonedDateTime.now(java.time.ZoneId.of(selectedTimeZoneId)).toLocalDate()) }
     val countryZone = remember(selectedCountryCode, selectedTimeZoneId) { java.time.ZoneId.of(selectedTimeZoneId) }
     val today = java.time.ZonedDateTime.now(countryZone).toLocalDate()
     var selectedDate by remember { mutableStateOf(today) }
@@ -1471,7 +1471,7 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
     LaunchedEffect(selectedCountryCode) {
         countryCode = selectedCountryCode
         calendarPreferences.edit().putString("calendar_country", selectedCountryCode).apply()
-        month = YearMonth.from(java.time.ZonedDateTime.now(countryZone).toLocalDate())
+        monthAnchorDate = java.time.ZonedDateTime.now(countryZone).toLocalDate()
         selectedDate = java.time.ZonedDateTime.now(countryZone).toLocalDate()
     }
     val calendarLocale = remember(appLanguage, countryCode) {
@@ -1520,7 +1520,20 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
         }
         holidayDirectoryReady = true
     }
-    LaunchedEffect(month.year, countryCode, holidayDirectoryReady, appLanguage) {
+    val firstDayPreference = calendarPreferences.getString("calendar_first_day", "auto") ?: "auto"
+    val localeFirstDay = java.util.Calendar.getInstance(calendarLocale).firstDayOfWeek
+    val firstDayValue = when (firstDayPreference) {
+        "sunday" -> 7
+        "monday" -> 1
+        else -> if (localeFirstDay == java.util.Calendar.SUNDAY) 7 else localeFirstDay - 1
+    }
+    val calendarMonth = remember(monthAnchorDate, calendarSystem, calendarLocale, countryCode, firstDayValue) {
+        buildCalendarMonth(monthAnchorDate, calendarSystem, calendarLocale, countryCode, firstDayValue)
+    }
+    LaunchedEffect(calendarMonth) {
+        if (selectedDate !in calendarMonth.dates) selectedDate = calendarMonth.firstDate
+    }
+    LaunchedEffect(calendarMonth.dates.map { it.year }.distinct(), countryCode, holidayDirectoryReady, appLanguage) {
         if (!holidayDirectoryReady) {
             holidayStatus = calendarStatusText("checking", appLanguage)
             return@LaunchedEffect
@@ -1528,7 +1541,11 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
         holidayStatus = calendarStatusText("loading_country", appLanguage, countries.firstOrNull { it.code == countryCode }?.name ?: countryCode)
         try {
             if (countryCode in supportedHolidayCountries) {
-                publicHolidays = fetchCountryHolidays(month.year, countryCode, calendarPreferences)
+                val combined = linkedMapOf<String, List<String>>()
+                calendarMonth.dates.map { it.year }.distinct().forEach { year ->
+                    combined.putAll(fetchCountryHolidays(year, countryCode, calendarPreferences))
+                }
+                publicHolidays = combined
                 holidayStatus = calendarStatusText("saved", appLanguage)
             } else {
                 publicHolidays = emptyMap()
@@ -1539,22 +1556,8 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
             holidayStatus = calendarStatusText("offline", appLanguage)
         }
     }
-    LaunchedEffect(month) {
-        if (YearMonth.from(selectedDate) != month) selectedDate = month.atDay(1)
-    }
-    val first = month.atDay(1)
-    val firstDayPreference = calendarPreferences.getString("calendar_first_day", "auto") ?: "auto"
-    val localeFirstDay = java.util.Calendar.getInstance(calendarLocale).firstDayOfWeek
-    val firstDayValue = when (firstDayPreference) {
-        "sunday" -> 7
-        "monday" -> 1
-        else -> if (localeFirstDay == java.util.Calendar.SUNDAY) 7 else localeFirstDay - 1
-    }
-    val offset = (first.dayOfWeek.value - firstDayValue + 7) % 7
-    val orderedWeekdays = (0..6).map { ((firstDayValue - 1 + it) % 7) + 1 }
     val showAlternateDates = calendarPreferences.getBoolean("calendar_show_alternate", true)
     val showHolidayMarkers = calendarPreferences.getBoolean("calendar_show_holiday_markers", true)
-    val days = (List(offset) { null } + (1..month.lengthOfMonth()).map { it })
     Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(24.dp)) {
         Column(Modifier.padding(16.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
@@ -1639,40 +1642,48 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
                 lineHeight = 14.sp
             )
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                IconButton(onClick = { month = month.minusMonths(1) }) { Icon(Icons.Default.ChevronLeft, "Previous month", tint = Color.White) }
-                Text(month.month.getDisplayName(TextStyle.FULL, calendarLocale) + " " + month.year,
+                IconButton(onClick = {
+                    val previous = shiftCalendarMonth(calendarMonth.firstDate, calendarSystem, calendarLocale, countryCode, -1)
+                    monthAnchorDate = previous
+                    selectedDate = previous
+                }) { Icon(Icons.Default.ChevronLeft, "Previous month", tint = Color.White) }
+                Text(calendarMonth.title,
                     Modifier.weight(1f), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
-                TextButton(onClick = { month = YearMonth.from(today); selectedDate = today }, contentPadding = PaddingValues(horizontal = 6.dp)) { Text(appText("today", appLanguage), color = Accent) }
-                IconButton(onClick = { month = month.plusMonths(1) }) { Icon(Icons.Default.ChevronRight, "Next month", tint = Color.White) }
+                TextButton(onClick = { monthAnchorDate = today; selectedDate = today }, contentPadding = PaddingValues(horizontal = 6.dp)) { Text(appText("today", appLanguage), color = Accent) }
+                IconButton(onClick = {
+                    val next = shiftCalendarMonth(calendarMonth.firstDate, calendarSystem, calendarLocale, countryCode, 1)
+                    monthAnchorDate = next
+                    selectedDate = next
+                }) { Icon(Icons.Default.ChevronRight, "Next month", tint = Color.White) }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                orderedWeekdays.forEach { dayIndex ->
-                    val dayName = java.time.DayOfWeek.of(dayIndex).getDisplayName(TextStyle.SHORT, calendarLocale)
+                calendarMonth.weekdays.forEach { dayName ->
                     Text(dayName, color = Muted, modifier = Modifier.weight(1f), fontSize = 11.sp)
                 }
             }
             Spacer(Modifier.height(10.dp))
             LazyVerticalGrid(columns = GridCells.Fixed(7), modifier = Modifier.height(300.dp), userScrollEnabled = false) {
-                items(days) { day ->
+                items(calendarMonth.cells) { cell ->
+                    val gregorianDate = cell.date
                     Box(Modifier.padding(3.dp).aspectRatio(1f).background(
                         when {
-                            day != null && month.atDay(day) == selectedDate -> Accent
-                            day != null && month.atDay(day) == today -> Color(0xFF52627D)
+                            gregorianDate != null && gregorianDate == selectedDate -> Accent
+                            gregorianDate != null && gregorianDate == today -> Color(0xFF52627D)
                             else -> Color.Transparent
-                        }, RoundedCornerShape(12.dp)).clickable(enabled = day != null) {
-                            day?.let { selectedDate = month.atDay(it) }
+                        }, RoundedCornerShape(12.dp)).clickable(enabled = gregorianDate != null) {
+                            gregorianDate?.let { selectedDate = it }
                         },
                         contentAlignment = Alignment.Center) {
-                        if (day != null) {
-                            val gregorianDate = month.atDay(day)
-                            val nepaliDay = if (countryCode == "NP") runCatching {
+                        if (gregorianDate != null) {
+                            val dayNumber = cell.dayNumber ?: gregorianDate.dayOfMonth
+                            val nepaliDay = if (countryCode == "NP" && calendarSystem == "auto") runCatching {
                                 NepaliDate.ofGregorian(gregorianDate.year, gregorianDate.monthValue, gregorianDate.dayOfMonth).dayOfMonth
                             }.getOrNull() else null
                             val alternateDay = remember(gregorianDate, calendarSystem, appLanguage, countryCode) {
-                                formatAlternateCalendarDay(gregorianDate, calendarSystem, calendarLocale, countryCode)
+                                if (calendarSystem == "auto") formatAlternateCalendarDay(gregorianDate, calendarSystem, calendarLocale, countryCode) else null
                             }
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("$day", color = if (gregorianDate == today) Ink else Color.White,
+                                Text("$dayNumber", color = if (gregorianDate == today) Ink else Color.White,
                                     fontWeight = if (gregorianDate == today) FontWeight.Bold else FontWeight.Normal,
                                     fontSize = 13.sp)
                                 if (showAlternateDates && nepaliDay != null) Text("$nepaliDay", color = if (gregorianDate == today) Ink else Muted, fontSize = 8.sp)
@@ -1689,19 +1700,19 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
         NepaliDate.ofGregorian(selectedDate.year, selectedDate.monthValue, selectedDate.dayOfMonth)
     }.getOrNull() else null
     val selectedPatro = selectedBs?.let { runCatching { Patro.info(it) }.getOrNull() }
-    val patroMonthEvents = remember(month, countryCode) {
-        if (countryCode != "NP") emptyList() else (1..month.lengthOfMonth()).flatMap { day ->
-            val date = month.atDay(day)
+    val patroMonthEvents = remember(calendarMonth.dates, countryCode) {
+        if (countryCode != "NP") emptyList() else calendarMonth.dates.mapNotNull { date ->
             val bs = runCatching { NepaliDate.ofGregorian(date.year, date.monthValue, date.dayOfMonth) }.getOrNull()
             val info = bs?.let { runCatching { Patro.info(it) }.getOrNull() }
             val names = info?.events?.mapNotNull { it.nepali.takeIf(String::isNotBlank) }.orEmpty()
-            (names + if (info?.isPublicHoliday == true && names.isEmpty()) listOf("सार्वजनिक बिदा") else emptyList())
-                .distinct().map { name -> Triple(date, name, "patro") }
-        }
+            val eventNames = (names + if (info?.isPublicHoliday == true && names.isEmpty()) listOf("सार्वजनिक बिदा") else emptyList()).distinct()
+            eventNames.takeIf { it.isNotEmpty() }?.map { name -> Triple(date, name, "patro") }
+        }.flatten()
     }
+    val calendarMonthDates = remember(calendarMonth.dates) { calendarMonth.dates.toSet() }
     val monthPublicHolidays = publicHolidays.entries.flatMap { (dateText, names) ->
         val date = runCatching { LocalDate.parse(dateText) }.getOrNull()
-        if (date != null && YearMonth.from(date) == month) names.map { name -> Triple(date, name.substringBefore(" · "), "public") } else emptyList()
+        if (date != null && date in calendarMonthDates) names.map { name -> Triple(date, name.substringBefore(" · "), "public") } else emptyList()
     }
     val sundayItems = emptyList<Triple<LocalDate, String, String>>()
     val festivalItems = (patroMonthEvents + monthPublicHolidays + sundayItems)
