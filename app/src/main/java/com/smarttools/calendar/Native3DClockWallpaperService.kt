@@ -132,14 +132,34 @@ class Native3DClockWallpaperService : WallpaperService() {
                     it.onSurfaceChanged(gl, width, height)
                     val photoPath = getSharedPreferences("smarttools_clock", Context.MODE_PRIVATE)
                         .getString("clock_photo_file", null)
-                    val photoBitmap = photoPath?.let { path ->
-                        runCatching { BitmapFactory.decodeFile(path) }.getOrNull()
-                    }
+                    val photoBitmap = photoPath?.let(::decodeWallpaperPhoto)
                     it.setBackgroundPhoto(photoBitmap)
                 }
             } catch (_: Throwable) {
                 releaseEgl()
             }
+        }
+
+        /**
+         * Decode user photos at a bounded texture size instead of loading a full camera
+         * original into RAM. RGB_565 is sufficient for an opaque wallpaper background.
+         */
+        private fun decodeWallpaperPhoto(path: String): android.graphics.Bitmap? {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(path, bounds)
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+
+            val maxTextureEdge = 2048
+            var sampleSize = 1
+            while (bounds.outWidth / sampleSize > maxTextureEdge ||
+                bounds.outHeight / sampleSize > maxTextureEdge) {
+                sampleSize *= 2
+            }
+            val options = BitmapFactory.Options().apply {
+                inSampleSize = sampleSize
+                inPreferredConfig = android.graphics.Bitmap.Config.RGB_565
+            }
+            return runCatching { BitmapFactory.decodeFile(path, options) }.getOrNull()
         }
 
         private fun drawFrame() {
