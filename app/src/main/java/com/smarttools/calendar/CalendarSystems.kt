@@ -30,10 +30,17 @@ fun formatAlternateCalendarDate(
         } else {
             val icuType = when (calendarType) {
                 "islamic" -> "islamic"
+                "islamic-civil" -> "islamic-civil"
+                "islamic-umalqura" -> "islamic-umalqura"
                 "hebrew" -> "hebrew"
                 "chinese" -> "chinese"
                 "buddhist" -> "buddhist"
                 "indian" -> "indian"
+                "japanese" -> "japanese"
+                "persian" -> "persian"
+                "roc" -> "roc"
+                "coptic" -> "coptic"
+                "ethiopic" -> "ethiopic"
                 else -> return null
             }
             Locale.Builder()
