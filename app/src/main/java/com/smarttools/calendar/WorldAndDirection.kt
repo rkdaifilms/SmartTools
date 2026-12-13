@@ -432,7 +432,7 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         TextButton(
                             onClick = {
-                                destination = PlacePoint(saved.name, saved.country, saved.latitude, saved.longitude)
+                                destination = PlacePoint(saved.name, saved.country, saved.latitude, saved.longitude, saved.displayAddress)
                                 searchStatus = appText("saved_place_selected", language)
                             },
                             modifier = Modifier.weight(1f)
