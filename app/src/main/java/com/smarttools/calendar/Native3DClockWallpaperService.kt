@@ -181,8 +181,13 @@ class Native3DClockWallpaperService : WallpaperService() {
                 renderer?.exportScale = prefs.getFloat("wallpaper_clock_scale", 1f).coerceIn(0.45f, 1.35f)
                 val clockX = prefs.getFloat("wallpaper_clock_x", 0.5f).coerceIn(0.12f, 0.88f)
                 val clockY = prefs.getFloat("wallpaper_clock_y", 0.39f).coerceIn(0.16f, 0.84f)
-                renderer?.exportOffsetX = (clockX - 0.5f) * 2.8f
-                renderer?.exportOffsetY = (0.5f - clockY) * 2.8f
+                // Convert normalized screen coordinates to camera-space units. The old
+                // fixed 2.8 multiplier drifted on tall/narrow phones because it ignored
+                // the camera field of view and the actual screen aspect ratio.
+                val halfViewHeight = 7.2f * kotlin.math.tan(Math.toRadians(17.5)).toFloat()
+                val screenAspect = width.toFloat() / height.coerceAtLeast(1)
+                renderer?.exportOffsetX = (clockX - 0.5f) * 2f * halfViewHeight * screenAspect
+                renderer?.exportOffsetY = (0.5f - clockY) * 2f * halfViewHeight
                 renderer?.onDrawFrame(gl)
                 if (!api.eglSwapBuffers(dpy, win)) {
                     // eglSwapBuffers may fail independently of eglMakeCurrent.
