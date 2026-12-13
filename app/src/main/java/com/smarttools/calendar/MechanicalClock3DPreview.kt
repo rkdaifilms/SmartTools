@@ -151,25 +151,35 @@ internal class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) 
             attribute vec4 aColor;
             varying vec4 vColor;
             varying float vLight;
-            varying float vSheen;
+            varying float vSpecular;
+            varying float vEdge;
             void main(){
                 gl_Position=uMvp*vec4(aPosition,1.0);
                 vColor=aColor;
-                // Procedural directional shading adds depth without external textures.
+                // Two directional lights create a richer machined-metal response.
                 vec3 fauxNormal=normalize(vec3(aPosition.xy*0.42,0.90));
-                vec3 keyLight=normalize(vec3(-0.45,0.62,0.85));
-                vec3 sheenLight=normalize(vec3(-0.55,0.70,0.45));
-                vLight=0.74+0.26*max(dot(fauxNormal,keyLight),0.0);
-                vSheen=0.055*pow(max(dot(fauxNormal,sheenLight),0.0),5.0);
+                vec3 keyLight=normalize(vec3(-0.48,0.62,0.86));
+                vec3 fillLight=normalize(vec3(0.58,-0.32,0.74));
+                vec3 viewDir=vec3(0.0,0.0,1.0);
+                vec3 halfVector=normalize(keyLight+viewDir);
+                float diffuse=max(dot(fauxNormal,keyLight),0.0);
+                float fill=max(dot(fauxNormal,fillLight),0.0);
+                vLight=0.56+0.32*diffuse+0.12*fill;
+                vSpecular=0.24*pow(max(dot(fauxNormal,halfVector),0.0),22.0);
+                float radius=clamp(length(aPosition.xy),0.0,1.0);
+                vEdge=0.065*pow(radius,14.0);
             }
         """.trimIndent()
         val fragment = """
             precision mediump float;
             varying vec4 vColor;
             varying float vLight;
-            varying float vSheen;
+            varying float vSpecular;
+            varying float vEdge;
             void main(){
-                vec3 litColor=vColor.rgb*vLight+vec3(vSheen);
+                vec3 warmSpecular=vec3(1.0,0.86,0.66)*vSpecular;
+                vec3 edgeReflection=vec3(1.0,0.78,0.48)*vEdge;
+                vec3 litColor=vColor.rgb*vLight+warmSpecular+edgeReflection;
                 gl_FragColor=vec4(min(litColor,vec3(1.0)),vColor.a);
             }
         """.trimIndent()
