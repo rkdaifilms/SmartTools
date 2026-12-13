@@ -2481,6 +2481,7 @@ private fun TranslatorCard(language: String) {
     var targetOutputLanguage by remember { mutableStateOf("en") }
     var status by remember { mutableStateOf("Choose two languages and start speaking.") }
     var busy by remember { mutableStateOf(false) }
+    var listening by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf(false) }
     var conversationMode by remember { mutableStateOf(true) }
     var activeSide by remember { mutableStateOf("A") }
@@ -2607,6 +2608,7 @@ private fun TranslatorCard(language: String) {
 
     var pendingSpeechIntent by remember { mutableStateOf<Intent?>(null) }
     val speechLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        listening = false
         val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.trim()
         if (result.resultCode == Activity.RESULT_OK && !spoken.isNullOrBlank()) {
             if (activeSide == "A") {
@@ -2632,8 +2634,9 @@ private fun TranslatorCard(language: String) {
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         val intent = pendingSpeechIntent
         if (granted && intent != null) {
+            listening = true
             runCatching { speechLauncher.launch(intent) }
-                .onFailure { status = "इस डिवाइस पर Speech Recognition उपलब्ध नहीं है।"; error = true }
+                .onFailure { listening = false; status = "इस डिवाइस पर Speech Recognition उपलब्ध नहीं है।"; error = true }
         } else {
             status = if (granted) "माइक शुरू नहीं हो पाया। दोबारा कोशिश करें।" else "माइक इस्तेमाल करने के लिए अनुमति दें।"
             error = true
@@ -2652,8 +2655,9 @@ private fun TranslatorCard(language: String) {
             putExtra(RecognizerIntent.EXTRA_PROMPT, if (side == "A") "Person A बोलें" else "Person B बोलें")
         }
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            listening = true
             runCatching { speechLauncher.launch(intent) }
-                .onFailure { status = "इस डिवाइस पर Speech Recognition उपलब्ध नहीं है।"; error = true }
+                .onFailure { listening = false; status = "इस डिवाइस पर Speech Recognition उपलब्ध नहीं है।"; error = true }
         } else {
             pendingSpeechIntent = intent
             permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
@@ -2704,7 +2708,7 @@ private fun TranslatorCard(language: String) {
                     },
                     onSpeak = { speakTranslated(sourceOutput, sourceOutputLanguage) },
                     onCopy = { copyTranslation(sourceOutput) },
-                    enabled = !busy,
+                    enabled = !busy && !listening,
                     uiLanguage = language
                 )
                 Icon(Icons.Default.South, contentDescription = appText("translation_direction", language), tint = Accent, modifier = Modifier.align(Alignment.CenterHorizontally))
@@ -2722,7 +2726,7 @@ private fun TranslatorCard(language: String) {
                     },
                     onSpeak = { speakTranslated(targetOutput, targetOutputLanguage) },
                     onCopy = { copyTranslation(targetOutput) },
-                    enabled = !busy,
+                    enabled = !busy && !listening,
                     uiLanguage = language
                 )
             } else {
@@ -2732,8 +2736,8 @@ private fun TranslatorCard(language: String) {
                     textStyle = smartInputTextStyle, colors = smartInputColors(),
                     trailingIcon = {
                         Row {
-                            IconButton(onClick = { startVoiceInput("A") }, enabled = !busy) { Icon(Icons.Default.Mic, contentDescription = appText("speak", language), tint = Accent) }
-                            IconButton(onClick = { val outputLanguage = targetCode; sourceOutputLanguage = outputLanguage; translateTurn(sourceText, sourceCode, outputLanguage) { sourceOutput = it } }, enabled = !busy && sourceText.isNotBlank()) { Icon(Icons.Default.Send, contentDescription = appText("translate_send", language), tint = Accent) }
+                            IconButton(onClick = { startVoiceInput("A") }, enabled = !busy && !listening) { Icon(Icons.Default.Mic, contentDescription = appText("speak", language), tint = Accent) }
+                            IconButton(onClick = { val outputLanguage = targetCode; sourceOutputLanguage = outputLanguage; translateTurn(sourceText, sourceCode, outputLanguage) { sourceOutput = it } }, enabled = !busy && !listening && sourceText.isNotBlank()) { Icon(Icons.Default.Send, contentDescription = appText("translate_send", language), tint = Accent) }
                         }
                     }
                 )
