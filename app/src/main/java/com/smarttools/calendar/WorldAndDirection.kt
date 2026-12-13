@@ -187,13 +187,14 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
     LaunchedEffect(context) {
         offlineCities = withContext(Dispatchers.IO) { OfflineCityDatabase.load(context) }
     }
+    var query by remember { mutableStateOf("") }
+    var searchStatus by remember { mutableStateOf(appText("offline_search_hint", language)) }
     LaunchedEffect(selectedCountryCode) {
         destination = null
         query = ""
         searchStatus = appText("offline_search_hint", language)
     }
-    var query by remember { mutableStateOf("") }
-    var searchStatus by remember { mutableStateOf(appText("offline_search_hint", language)) }
+
     var searching by remember { mutableStateOf(false) }
     val selectedCountryName = remember(language, selectedCountryCode) { Locale("", selectedCountryCode).getDisplayCountry(Locale.forLanguageTag(language)) }
     var azimuth by remember { mutableFloatStateOf(0f) }
