@@ -1152,16 +1152,10 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String) {
         context.getSharedPreferences("smarttools_settings", android.content.Context.MODE_PRIVATE)
     }
     val calendarLocale = remember(appLanguage) { Locale.forLanguageTag(appLanguage) }
-    var month by remember { mutableStateOf(YearMonth.now()) }
+    var month by remember(selectedCountryCode) { mutableStateOf(YearMonth.from(java.time.ZonedDateTime.now(countryZoneForCalendar(selectedCountryCode)).toLocalDate())) }
     val countryZone = remember(selectedCountryCode) { java.time.ZoneId.of(countryTimeZoneId(selectedCountryCode)) }
     val today = java.time.ZonedDateTime.now(countryZone).toLocalDate()
     var selectedDate by remember { mutableStateOf(today) }
-    LaunchedEffect(selectedCountryCode) {
-        countryCode = selectedCountryCode
-        calendarPreferences.edit().putString("calendar_country", selectedCountryCode).apply()
-        month = YearMonth.from(java.time.ZonedDateTime.now(countryZone).toLocalDate())
-        selectedDate = java.time.ZonedDateTime.now(countryZone).toLocalDate()
-    }
     var countryCode by remember {
         mutableStateOf(
             calendarPreferences.getString(
@@ -1169,6 +1163,12 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String) {
                 selectedCountryCode
             ) ?: "NP"
         )
+    }
+    LaunchedEffect(selectedCountryCode) {
+        countryCode = selectedCountryCode
+        calendarPreferences.edit().putString("calendar_country", selectedCountryCode).apply()
+        month = YearMonth.from(java.time.ZonedDateTime.now(countryZone).toLocalDate())
+        selectedDate = java.time.ZonedDateTime.now(countryZone).toLocalDate()
     }
     var countryMenu by remember { mutableStateOf(false) }
     var countrySearch by remember { mutableStateOf("") }
