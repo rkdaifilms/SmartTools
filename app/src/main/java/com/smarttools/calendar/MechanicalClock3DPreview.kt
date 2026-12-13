@@ -887,8 +887,8 @@ internal class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) 
             }
             1 -> List(count) { i ->
                 // Royal designs use a symmetric zig-zag bridge train, not a circular orbit.
-                val x = (i - (count - 1) / 2f) * .16f
-                val y = if (i % 2 == 0) -.09f else .09f
+                val x = (i - (count - 1) / 2f) * .148f
+                val y = if (i % 2 == 0) -.025f else .025f
                 x to y
             }
             2 -> List(count) { i ->
