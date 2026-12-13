@@ -1903,7 +1903,7 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
                     }
                     if (clockPhotoUri != null) {
                         Text(
-                            if (appLanguage == "hi") "फोटो घड़ी के पीछे पूरी स्क्रीन पर लगेगी। नीचे प्रीव्यू में घड़ी को उँगली से खिसकाएँ और दो उँगलियों से छोटा-बड़ा करें।" else "Your photo fills the screen behind the clock. Drag the clock in the preview and pinch with two fingers to resize it.",
+                            if (appLanguage == "hi") "फोटो केवल घड़ी के गोल डायल के अंदर दिखेगी। नीचे प्रीव्यू में घड़ी को उँगली से खिसकाएँ और दो उँगलियों से छोटा-बड़ा करें।" else "Your photo appears only inside the circular watch dial. Drag the clock in the preview and pinch with two fingers to resize it.",
                             color = Muted,
                             fontSize = 11.sp
                         )
