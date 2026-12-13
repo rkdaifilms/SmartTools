@@ -767,8 +767,7 @@ private fun SettingsDialog(
         Locale.getISOCountries().map { countryCode ->
             val countryName = Locale("", countryCode).getDisplayCountry(Locale.ENGLISH).ifBlank { countryCode }
             val languageCode = preferredLanguages[countryCode]
-                ?: availableByCountry[countryCode]?.map { it.language }?.distinct()?.sorted()?.firstOrNull()
-                ?: "en"
+                ?: countryDefaultLanguage(countryCode)
             val languageName = Locale.forLanguageTag(languageCode).getDisplayLanguage(Locale.ENGLISH).ifBlank { languageCode }
             Triple(countryCode, countryName, languageCode to languageName)
         }.sortedBy { it.second.lowercase(Locale.ROOT) }
@@ -798,9 +797,9 @@ private fun SettingsDialog(
                 }
                 OutlinedButton(onClick = { languageMenu = true }, modifier = Modifier.fillMaxWidth()) {
                     val selectedLocale = Locale.forLanguageTag(language)
-                    val selectedOption = countries.firstOrNull { it.third.first == language }
+                    val selectedOption = countries.firstOrNull { it.first == selectedCountryCode }
                     Text((selectedOption?.let { flagEmoji(it.first) + "  " } ?: "🌐  ") +
-                        Locale.forLanguageTag(language).getDisplayLanguage(Locale.ENGLISH).ifBlank { selectedLocale.language })
+                        (selectedOption?.second ?: Locale.forLanguageTag(language).getDisplayLanguage(Locale.ENGLISH).ifBlank { selectedLocale.language }) + " · " + Locale.forLanguageTag(language).getDisplayLanguage(Locale.ENGLISH))
                     Spacer(Modifier.weight(1f))
                     Icon(Icons.Default.Search, contentDescription = null)
                 }
@@ -1154,8 +1153,15 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String) {
     }
     val calendarLocale = remember(appLanguage) { Locale.forLanguageTag(appLanguage) }
     var month by remember { mutableStateOf(YearMonth.now()) }
-    val today = LocalDate.now()
+    val countryZone = remember(selectedCountryCode) { java.time.ZoneId.of(countryTimeZoneId(selectedCountryCode)) }
+    val today = java.time.ZonedDateTime.now(countryZone).toLocalDate()
     var selectedDate by remember { mutableStateOf(today) }
+    LaunchedEffect(selectedCountryCode) {
+        countryCode = selectedCountryCode
+        calendarPreferences.edit().putString("calendar_country", selectedCountryCode).apply()
+        month = YearMonth.from(java.time.ZonedDateTime.now(countryZone).toLocalDate())
+        selectedDate = java.time.ZonedDateTime.now(countryZone).toLocalDate()
+    }
     var countryCode by remember {
         mutableStateOf(
             calendarPreferences.getString(
