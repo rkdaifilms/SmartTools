@@ -1380,10 +1380,17 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
                         Text(
                             when (calendarSystem) {
                                 "islamic" -> "Islamic"
+                                "islamic-civil" -> "Islamic Civil"
+                                "islamic-umalqura" -> "Islamic Umm al-Qura"
                                 "hebrew" -> "Hebrew"
                                 "chinese" -> "Chinese"
                                 "buddhist" -> "Buddhist"
                                 "indian" -> "Indian National"
+                                "japanese" -> "Japanese"
+                                "persian" -> "Persian"
+                                "roc" -> "Minguo (ROC)"
+                                "coptic" -> "Coptic"
+                                "ethiopic" -> "Ethiopic"
                                 else -> "Country default"
                             },
                             color = Accent,
@@ -1394,10 +1401,17 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
                         listOf(
                             "auto" to "Country default",
                             "islamic" to "Islamic (Hijri)",
+                            "islamic-civil" to "Islamic Civil",
+                            "islamic-umalqura" to "Islamic Umm al-Qura",
                             "hebrew" to "Hebrew",
                             "chinese" to "Chinese",
                             "buddhist" to "Buddhist",
-                            "indian" to "Indian National"
+                            "indian" to "Indian National",
+                            "japanese" to "Japanese",
+                            "persian" to "Persian",
+                            "roc" to "Minguo (ROC)",
+                            "coptic" to "Coptic",
+                            "ethiopic" to "Ethiopic"
                         ).forEach { (code, label) ->
                             DropdownMenuItem(
                                 text = { Text(label) },
@@ -1674,9 +1688,15 @@ private fun CalculatorScreen(appLanguage: String) {
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selectedCountryCode: String, selectedTimeZoneId: String, onTimeZoneChange: (String) -> Unit) {
-    val clockLocale = remember(appLanguage) { Locale.forLanguageTag(appLanguage) }
+    val clockLocale = remember(appLanguage, selectedCountryCode) {
+        runCatching { Locale.Builder().setLocale(Locale.forLanguageTag(appLanguage)).setRegion(selectedCountryCode).build() }
+            .getOrDefault(Locale.forLanguageTag(appLanguage))
+    }
     val clockZone = remember(selectedCountryCode, selectedTimeZoneId) { java.time.ZoneId.of(selectedTimeZoneId) }
     val context = LocalContext.current
+    val clockSettings = context.getSharedPreferences("smarttools_settings", android.content.Context.MODE_PRIVATE)
+    val use24HourClock = clockSettings.getBoolean("clock_24_hour", false)
+    val showClockSeconds = clockSettings.getBoolean("clock_show_seconds", true)
     LaunchedEffect(context) {
         val prefs = context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE)
         val oldVideoPath = prefs.getString("video_wallpaper_file", null)
@@ -1691,7 +1711,14 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
             ?.forEach { runCatching { it.delete() } }
         prefs.edit().remove("video_wallpaper_file").apply()
     }
-    val formatter = remember(appLanguage) { java.time.format.DateTimeFormatter.ofPattern("hh:mm:ss a", Locale.forLanguageTag(appLanguage)) }
+    val timePattern = if (use24HourClock) {
+        if (showClockSeconds) "HH:mm:ss" else "HH:mm"
+    } else {
+        if (showClockSeconds) "hh:mm:ss a" else "hh:mm a"
+    }
+    val formatter = remember(appLanguage, selectedCountryCode, use24HourClock, showClockSeconds) {
+        java.time.format.DateTimeFormatter.ofPattern(timePattern, clockLocale)
+    }
     var now by remember(selectedTimeZoneId) { mutableStateOf(java.time.ZonedDateTime.now(clockZone).toLocalDateTime()) }
     var timezoneMenu by remember { mutableStateOf(false) }
     val timezoneChoices = remember(selectedCountryCode) { countryTimeZoneChoices(selectedCountryCode) }
@@ -1887,7 +1914,7 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
                         Text("SMART DIGITAL", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                         Text(now.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm", clockLocale)),
                             color = Color(0xFFFFD778), fontSize = 52.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp, maxLines = 1)
-                        Text(now.format(java.time.format.DateTimeFormatter.ofPattern("ss", clockLocale)),
+                        if (showClockSeconds) Text(now.format(java.time.format.DateTimeFormatter.ofPattern("ss", clockLocale)),
                             color = Color(0xFFFF806C), fontSize = 28.sp, fontWeight = FontWeight.Bold)
                         Text(now.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, dd MMM yyyy", clockLocale)),
                             color = Color.White, fontSize = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
@@ -1904,7 +1931,7 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
                     Text("%02d".format(now.minute), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                     Text(appText("minute", appLanguage), color = Muted, fontSize = 10.sp)
                 }
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                if (showClockSeconds) Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("%02d".format(now.second), color = Color(0xFFFF806C), fontSize = 24.sp, fontWeight = FontWeight.Bold)
                     Text(appText("second", appLanguage), color = Muted, fontSize = 10.sp)
                 }
