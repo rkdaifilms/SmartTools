@@ -63,7 +63,7 @@ private val worldTimeZones: List<String> by lazy {
 }
 
 @Composable
-fun WorldClockCard(language: String = Locale.getDefault().language) {
+fun WorldClockCard(language: String = Locale.getDefault().language, selectedCountryCode: String = "NP") {
     var tick by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var search by remember { mutableStateOf("") }
     var expanded by remember { mutableStateOf(false) }
@@ -85,15 +85,13 @@ fun WorldClockCard(language: String = Locale.getDefault().language) {
     }
     LaunchedEffect(search) { visibleCount = 12 }
 
-    val matchingCities = remember(cities, search, language, expanded) {
+    val matchingCities = remember(cities, search, language, expanded, selectedCountryCode) {
         val term = search.trim()
+        val countryCities = cities.filter { it.countryCode.equals(selectedCountryCode, ignoreCase = true) }
         if (term.isBlank()) {
-            val preferred = listOf("Kathmandu", "New Delhi", "Mumbai", "Dhaka", "Islamabad", "Dubai",
-                "Singapore", "Tokyo", "London", "Paris", "New York", "Toronto", "Sydney")
-            if (expanded) cities.take(40)
-            else preferred.mapNotNull { name -> cities.firstOrNull { it.name.equals(name, true) || it.asciiName.equals(name, true) } }
+            if (expanded) countryCities.take(40) else countryCities.take(12)
         } else {
-            cities.asSequence().filter { city ->
+            countryCities.asSequence().filter { city ->
                 city.name.contains(term, true) ||
                     city.asciiName.contains(term, true) ||
                     city.countryCode.contains(term, true) ||
