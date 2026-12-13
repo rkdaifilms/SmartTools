@@ -186,3 +186,18 @@ fun countryDefaultCurrency(countryCode: String): String = when (countryCode.uppe
     "MY" -> "MYR"
     else -> "USD"
 }
+
+
+/** Time zones available for a country, used for multi-zone country selection. */
+fun countryTimeZoneChoices(countryCode: String): List<String> {
+    val code = countryCode.uppercase(Locale.ROOT)
+    val ids = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+        android.icu.util.TimeZone.getAvailableIDs(code).toList()
+    } else {
+        emptyList()
+    }
+    return (ids.ifEmpty { listOf(countryTimeZoneId(code)) })
+        .filter { it in TimeZone.getAvailableIDs() }
+        .distinct()
+        .sorted()
+}
