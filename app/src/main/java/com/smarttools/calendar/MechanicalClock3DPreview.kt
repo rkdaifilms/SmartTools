@@ -113,6 +113,7 @@ private class Clock3DGlSurface(context: Context) : GLSurfaceView(context) {
 internal class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) : GLSurfaceView.Renderer {
     /** Set by the offline MP4 exporter; null keeps the live preview on device time. */
     @Volatile var exportTime: LocalDateTime? = null
+    @Volatile var timeZoneId: String? = null
     @Volatile var preserveColorBuffer: Boolean = false
     @Volatile var exportScale: Float = 1f
     @Volatile var exportOffsetX: Float = 0f
@@ -210,7 +211,9 @@ internal class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) 
         draw("caseScrews", 0f, 0f, 0f, 0f, 1f)
         draw("caseScrewSlots", 0f, 0f, 0f, 0f, 1f)
         val frameTime = exportTime
-        val now = frameTime?.atZone(ZoneId.systemDefault())?.toInstant()?.toEpochMilli() ?: System.currentTimeMillis()
+        val zone = runCatching { ZoneId.of(timeZoneId ?: ZoneId.systemDefault().id) }
+            .getOrDefault(ZoneId.systemDefault())
+        val now = frameTime?.atZone(zone)?.toInstant()?.toEpochMilli() ?: System.currentTimeMillis()
         val elapsed = now / 1000f
         val motion = spec.motionProfile.coerceIn(0, 22) + 1
         draw("outer", sin(elapsed * 0.025f) * 0.8f, 0f, 0f, 0f, 1f)
@@ -232,13 +235,10 @@ internal class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) 
         draw("mazeTrack", elapsed * (if (spec.layoutCode % 2 == 0) 1.8f else -1.8f), 0f, 0f, 0f, 1f)
         draw("markers", 0f, 0f, 0f, 0f, 1f)
         draw("gemMarkers", 0f, 0f, 0f, 0f, 1f)
-        val calendar = frameTime
-        val sec = if (calendar != null) calendar.second + calendar.nano / 1_000_000_000f else {
-            val current = java.util.Calendar.getInstance()
-            current.get(java.util.Calendar.SECOND) + (now % 1000) / 1000f
-        }
-        val minuteBase = calendar?.minute ?: java.util.Calendar.getInstance().get(java.util.Calendar.MINUTE)
-        val hourBase = calendar?.let { it.hour % 12 } ?: java.util.Calendar.getInstance().get(java.util.Calendar.HOUR)
+        val calendar = frameTime ?: LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(now), zone)
+        val sec = calendar.second + calendar.nano / 1_000_000_000f
+        val minuteBase = calendar.minute
+        val hourBase = calendar.hour % 12
         val minute = minuteBase + sec / 60f
         val hour = hourBase + minute / 60f
         draw("hourHand", -hour * 30f, 0f, 0f, 0f, 1f)
