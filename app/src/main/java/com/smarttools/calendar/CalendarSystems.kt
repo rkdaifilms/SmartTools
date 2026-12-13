@@ -8,6 +8,7 @@ import java.util.Locale
 import io.github.sanamhub.nepdate.NepaliDate
 import io.github.sanamhub.nepdate.NepaliDateRange
 import io.github.sanamhub.nepdate.Lang
+import io.github.sanamhub.nepdate.patro.Patro
 import io.github.sanamhub.nepdate.Weekday
 
 /**
@@ -112,7 +113,10 @@ fun formatAlternateCalendarDay(
 
 data class CalendarMonthCell(
     val date: LocalDate?,
-    val dayNumber: Int?
+    val dayNumber: Int?,
+    val tithiLabel: String? = null,
+    val isPublicHoliday: Boolean = false,
+    val eventLabels: List<String> = emptyList()
 )
 
 data class CalendarMonthModel(
@@ -290,7 +294,14 @@ fun buildNepaliCalendarMonth(
             CalendarMonthCell(null, null)
         } else {
             val bsDate = range[dayIndex]
-            CalendarMonthCell(bsDate.asGregorianLocalDate(), bsDate.dayOfMonth)
+            val patroInfo = Patro.info(bsDate)
+            CalendarMonthCell(
+                date = bsDate.asGregorianLocalDate(),
+                dayNumber = bsDate.dayOfMonth,
+                tithiLabel = patroInfo.tithi?.name(lang),
+                isPublicHoliday = patroInfo.isPublicHoliday,
+                eventLabels = patroInfo.events.map { it.name(lang) }
+            )
         }
     }
     val weekdays = (0 until 7).map { index ->
