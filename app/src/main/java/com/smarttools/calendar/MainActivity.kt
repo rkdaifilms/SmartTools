@@ -2070,7 +2070,7 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
         }
     }
     Spacer(Modifier.height(16.dp))
-    WorldClockCard(appLanguage)
+    WorldClockCard(appLanguage, selectedCountryCode)
 }
 
 private data class FxQuote(val rate: Double, val date: String)
