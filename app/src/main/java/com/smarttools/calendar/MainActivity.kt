@@ -1455,24 +1455,11 @@ private fun CalculatorScreen(appLanguage: String) {
     var memory by remember { mutableStateOf(prefs.getString("memory", "0")?.toDoubleOrNull() ?: 0.0) }
     val history = remember {
         mutableStateListOf<Pair<String, String>>().apply {
-            val saved = prefs.getString("history", "") ?: ""
-            // Read both the control-character format and the older escaped format.
-            if (saved.contains('\u001F')) {
-                saved.lineSequence().forEach { line ->
-                    val splitAt = line.indexOf('\u001F')
-                    if (splitAt >= 0) add(line.substring(0, splitAt) to line.substring(splitAt + 1))
-                }
-            } else if (saved.contains("\\u001F")) {
-                saved.split("\\n").forEach { line ->
-                    val splitAt = line.indexOf("\\u001F")
-                    if (splitAt >= 0) add(line.substring(0, splitAt) to line.substring(splitAt + 6))
-                }
-            }
+            addAll(CalculatorHistoryCodec.decode(prefs.getString("history", "") ?: ""))
         }
     }
     fun saveHistory() {
-        val encoded = history.take(100).joinToString("\n") { (input, output) -> "$input\u001F$output" }
-        prefs.edit().putString("history", encoded).apply()
+        prefs.edit().putString("history", CalculatorHistoryCodec.encode(history)).apply()
     }
     fun saveMemory(value: Double) {
         if (value.isFinite()) {
