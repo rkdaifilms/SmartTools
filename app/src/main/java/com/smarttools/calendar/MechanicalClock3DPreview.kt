@@ -859,14 +859,16 @@ internal class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) 
         val variant = spec.layoutCode % 40
         val count = 3 + variant % 3
         val phase = variant * .11
+        // Adjacent gear centers are approximately one gear diameter apart.
+        val orbitRadius = .078f / sin(Math.PI / count).toFloat()
         return when (family) {
             0 -> List(count) { i ->
                 val a = phase + i * Math.PI * 2.0 / count
-                (.205f * cos(a).toFloat()) to (.205f * sin(a).toFloat())
+                (orbitRadius * cos(a).toFloat()) to (orbitRadius * sin(a).toFloat())
             }
             1 -> List(count) { i ->
                 val a = phase + i * Math.PI * 2.0 / count
-                (.22f * cos(a).toFloat()) to (.22f * sin(a).toFloat())
+                (orbitRadius * cos(a).toFloat()) to (orbitRadius * sin(a).toFloat())
             }
             2 -> List(count) { i ->
                 val x = (i - (count - 1) / 2f) * .145f
@@ -879,7 +881,7 @@ internal class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) 
             }
             else -> List(count) { i ->
                 val a = phase + i * Math.PI * 2.0 / count
-                (.235f * cos(a).toFloat()) to (.235f * sin(a).toFloat())
+                (orbitRadius * cos(a).toFloat()) to (orbitRadius * sin(a).toFloat())
             }
         }
     }
