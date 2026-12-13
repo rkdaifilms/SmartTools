@@ -867,18 +867,20 @@ internal class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) 
                 (orbitRadius * cos(a).toFloat()) to (orbitRadius * sin(a).toFloat())
             }
             1 -> List(count) { i ->
-                val a = phase + i * Math.PI * 2.0 / count
-                (orbitRadius * cos(a).toFloat()) to (orbitRadius * sin(a).toFloat())
+                // Royal designs use a symmetric zig-zag bridge train, not a circular orbit.
+                val x = (i - (count - 1) / 2f) * .16f
+                val y = if (i % 2 == 0) -.09f else .09f
+                x to y
             }
             2 -> List(count) { i ->
                 // A diagonal predator-style train, spaced to keep neighboring gears meshed.
                 val offset = i - (count - 1) / 2f
-                val x = offset * .145f
-                val y = offset * .045f
+                val x = offset * .16f
+                val y = offset * .05f
                 x to y
             }
             3 -> List(count) { i ->
-                val x = (i - (count - 1) / 2f) * .145f
+                val x = (i - (count - 1) / 2f) * .16f
                 0f to x
             }
             else -> List(count) { i ->
