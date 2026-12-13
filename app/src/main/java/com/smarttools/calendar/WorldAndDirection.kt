@@ -451,10 +451,10 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
                 val searchTerm = searchText.trim()
                 if (searchTerm.isBlank() || searching) return
                 val exactCity = offlineCities.firstOrNull { city ->
-                    city.name.equals(searchTerm, ignoreCase = true) ||
+                    city.countryCode.equals(selectedCountryCode, ignoreCase = true) && (city.name.equals(searchTerm, ignoreCase = true) ||
                         city.asciiName.equals(searchTerm, ignoreCase = true) ||
                         (city.name + ", " + city.countryName(language)).equals(searchTerm, ignoreCase = true) ||
-                        (city.name + ", " + city.countryCode).equals(searchTerm, ignoreCase = true)
+                        (city.name + ", " + city.countryCode).equals(searchTerm, ignoreCase = true))
                 }
                 val exactOffline = exactCity?.let {
                     PlacePoint(it.name, it.countryName(language), it.latitude, it.longitude)
@@ -470,7 +470,7 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
                         val address = withContext(Dispatchers.IO) {
                             if (!Geocoder.isPresent()) null else {
                                 @Suppress("DEPRECATION")
-                                Geocoder(context, Locale.forLanguageTag(language)).getFromLocationName(searchTerm, 1)?.firstOrNull()
+                                Geocoder(context, Locale.forLanguageTag(language)).getFromLocationName("$searchTerm, $selectedCountryCode", 5)?.firstOrNull { it.countryCode.equals(selectedCountryCode, ignoreCase = true) }
                             }
                         }
                         if (query.trim() == searchTerm) {
