@@ -871,8 +871,10 @@ internal class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) 
                 (orbitRadius * cos(a).toFloat()) to (orbitRadius * sin(a).toFloat())
             }
             2 -> List(count) { i ->
-                val x = (i - (count - 1) / 2f) * .145f
-                val y = if (i % 2 == 0) -.055f else .055f
+                // A diagonal predator-style train, spaced to keep neighboring gears meshed.
+                val offset = i - (count - 1) / 2f
+                val x = offset * .145f
+                val y = offset * .045f
                 x to y
             }
             3 -> List(count) { i ->
