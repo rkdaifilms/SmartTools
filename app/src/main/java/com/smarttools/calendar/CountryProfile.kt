@@ -54,3 +54,29 @@ fun countryTimeZoneId(countryCode: String): String {
     }
     return preferred?.takeIf { it in TimeZone.getAvailableIDs() } ?: TimeZone.getDefault().id
 }
+
+/** ISO 4217 currency commonly used by the selected country. */
+fun countryDefaultCurrency(countryCode: String): String = when (countryCode.uppercase(Locale.ROOT)) {
+    "NP" -> "NPR"
+    "IN" -> "INR"
+    "US" -> "USD"
+    "GB" -> "GBP"
+    "CA" -> "CAD"
+    "AU" -> "AUD"
+    "NZ" -> "NZD"
+    "CN" -> "CNY"
+    "JP" -> "JPY"
+    "BD" -> "BDT"
+    "PK" -> "PKR"
+    "AE" -> "AED"
+    "SA" -> "SAR"
+    "SG" -> "SGD"
+    "EU", "FR", "DE", "IT", "ES", "NL", "PT", "IE", "AT" -> "EUR"
+    "BR" -> "BRL"
+    "RU" -> "RUB"
+    "TR" -> "TRY"
+    "ID" -> "IDR"
+    "TH" -> "THB"
+    "VN" -> "VND"
+    else -> "USD"
+}
