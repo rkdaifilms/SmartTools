@@ -624,20 +624,33 @@ private fun SmartToolsHomeScreen(
                 }
                 Button(
                     onClick = {
-                        val pickerIntent = Intent(android.app.WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).apply {
-                            putExtra(
-                                android.app.WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT,
-                                android.content.ComponentName(context, VideoClockWallpaperService::class.java)
-                            )
-                        }
-                        runCatching { context.startActivity(pickerIntent) }
-                            .onFailure {
-                                android.widget.Toast.makeText(
-                                    context,
-                                    if (language == "hi") "वॉलपेपर प्रीव्यू नहीं खुल सका" else "Could not open wallpaper preview",
-                                    android.widget.Toast.LENGTH_LONG
-                                ).show()
+                        val savedVideo = context.getSharedPreferences("smarttools_clock", Context.MODE_PRIVATE)
+                            .getString("video_wallpaper_file", null)
+                        val videoReady = !savedVideo.isNullOrBlank() &&
+                            runCatching { java.io.File(savedVideo).let { it.isFile && it.length() > 0L } }.getOrDefault(false)
+                        if (!videoReady) {
+                            android.widget.Toast.makeText(
+                                context,
+                                if (language == "hi") "पहले 3D घड़ी खोलकर वॉलपेपर वीडियो तैयार करें" else "Open the 3D clock first to prepare the wallpaper video",
+                                android.widget.Toast.LENGTH_LONG
+                            ).show()
+                            onOpenClock()
+                        } else {
+                            val pickerIntent = Intent(android.app.WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).apply {
+                                putExtra(
+                                    android.app.WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT,
+                                    android.content.ComponentName(context, VideoClockWallpaperService::class.java)
+                                )
                             }
+                            runCatching { context.startActivity(pickerIntent) }
+                                .onFailure {
+                                    android.widget.Toast.makeText(
+                                        context,
+                                        if (language == "hi") "वॉलपेपर प्रीव्यू नहीं खुल सका" else "Could not open wallpaper preview",
+                                        android.widget.Toast.LENGTH_LONG
+                                    ).show()
+                                }
+                        }
                     },
                     modifier = Modifier.fillMaxWidth().height(54.dp),
                     shape = RoundedCornerShape(17.dp)
