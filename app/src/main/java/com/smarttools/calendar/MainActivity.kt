@@ -1695,9 +1695,18 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
                                 Text("$dayNumber", color = if (gregorianDate == today) Ink else Color.White,
                                     fontWeight = if (gregorianDate == today) FontWeight.Bold else FontWeight.Normal,
                                     fontSize = 13.sp)
-                                if (showAlternateDates && nepaliDay != null) Text("$nepaliDay", color = if (gregorianDate == today) Ink else Muted, fontSize = 8.sp)
-                                else if (showAlternateDates && alternateDay != null) Text(alternateDay, color = if (gregorianDate == today) Ink else Color(0xFF9FE3FF), fontSize = 8.sp)
-                                if (showHolidayMarkers && !publicHolidays[gregorianDate.toString()].isNullOrEmpty()) Text("•", color = Color(0xFFFF8A80), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                if (calendarSystem == "nepali" && cell.tithiLabel != null) {
+                                    Text(cell.tithiLabel, color = if (gregorianDate == today) Ink else Color(0xFF9FE3FF),
+                                        fontSize = 6.sp, maxLines = 1, softWrap = false)
+                                } else if (showAlternateDates && nepaliDay != null) {
+                                    Text("$nepaliDay", color = if (gregorianDate == today) Ink else Muted, fontSize = 8.sp)
+                                } else if (showAlternateDates && alternateDay != null) {
+                                    Text(alternateDay, color = if (gregorianDate == today) Ink else Color(0xFF9FE3FF), fontSize = 8.sp)
+                                }
+                                if (showHolidayMarkers && (cell.isPublicHoliday || cell.eventLabels.isNotEmpty() ||
+                                    !publicHolidays[gregorianDate.toString()].isNullOrEmpty())) {
+                                    Text("•", color = Color(0xFFFF8A80), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                }
                             }
                         }
                     }
