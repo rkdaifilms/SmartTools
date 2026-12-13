@@ -46,6 +46,14 @@ private fun selectedClockLocale(context: Context): Locale {
     return Locale.forLanguageTag(language)
 }
 
+private fun selectedClockZone(context: Context): ZoneId {
+    val settings = context.getSharedPreferences("smarttools_settings", Context.MODE_PRIVATE)
+    val country = settings.getString("selected_country", "NP") ?: "NP"
+    val requested = settings.getString("selected_timezone", null)
+    return runCatching { ZoneId.of(requested ?: countryTimeZoneId(country)) }
+        .getOrElse { ZoneId.of(countryTimeZoneId(country)) }
+}
+
 class GoldenClockWallpaperService : WallpaperService() {
     override fun onCreateEngine(): Engine = GoldenClockEngine()
 
@@ -192,7 +200,7 @@ class GoldenClockWallpaperService : WallpaperService() {
             val selectedModel = ClockModelCatalog.models.firstOrNull { it.id == selectedStyleKey }
             val style = selectedModel?.paletteKey ?: selectedStyleKey
             val appLocale = selectedClockLocale(this@GoldenClockWallpaperService)
-            val now = LocalDateTime.now()
+            val now = ZonedDateTime.now(selectedClockZone(this@GoldenClockWallpaperService)).toLocalDateTime()
             val clockX = prefs.getFloat("wallpaper_clock_x", 0.5f).coerceIn(0.12f, 0.88f)
             val clockY = prefs.getFloat("wallpaper_clock_y", 0.39f).coerceIn(0.16f, 0.78f)
             val clockScale = prefs.getFloat("wallpaper_clock_scale", 1f).coerceIn(0.45f, 1.35f)
@@ -887,9 +895,7 @@ fun ensureHourlyChimeScheduled(context: Context) {
         context, 7301, intent,
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )
-    val selectedCountry = context.getSharedPreferences("smarttools_settings", Context.MODE_PRIVATE)
-        .getString("selected_country", "NP") ?: "NP"
-    val selectedZone = ZoneId.of(countryTimeZoneId(selectedCountry))
+    val selectedZone = selectedClockZone(context)
     val nextHour = ZonedDateTime.now(selectedZone).toLocalDateTime().withMinute(0).withSecond(0).withNano(0).plusHours(1)
     alarmManager.setExactAndAllowWhileIdle(
         AlarmManager.RTC_WAKEUP,
@@ -906,9 +912,7 @@ class HourlyChimeReceiver : BroadcastReceiver() {
 
         val pendingResult = goAsync()
         val appLocale = selectedClockLocale(context)
-        val selectedCountry = context.getSharedPreferences("smarttools_settings", Context.MODE_PRIVATE)
-            .getString("selected_country", "NP") ?: "NP"
-        val selectedZone = ZoneId.of(countryTimeZoneId(selectedCountry))
+        val selectedZone = selectedClockZone(context)
         val spokenTime = spokenTimePrefix(appLocale.toLanguageTag()) + ZonedDateTime.now(selectedZone).toLocalDateTime()
             .format(java.time.format.DateTimeFormatter.ofPattern("hh:mm:ss a", appLocale))
         lateinit var engine: TextToSpeech
