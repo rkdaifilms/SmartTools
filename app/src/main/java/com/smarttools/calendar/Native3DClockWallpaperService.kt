@@ -189,7 +189,17 @@ class Native3DClockWallpaperService : WallpaperService() {
                     recoverEglSurface()
                 }
             } catch (_: Throwable) {
-                // Android may destroy the wallpaper surface during a frame.
+                // Recover only for EGL lifecycle errors. A renderer/programming exception
+                // must not cause an endless destroy/recreate loop on every frame.
+                val error = runCatching { api.eglGetError() }.getOrNull()
+                if (error == 0x300E || // EGL_CONTEXT_LOST
+                    error == 0x300D || // EGL_BAD_SURFACE
+                    error == 0x300B || // EGL_BAD_NATIVE_WINDOW
+                    error == 0x3006 || // EGL_BAD_CONTEXT
+                    error == 0x3008    // EGL_BAD_DISPLAY
+                ) {
+                    recoverEglSurface()
+                }
             }
         }
 
