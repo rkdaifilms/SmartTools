@@ -603,7 +603,7 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
                 OutlinedButton(
                     onClick = {
                         val place = selectedDestination
-                        val saved = SavedPlace(place.name, place.country, place.lat, place.lon)
+                        val saved = SavedPlace(place.name, place.country, place.lat, place.lon, place.displayAddress)
                         if (placesStore.save(saved)) {
                             savedPlaces = placesStore.getAll()
                             searchStatus = appText("place_saved", language)
