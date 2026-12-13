@@ -384,23 +384,26 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
     val targetLocation = destination?.let {
         Location("destination").apply { latitude = it.lat; longitude = it.lon }
     }
-    val locationFix = currentLocation
+    // A stale GPS fix must not be presented as a live position or used for true-north correction.
+    val locationFix = currentLocation?.takeIf { System.currentTimeMillis() - it.time in 0L..30000L }
+    val hasTrueNorthReference = locationFix != null
     val distanceAndBearing = if (locationFix != null && targetLocation != null) {
         locationFix.distanceTo(targetLocation) / 1000.0 to
             locationFix.bearingTo(targetLocation).let { (it + 360f) % 360f }
     } else null
     val distanceKm = distanceAndBearing?.first
     val bearing = distanceAndBearing?.second
-    val magneticDeclination = currentLocation?.let { fix ->
+    val magneticDeclination = locationFix?.let { fix ->
         runCatching {
             GeomagneticField(fix.latitude.toFloat(), fix.longitude.toFloat(), fix.altitude.toFloat(), fix.time).declination
         }.getOrDefault(0f)
     } ?: 0f
-    // Convert magnetic sensor heading to true north before comparing with GPS bearing.
+    // The phone sensor is magnetic; apply declination only while the GPS reference is fresh.
     val trueHeading = normalizeHeading(azimuth + magneticDeclination)
+    val displayedHeading = if (hasTrueNorthReference) trueHeading else normalizeHeading(azimuth)
     val relativeArrow = bearing?.let { relativeBearingDegrees(it, trueHeading) } ?: 0f
     val alignmentError = abs(relativeArrow)
-    val phoneDirection = compassPoint(trueHeading)
+    val phoneDirection = compassPoint(displayedHeading)
     val alignmentColor = when {
         bearing == null -> WorldGold
         alignmentError <= 10f -> Color(0xFF35D07F)
@@ -408,7 +411,7 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
         else -> Color(0xFFFFC04D)
     }
     // Without a usable location fix, the sensor reports magnetic north, not true north.
-    val northReference = if (currentLocation != null) "True North" else "Magnetic North"
+    val northReference = if (hasTrueNorthReference) "True North" else "Magnetic North"
     // Cardinal abbreviations are language-neutral and avoid showing Hindi labels in other locales.
     val directionName = bearing?.let { compassPoint(it) }
 
@@ -570,12 +573,12 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
                         Icons.Default.Explore,
                         contentDescription = "Compass direction",
                         tint = alignmentColor,
-                        modifier = Modifier.size(58.dp).graphicsLayer(rotationZ = if (bearing != null) relativeArrow else -trueHeading)
+                        modifier = Modifier.size(58.dp).graphicsLayer(rotationZ = if (bearing != null) relativeArrow else -displayedHeading)
                     )
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text(directionName ?: phoneDirection, color = WorldGold, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 2)
-                    Text("Phone: $phoneDirection · ${trueHeading.toInt()}° · $northReference", color = Color(0xFF9FE3FF), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Phone: $phoneDirection · ${displayedHeading.toInt()}° · $northReference", color = Color(0xFF9FE3FF), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     if (compassAccuracy == SensorManager.SENSOR_STATUS_UNRELIABLE || compassAccuracy == SensorManager.SENSOR_STATUS_ACCURACY_LOW) {
                         Text(if (language == "hi") "दिशा की सटीकता कम है—फोन को धीरे-धीरे 8 की आकृति में घुमाकर कैलिब्रेट करें।" else "Low sensor accuracy — slowly move the phone in a figure-eight to calibrate.", color = WorldGold, fontSize = 11.sp)
                     }
