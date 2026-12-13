@@ -1542,6 +1542,20 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
     val clockLocale = remember(appLanguage) { Locale.forLanguageTag(appLanguage) }
     val clockZone = remember(selectedCountryCode, selectedTimeZoneId) { java.time.ZoneId.of(selectedTimeZoneId) }
     val context = LocalContext.current
+    LaunchedEffect(context) {
+        val prefs = context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE)
+        val oldVideoPath = prefs.getString("video_wallpaper_file", null)
+        if (!oldVideoPath.isNullOrBlank()) {
+            val oldVideo = java.io.File(oldVideoPath)
+            if (runCatching { oldVideo.canonicalFile.parentFile == context.filesDir.canonicalFile }.getOrDefault(false)) {
+                runCatching { oldVideo.delete() }
+            }
+        }
+        context.filesDir.listFiles()
+            ?.filter { it.isFile && it.name.startsWith("clock_wallpaper_") && it.name.endsWith(".mp4") }
+            ?.forEach { runCatching { it.delete() } }
+        prefs.edit().remove("video_wallpaper_file").apply()
+    }
     val formatter = remember(appLanguage) { java.time.format.DateTimeFormatter.ofPattern("hh:mm:ss a", Locale.forLanguageTag(appLanguage)) }
     var now by remember(selectedTimeZoneId) { mutableStateOf(java.time.ZonedDateTime.now(clockZone).toLocalDateTime()) }
     var timezoneMenu by remember { mutableStateOf(false) }
