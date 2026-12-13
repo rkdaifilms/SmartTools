@@ -410,6 +410,9 @@ internal class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) 
         draw("bezelHighlight", 0f, 0f, 0f, 0f, 1f)
         draw("caseScrews", 0f, 0f, 0f, 0f, 1f)
         draw("caseScrewSlots", 0f, 0f, 0f, 0f, 1f)
+        val crown = crownPosition(spec)
+        draw("modelCrown", elapsed * (if (spec.layoutCode % 2 == 0) 2.4f else -2.4f), crown.first, crown.second, .16f, 1f)
+        draw("modelCrownHub", 0f, crown.first, crown.second, .18f, 1f)
         val frameTime = exportTime
         val zone = runCatching { ZoneId.of(timeZoneId ?: ZoneId.systemDefault().id) }
             .getOrDefault(ZoneId.systemDefault())
@@ -511,6 +514,9 @@ internal class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) 
         val screwMeshes = bezelScrews(spec.layoutCode)
         meshes["caseScrews"] = screwMeshes.first
         meshes["caseScrewSlots"] = screwMeshes.second
+        val crownTeeth = 12 + (spec.layoutCode * 5 % 9)
+        meshes["modelCrown"] = gearRing(.060f, .039f, .16f, crownTeeth)
+        meshes["modelCrownHub"] = disc(.021f, .18f, floatArrayOf(.91f,.68f,.34f,1f))
         meshes["outer"] = ring(.91f, .82f, -.04f, accent)
         meshes["inner"] = ring(.78f, .73f, .015f, floatArrayOf(.58f,.39f,.17f,1f))
         meshes["innerBevel"] = ring(.738f, .718f, .052f, floatArrayOf(.91f,.75f,.48f,1f))
@@ -851,6 +857,19 @@ internal class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) 
             quad(a + Math.PI / 4.0 + Math.PI / 2.0)
         }
         return mesh(heads) to mesh(slots)
+    }
+
+    /** Crown position and orientation differ by watch family. */
+    private fun crownPosition(spec: ClockModelSpec): Pair<Float, Float> {
+        val variant = spec.layoutCode % 40
+        val inset = (variant % 4) * .012f
+        return when ((spec.layoutCode / 40).coerceIn(0, 4)) {
+            0 -> (.81f - inset) to .22f
+            1 -> 0f to (.82f - inset)
+            2 -> (.83f - inset) to 0f
+            3 -> (.81f - inset) to -.18f
+            else -> (-.82f + inset) to .10f
+        }
     }
 
     /** Model-specific gear train positions: five distinct mechanical grammars. */
