@@ -168,19 +168,39 @@ class Native3DClockWallpaperService : WallpaperService() {
             val win = surface ?: return
             val ctx = context ?: return
             try {
-                if (api.eglMakeCurrent(dpy, win, win, ctx)) {
-                    val prefs = getSharedPreferences("smarttools_clock", Context.MODE_PRIVATE)
-                    renderer?.timeZoneId = selectedZoneId()
-                    renderer?.exportScale = prefs.getFloat("wallpaper_clock_scale", 1f).coerceIn(0.45f, 1.35f)
-                    val clockX = prefs.getFloat("wallpaper_clock_x", 0.5f).coerceIn(0.12f, 0.88f)
-                    val clockY = prefs.getFloat("wallpaper_clock_y", 0.39f).coerceIn(0.16f, 0.84f)
-                    renderer?.exportOffsetX = (clockX - 0.5f) * 2.8f
-                    renderer?.exportOffsetY = (0.5f - clockY) * 2.8f
-                    renderer?.onDrawFrame(gl)
-                    api.eglSwapBuffers(dpy, win)
+                val current = api.eglMakeCurrent(dpy, win, win, ctx)
+                if (!current) {
+                    // Surface/context can become invalid while Android changes wallpapers.
+                    // Recreate EGL on the next frame instead of leaving a permanently blank view.
+                    recoverEglSurface()
+                    return
+                }
+
+                val prefs = getSharedPreferences("smarttools_clock", Context.MODE_PRIVATE)
+                renderer?.timeZoneId = selectedZoneId()
+                renderer?.exportScale = prefs.getFloat("wallpaper_clock_scale", 1f).coerceIn(0.45f, 1.35f)
+                val clockX = prefs.getFloat("wallpaper_clock_x", 0.5f).coerceIn(0.12f, 0.88f)
+                val clockY = prefs.getFloat("wallpaper_clock_y", 0.39f).coerceIn(0.16f, 0.84f)
+                renderer?.exportOffsetX = (clockX - 0.5f) * 2.8f
+                renderer?.exportOffsetY = (0.5f - clockY) * 2.8f
+                renderer?.onDrawFrame(gl)
+                if (!api.eglSwapBuffers(dpy, win)) {
+                    // eglSwapBuffers may fail independently of eglMakeCurrent.
+                    recoverEglSurface()
                 }
             } catch (_: Throwable) {
                 // Android may destroy the wallpaper surface during a frame.
+            }
+        }
+
+        /**
+         * Tear down a stale EGL context and recreate it from the current wallpaper holder.
+         * This runs on the engine's main-thread draw loop, so it cannot race visibility callbacks.
+         */
+        private fun recoverEglSurface() {
+            releaseEgl()
+            if (visible && surfaceHolder.surface.isValid) {
+                createEgl(surfaceHolder)
             }
         }
 
