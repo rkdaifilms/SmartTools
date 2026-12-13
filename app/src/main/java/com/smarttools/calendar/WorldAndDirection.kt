@@ -407,12 +407,10 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
         alignmentError >= 25f -> Color(0xFFFF5B62)
         else -> Color(0xFFFFC04D)
     }
-    val directionName = bearing?.let { b ->
-        when (((b + 22.5f) / 45f).toInt() % 8) {
-            0 -> "उत्तर"; 1 -> "उत्तर-पूर्व"; 2 -> "पूर्व"; 3 -> "दक्षिण-पूर्व"
-            4 -> "दक्षिण"; 5 -> "दक्षिण-पश्चिम"; 6 -> "पश्चिम"; else -> "उत्तर-पश्चिम"
-        }
-    }
+    // Without a usable location fix, the sensor reports magnetic north, not true north.
+    val northReference = if (currentLocation != null) "True North" else "Magnetic North"
+    // Cardinal abbreviations are language-neutral and avoid showing Hindi labels in other locales.
+    val directionName = bearing?.let { compassPoint(it) }
 
     Card(colors = CardDefaults.cardColors(containerColor = WorldPanel), shape = RoundedCornerShape(22.dp)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -577,7 +575,10 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text(directionName ?: phoneDirection, color = WorldGold, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 2)
-                    Text("फोन का रुख: $phoneDirection · ${trueHeading.toInt()}°", color = Color(0xFF9FE3FF), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Phone: $phoneDirection · ${trueHeading.toInt()}° · $northReference", color = Color(0xFF9FE3FF), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    if (compassAccuracy == SensorManager.SENSOR_STATUS_UNRELIABLE || compassAccuracy == SensorManager.SENSOR_STATUS_ACCURACY_LOW) {
+                        Text(if (language == "hi") "दिशा की सटीकता कम है—फोन को धीरे-धीरे 8 की आकृति में घुमाकर कैलिब्रेट करें।" else "Low sensor accuracy — slowly move the phone in a figure-eight to calibrate.", color = WorldGold, fontSize = 11.sp)
+                    }
                     Text(
                         when {
                             destination == null -> "किसी जगह का नाम खोजें; कंपास तब भी चालू रहेगा।"
@@ -595,6 +596,7 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
                 }
             }
             Text(appText("compass_note", language), color = WorldMuted, fontSize = 11.sp)
+            Text("Place search: OpenStreetMap contributors · © OpenStreetMap", color = WorldMuted, fontSize = 10.sp)
             destination?.let { selectedDestination ->
                 Divider(color = Color(0xFF34435F))
                 Text("${appText("destination_label", language)} ${selectedDestination.name}, ${selectedDestination.country}", color = Color.White, fontWeight = FontWeight.Bold, softWrap = true)
