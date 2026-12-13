@@ -1622,7 +1622,7 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
         )
     }
     var photoStatus by remember { mutableStateOf("") }
-    var showPhotoEditor by remember { mutableStateOf(false) }
+    var showPhotoEditor by remember { mutableStateOf(clockPhotoUri != null) }
     val photoPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
@@ -1846,6 +1846,33 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
                             Icon(Icons.Default.Add, contentDescription = "Choose photo",
                                 tint = Color(0xFF101827), modifier = Modifier.size(25.dp))
                         }
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            photoPicker.launch(
+                                androidx.activity.result.PickVisualMediaRequest(
+                                    ActivityResultContracts.PickVisualMedia.ImageOnly
+                                )
+                            )
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Default.AddPhotoAlternate, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            if (clockPhotoUri != null) {
+                                if (appLanguage == "hi") "फोटो बदलें / दूसरी फोटो चुनें" else "Change background photo"
+                            } else {
+                                if (appLanguage == "hi") "गैलरी से बैकग्राउंड फोटो चुनें" else "Choose background photo from Gallery"
+                            }
+                        )
+                    }
+                    if (clockPhotoUri != null) {
+                        Text(
+                            if (appLanguage == "hi") "फोटो घड़ी के पीछे पूरी स्क्रीन पर लगेगी। नीचे प्रीव्यू में घड़ी को उँगली से खिसकाएँ और दो उँगलियों से छोटा-बड़ा करें।" else "Your photo fills the screen behind the clock. Drag the clock in the preview and pinch with two fingers to resize it.",
+                            color = Muted,
+                            fontSize = 11.sp
+                        )
                     }
                     if (showPhotoEditor && clockPhotoUri != null) {
                         Column(
