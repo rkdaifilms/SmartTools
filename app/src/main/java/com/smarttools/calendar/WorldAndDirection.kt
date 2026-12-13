@@ -15,6 +15,7 @@ import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.hardware.GeomagneticField
 import android.view.WindowManager
+import android.os.SystemClock
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -47,6 +48,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.util.Locale
 import java.net.HttpURLConnection
 import java.net.URL
@@ -173,7 +176,45 @@ fun WorldClockCard(language: String = Locale.getDefault().language, selectedCoun
 
 private data class PlacePoint(val name: String, val country: String, val lat: Double, val lon: Double, val displayAddress: String = "")
 
+// Device-local protection: reuse recent searches and avoid bursts to the public geocoder.
+// This does not replace a shared backend/proxy for a large multi-user deployment.
+private object GlobalPlaceSearchPolicy {
+    private const val CACHE_TTL_MS = 10 * 60 * 1000L
+    private const val MIN_REQUEST_GAP_MS = 1100L
+    private const val MAX_CACHE_ENTRIES = 128
+    private val cache = LinkedHashMap<String, Pair<Long, List<PlacePoint>>>(16, 0.75f, true)
+    private val requestMutex = Mutex()
+    private var lastRequestAt = 0L
+
+    fun getCached(key: String): List<PlacePoint>? = synchronized(cache) {
+        val entry = cache[key] ?: return@synchronized null
+        if (SystemClock.elapsedRealtime() - entry.first > CACHE_TTL_MS) {
+            cache.remove(key)
+            null
+        } else entry.second
+    }
+
+    fun putCached(key: String, places: List<PlacePoint>) = synchronized(cache) {
+        cache[key] = SystemClock.elapsedRealtime() to places
+        while (cache.size > MAX_CACHE_ENTRIES) {
+            val eldest = cache.entries.iterator()
+            if (eldest.hasNext()) { eldest.next(); eldest.remove() } else break
+        }
+    }
+
+    suspend fun awaitRequestSlot() {
+        requestMutex.withLock {
+            val elapsed = SystemClock.elapsedRealtime() - lastRequestAt
+            if (lastRequestAt != 0L && elapsed < MIN_REQUEST_GAP_MS) delay(MIN_REQUEST_GAP_MS - elapsed)
+            lastRequestAt = SystemClock.elapsedRealtime()
+        }
+    }
+}
+
 private suspend fun searchGlobalPlaces(query: String, language: String): List<PlacePoint> = withContext(Dispatchers.IO) {
+    val cacheKey = query.trim().lowercase(Locale.ROOT) + "|" + language.lowercase(Locale.ROOT)
+    GlobalPlaceSearchPolicy.getCached(cacheKey)?.let { return@withContext it }
+    GlobalPlaceSearchPolicy.awaitRequestSlot()
     val q = URLEncoder.encode(query, "UTF-8")
     val lang = URLEncoder.encode(language.ifBlank { "en" }, "UTF-8")
     val connection = (URL("https://nominatim.openstreetmap.org/search?q=" + q + "&format=jsonv2&addressdetails=1&limit=6&accept-language=" + lang).openConnection() as HttpURLConnection)
@@ -198,7 +239,9 @@ private suspend fun searchGlobalPlaces(query: String, language: String): List<Pl
                 val country = address?.optString("country")?.takeIf { it.isNotBlank() && it != "null" } ?: "Unknown country"
                 add(PlacePoint(name, country, lat, lon, displayAddress))
             }
-        }.distinctBy { it.lat to it.lon }
+        }.distinctBy { it.lat to it.lon }.also { places ->
+            GlobalPlaceSearchPolicy.putCached(cacheKey, places)
+        }
     } finally {
         connection.disconnect()
     }
