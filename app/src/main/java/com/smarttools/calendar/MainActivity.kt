@@ -546,6 +546,7 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
                             .putString("calendar_language", nextLanguage).putString("calendar_country", code).apply()
                         Locale.setDefault(Locale.forLanguageTag(nextLanguage))
                     ensureHourlyChimeScheduled(context)
+                    ensureHourlyChimeScheduled(context)
                     })
                     2 -> CalculatorScreen(appLanguage)
                     3 -> ClockScreen(onSpeak, appLanguage, selectedCountryCode)
@@ -565,6 +566,7 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
                         .edit().putString("selected_country", code).putString("app_language", nextLanguage)
                         .putString("calendar_language", nextLanguage).putString("calendar_country", code).apply()
                     Locale.setDefault(Locale.forLanguageTag(nextLanguage))
+                    ensureHourlyChimeScheduled(context)
                 },
                 fontScale = appFontScale,
                 onLanguageChange = { code ->
