@@ -2,6 +2,8 @@ package com.smarttools.calendar
 
 import android.content.Context
 import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import androidx.exifinterface.media.ExifInterface
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
@@ -159,7 +161,46 @@ class Native3DClockWallpaperService : WallpaperService() {
                 inSampleSize = sampleSize
                 inPreferredConfig = android.graphics.Bitmap.Config.RGB_565
             }
-            return runCatching { BitmapFactory.decodeFile(path, options) }.getOrNull()
+            val decoded = runCatching { BitmapFactory.decodeFile(path, options) }.getOrNull()
+                ?: return null
+            // Gallery photos can carry EXIF rotation/mirroring metadata. Apply it before
+            // uploading the texture so portrait photos are not shown sideways in the dial.
+            val orientation = runCatching {
+                ExifInterface(path).getAttributeInt(
+                    ExifInterface.TAG_ORIENTATION,
+                    ExifInterface.ORIENTATION_NORMAL
+                )
+            }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
+            val transform = Matrix()
+            when (orientation) {
+                ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> transform.setScale(-1f, 1f)
+                ExifInterface.ORIENTATION_ROTATE_180 -> transform.setRotate(180f)
+                ExifInterface.ORIENTATION_FLIP_VERTICAL -> transform.setScale(1f, -1f)
+                ExifInterface.ORIENTATION_TRANSPOSE -> {
+                    transform.setRotate(90f)
+                    transform.postScale(-1f, 1f)
+                }
+                ExifInterface.ORIENTATION_ROTATE_90 -> transform.setRotate(90f)
+                ExifInterface.ORIENTATION_TRANSVERSE -> {
+                    transform.setRotate(-90f)
+                    transform.postScale(-1f, 1f)
+                }
+                ExifInterface.ORIENTATION_ROTATE_270 -> transform.setRotate(270f)
+            }
+            if (transform.isIdentity) return decoded
+            return runCatching {
+                BitmapFactory.decodeFile(path, options)?.let { original ->
+                    val corrected = BitmapFactory.decodeFile(path, options) // keep decode bounded if metadata is malformed
+                    corrected?.recycle()
+                }
+                android.graphics.Bitmap.createBitmap(
+                    decoded, 0, 0, decoded.width, decoded.height, transform, true
+                ).also { corrected ->
+                    if (corrected !== decoded) decoded.recycle()
+                }
+            }.getOrElse {
+                decoded
+            }
         }
 
         private fun drawFrame() {
