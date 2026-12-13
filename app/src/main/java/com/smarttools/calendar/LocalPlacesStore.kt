@@ -8,7 +8,8 @@ data class SavedPlace(
     val name: String,
     val country: String,
     val latitude: Double,
-    val longitude: Double
+    val longitude: Double,
+    val displayAddress: String = ""
 )
 
 class LocalPlacesStore(context: Context) {
@@ -31,7 +32,7 @@ class LocalPlacesStore(context: Context) {
                 if (name.isNotBlank() && latitude.isFinite() && longitude.isFinite() &&
                     latitude in -90.0..90.0 && longitude in -180.0..180.0
                 ) {
-                    add(SavedPlace(name, country, latitude, longitude))
+                    add(SavedPlace(name, country, latitude, longitude, item.optString("displayAddress")))
                 }
             }
         }
@@ -79,6 +80,7 @@ class LocalPlacesStore(context: Context) {
                     .put("country", it.country)
                     .put("latitude", it.latitude)
                     .put("longitude", it.longitude)
+                    .put("displayAddress", it.displayAddress)
             )
         }
         preferences.edit().putString("places", array.toString()).apply()
