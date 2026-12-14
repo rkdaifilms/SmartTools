@@ -2638,6 +2638,7 @@ private fun TranslatorCard(language: String) {
             runCatching { speechLauncher.launch(intent) }
                 .onFailure { listening = false; status = "इस डिवाइस पर Speech Recognition उपलब्ध नहीं है।"; error = true }
         } else {
+            listening = false
             status = if (granted) "माइक शुरू नहीं हो पाया। दोबारा कोशिश करें।" else "माइक इस्तेमाल करने के लिए अनुमति दें।"
             error = true
         }
@@ -2659,8 +2660,10 @@ private fun TranslatorCard(language: String) {
             runCatching { speechLauncher.launch(intent) }
                 .onFailure { listening = false; status = "इस डिवाइस पर Speech Recognition उपलब्ध नहीं है।"; error = true }
         } else {
+            listening = true
             pendingSpeechIntent = intent
-            permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            runCatching { permissionLauncher.launch(Manifest.permission.RECORD_AUDIO) }
+                .onFailure { listening = false; pendingSpeechIntent = null; status = "माइक अनुमति अनुरोध शुरू नहीं हो पाया।"; error = true }
         }
     }
 
@@ -2673,10 +2676,10 @@ private fun TranslatorCard(language: String) {
                 Icon(Icons.Default.Translate, contentDescription = null, tint = Accent, modifier = Modifier.size(30.dp))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = conversationMode, onClick = { conversationMode = true }, label = { Text(appText("conversation_mode", language)) })
-                FilterChip(selected = !conversationMode, onClick = { conversationMode = false }, label = { Text(appText("single_mode", language)) })
+                FilterChip(selected = conversationMode, onClick = { conversationMode = true }, enabled = !busy && !listening, label = { Text(appText("conversation_mode", language)) })
+                FilterChip(selected = !conversationMode, onClick = { conversationMode = false }, enabled = !busy && !listening, label = { Text(appText("single_mode", language)) })
                 Spacer(Modifier.weight(1f))
-                IconButton(onClick = {
+                IconButton(enabled = !busy && !listening, onClick = {
                     val oldSource = sourceCode
                     sourceCode = targetCode
                     targetCode = oldSource
@@ -2690,8 +2693,8 @@ private fun TranslatorCard(language: String) {
                 }) { Icon(Icons.Default.SwapHoriz, contentDescription = appText("swap", language), tint = Accent) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                LanguagePicker(appText("person_a", language), sourceCode, Modifier.weight(1f), language) { sourceCode = it; sourceOutput = "" }
-                LanguagePicker(appText("person_b", language), targetCode, Modifier.weight(1f), language) { targetCode = it; targetOutput = "" }
+                LanguagePicker(appText("person_a", language), sourceCode, Modifier.weight(1f), language, enabled = !busy && !listening) { sourceCode = it; sourceOutput = "" }
+                LanguagePicker(appText("person_b", language), targetCode, Modifier.weight(1f), language, enabled = !busy && !listening) { targetCode = it; targetOutput = "" }
             }
             if (conversationMode) {
                 ConversationSideCard(
@@ -2757,13 +2760,13 @@ private fun TranslatorCard(language: String) {
 }
 
 @Composable
-private fun LanguagePicker(label: String, code: String, modifier: Modifier = Modifier, uiLanguage: String, onSelect: (String) -> Unit) {
+private fun LanguagePicker(label: String, code: String, modifier: Modifier = Modifier, uiLanguage: String, enabled: Boolean = true, onSelect: (String) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     var search by remember { mutableStateOf("") }
     Column(modifier) {
         Text(label, color = Muted, fontSize = 11.sp)
         Box {
-            OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(onClick = { expanded = true }, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
                 Text(supportedTranslationLanguages.first { it.code == code }.name, maxLines = 1)
             }
             DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
