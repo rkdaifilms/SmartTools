@@ -11,6 +11,7 @@ import android.content.pm.PackageManager
 import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
 import androidx.activity.ComponentActivity
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.setContent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -353,6 +354,9 @@ class MainActivity : ComponentActivity() {
     private var speaker: TextToSpeech? = null
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Android 15+ enforces edge-to-edge for apps targeting API 35+.
+        // Scaffold applies safe-drawing insets to keep app content clear of system bars.
+        enableEdgeToEdge()
         // Apply the saved app locale before the first Compose frame so every
         // Locale.getDefault()-based date, number and language lookup is consistent.
         val savedLanguage = getSharedPreferences("smarttools_settings", MODE_PRIVATE)
