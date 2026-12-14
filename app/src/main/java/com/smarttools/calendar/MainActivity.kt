@@ -1919,7 +1919,12 @@ private fun CalculatorScreen(appLanguage: String) {
                     ) { Icon(Icons.Default.ContentCopy, contentDescription = if (appLanguage == "hi") "कॉपी करें" else "Copy expression", tint = Accent) }
                 }
             )
-            Text(result, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold, maxLines = 2, softWrap = true)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(result, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold, maxLines = 2, softWrap = true, modifier = Modifier.weight(1f))
+                IconButton(
+                    onClick = { clipboard.setPrimaryClip(ClipData.newPlainText("Calculator result", result)) }
+                ) { Icon(Icons.Default.ContentCopy, contentDescription = if (appLanguage == "hi") "उत्तर कॉपी करें" else "Copy result", tint = Accent) }
+            }
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                 listOf("MC", "MR", "M+", "M−").forEach { key ->
@@ -1929,7 +1934,7 @@ private fun CalculatorScreen(appLanguage: String) {
                                 "MC" -> saveMemory(0.0)
                                 "MR" -> insertAtCursor(memory.toString())
                                 "M+" -> runCatching { saveMemory(memory + ExpressionEvaluator(expression.text.replace('−', '-').replace("√", "sqrt"), useRadians).evaluate()) }
-                                "M−" -> runCatching { saveMemory(memory - ExpressionEvaluator(expression.replace('−', '-').replace("√", "sqrt"), useRadians).evaluate()) }
+                                "M−" -> runCatching { saveMemory(memory - ExpressionEvaluator(expression.text.replace('−', '-').replace("√", "sqrt"), useRadians).evaluate()) }
                             }
                         },
                         modifier = Modifier.weight(1f),
