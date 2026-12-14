@@ -35,3 +35,8 @@ gradle --no-daemon :app:assembleDebug
 ```
 
 The APK output is `app/build/outputs/apk/debug/app-debug.apk`.
+
+
+## Privacy
+
+A source-reviewed privacy policy draft is available in [PRIVACY_POLICY.md](PRIVACY_POLICY.md). The developer contact placeholder and final release data practices must be verified before publication.
