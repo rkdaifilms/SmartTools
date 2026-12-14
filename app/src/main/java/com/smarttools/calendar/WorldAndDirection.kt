@@ -404,8 +404,8 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
         }
     }
 
-        // Destination search is global: the selected app country must not block
-        // places across the border (for example, Sonauli in India while Nepal is selected).
+        // Both offline suggestions and online results stay inside the one
+        // country selected in app settings; changing that setting refreshes this list.
         val filtered = remember(offlineCities, query, language, selectedCountryCode) {
             val term = query.trim()
             offlineCities.asSequence()
