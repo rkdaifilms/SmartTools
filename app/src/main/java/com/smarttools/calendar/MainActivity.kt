@@ -1527,20 +1527,21 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
         }
         holidayStatus = calendarStatusText("loading_country", appLanguage, countries.firstOrNull { it.code == countryCode }?.name ?: countryCode)
         try {
-            if (countryCode in supportedHolidayCountries) {
-                val combined = linkedMapOf<String, List<String>>()
-                calendarMonth.dates.map { it.year }.distinct().forEach { year ->
-                    combined.putAll(fetchCountryHolidays(year, countryCode, calendarPreferences))
-                }
-                publicHolidays = combined
-                holidayStatus = calendarStatusText("saved", appLanguage)
-            } else {
-                publicHolidays = emptyMap()
-                holidayStatus = calendarStatusText("unsupported", appLanguage)
+            // Try the selected country's holiday endpoint directly. The provider's
+            // directory can lag behind newly supported countries, so it must not
+            // prevent a country such as India from being queried.
+            val combined = linkedMapOf<String, List<String>>()
+            calendarMonth.dates.map { it.year }.distinct().forEach { year ->
+                combined.putAll(fetchCountryHolidays(year, countryCode, calendarPreferences))
             }
+            publicHolidays = combined
+            holidayStatus = if (combined.isEmpty()) calendarStatusText("none", appLanguage)
+                else calendarStatusText("saved", appLanguage)
         } catch (_: Exception) {
             publicHolidays = emptyMap()
-            holidayStatus = calendarStatusText("offline", appLanguage)
+            holidayStatus = if (countryCode !in supportedHolidayCountries)
+                calendarStatusText("unsupported", appLanguage)
+            else calendarStatusText("offline", appLanguage)
         }
     }
     val showAlternateDates = calendarPreferences.getBoolean("calendar_show_alternate", true)
@@ -2187,22 +2188,31 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        wallpaperStyles.forEach { (key, _) ->
+                        wallpaperStyles.forEach { (key, label) ->
                             val active = selectedWallpaperStyle == key
-                            Box(
-                                Modifier.size(42.dp)
-                                    .clip(CircleShape)
-                                    .background(if (active) Accent.copy(alpha = .22f) else Color(0xFF18243A))
-                                    .border(if (active) 2.dp else 1.dp, if (active) Accent else Color(0xFF52627D), CircleShape)
-                                    .clickable {
-                                        selectedWallpaperStyle = key
-                                        context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE)
-                                            .edit().putString("wallpaper_style", key).apply()
-                                    },
-                                contentAlignment = Alignment.Center
+                            val model = ClockModelCatalog.models.firstOrNull { it.id == key }
+                                ?: ClockModelCatalog.models.first()
+                            Column(
+                                Modifier.width(58.dp).clickable {
+                                    selectedWallpaperStyle = key
+                                    context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE)
+                                        .edit().putString("wallpaper_style", key).apply()
+                                },
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(3.dp)
                             ) {
-                                Icon(Icons.Default.AccessTime, contentDescription = null,
-                                    tint = if (active) Accent else Color.White, modifier = Modifier.size(21.dp))
+                                Box(
+                                    Modifier.size(48.dp)
+                                        .clip(CircleShape)
+                                        .background(if (active) Accent.copy(alpha = .22f) else Color(0xFF18243A))
+                                        .border(if (active) 2.dp else 1.dp, if (active) Accent else Color(0xFF52627D), CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    ClockStyleThumbnail(model)
+                                }
+                                Text(label.substringAfter("·").substringBefore("—").trim(),
+                                    color = if (active) Accent else Muted, fontSize = 8.sp, maxLines = 1,
+                                    softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                             }
                         }
                         Box(
@@ -2908,6 +2918,42 @@ private fun ToolsScreen(language: String, initialTool: Int = 0, selectedCountryC
 }
 
 @Composable
+@Composable
+private fun ClockStyleThumbnail(spec: ClockModelSpec) {
+    val accent = Color.hsv((spec.layoutCode * 47f) % 360f, .68f, .98f)
+    Canvas(Modifier.size(40.dp)) {
+        val center = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height / 2f)
+        val radius = size.minDimension * .43f
+        drawCircle(Color(0xFF080D17), radius, center)
+        drawCircle(accent.copy(alpha = .85f), radius, center,
+            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()))
+        val rings = spec.ringCount.coerceIn(2, 6)
+        for (i in 0 until rings) {
+            drawCircle(accent.copy(alpha = .22f + (i % 2) * .12f), radius * (.82f - i * .09f), center,
+                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.dp.toPx()))
+        }
+        val teeth = spec.gearCount.coerceIn(6, 24)
+        for (i in 0 until teeth) {
+            val a = Math.PI * 2.0 * i / teeth
+            val r1 = radius * .84f
+            val r2 = radius * .96f
+            drawLine(accent, center + androidx.compose.ui.geometry.Offset(kotlin.math.cos(a).toFloat() * r1, kotlin.math.sin(a).toFloat() * r1),
+                center + androidx.compose.ui.geometry.Offset(kotlin.math.cos(a).toFloat() * r2, kotlin.math.sin(a).toFloat() * r2),
+                strokeWidth = 1.dp.toPx())
+        }
+        val orbits = spec.orbitCount.coerceIn(1, 7)
+        for (i in 0 until orbits) {
+            val a = Math.PI * 2.0 * i / orbits + spec.motionProfile * .1
+            val p = center + androidx.compose.ui.geometry.Offset(kotlin.math.cos(a).toFloat() * radius * .48f,
+                kotlin.math.sin(a).toFloat() * radius * .48f)
+            drawCircle(if (i % 2 == 0) accent else Color.White, radius * .045f, p)
+        }
+        drawLine(Color.White, center, center + androidx.compose.ui.geometry.Offset(0f, -radius * .48f), 1.4.dp.toPx())
+        drawLine(accent, center, center + androidx.compose.ui.geometry.Offset(radius * .34f, radius * .18f), 1.2.dp.toPx())
+        drawCircle(Color.White, radius * .07f, center)
+    }
+}
+
 private fun InteractiveClockWallpaperPreview(
     photoUri: Uri?,
     style: String,
@@ -2921,16 +2967,19 @@ private fun InteractiveClockWallpaperPreview(
     val latestY by rememberUpdatedState(clockY)
     val latestScale by rememberUpdatedState(clockScale)
     val latestTransform by rememberUpdatedState(onTransform)
-    val silver = style in setOf("SILVER", "PLATINUM", "ICE", "ARCTIC", "PEARL") ||
-        style.startsWith("ICEBLUE") || style.startsWith("GRAPHITE")
-    val rose = style in setOf("ROSE", "COPPER", "BRONZE") || style.startsWith("CORAL")
+    val modelSpec = remember(style) {
+        ClockModelCatalog.models.firstOrNull { it.id == style } ?: ClockModelCatalog.models.first()
+    }
+    val styleIndex = modelSpec.layoutCode
+    val silver = style in setOf("SILVER", "PLATINUM", "ICE", "ARCTIC", "PEARL")
+    val rose = style in setOf("ROSE", "COPPER", "BRONZE")
     val metal = when {
         silver -> Color(0xFFDCE8F2)
         rose -> Color(0xFFE9A28F)
         style.startsWith("CRIMSON") || style == "RUBY" -> Color(0xFFFF7188)
         style.startsWith("JADE") || style.startsWith("MINT") || style == "EMERALD" -> Color(0xFF83E6B2)
         style.startsWith("VIOLET") || style == "AMETHYST" -> Color(0xFFC49AFF)
-        else -> Color(0xFFFFD778)
+        else -> Color.hsv((styleIndex * 47f) % 360f, .62f, .96f)
     }
     Box(
         Modifier.fillMaxWidth().height(420.dp)
@@ -2990,6 +3039,41 @@ private fun InteractiveClockWallpaperPreview(
             for (ring in listOf(.99f, .94f, .88f, .82f)) {
                 drawCircle(metal.copy(alpha = if (ring == .94f) .8f else .36f), radius * ring, center,
                     style = androidx.compose.ui.graphics.drawscope.Stroke(width = if (ring == .94f) 2.2.dp.toPx() else 1.dp.toPx()))
+            }
+            // The wallpaper editor uses the same catalogue ID as the 3D renderer.
+            // These model-specific bezels, orbits and gear teeth make all 200
+            // selected photo-overlay clocks visibly different in the editor too.
+            for (ringIndex in 0 until modelSpec.ringCount.coerceIn(2, 6)) {
+                val ringRadius = .97f - ringIndex * .052f
+                drawCircle(
+                    metal.copy(alpha = .18f + (ringIndex % 2) * .12f),
+                    radius * ringRadius, center,
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(
+                        width = (1.1f + (modelSpec.layoutCode + ringIndex) % 3).dp.toPx()
+                    )
+                )
+            }
+            val orbitCount = modelSpec.orbitCount.coerceIn(1, 7)
+            for (i in 0 until orbitCount) {
+                val angle = Math.PI * 2.0 * i / orbitCount + modelSpec.motionProfile * .11
+                val orbitRadius = radius * (.36f + (i % 3) * .055f)
+                val point = androidx.compose.ui.geometry.Offset(
+                    cx + kotlin.math.cos(angle).toFloat() * orbitRadius,
+                    cy + kotlin.math.sin(angle).toFloat() * orbitRadius
+                )
+                drawCircle(metal.copy(alpha = .8f), radius * (.018f + (modelSpec.layoutCode % 4) * .002f), point)
+            }
+            val toothCount = modelSpec.gearCount.coerceIn(6, 24)
+            for (tooth in 0 until toothCount) {
+                val angle = Math.PI * 2.0 * tooth / toothCount
+                val inner = radius * (.88f - (modelSpec.layoutCode % 3) * .012f)
+                val outer = radius * .94f
+                drawLine(
+                    metal.copy(alpha = .82f),
+                    androidx.compose.ui.geometry.Offset(cx + kotlin.math.cos(angle).toFloat() * inner, cy + kotlin.math.sin(angle).toFloat() * inner),
+                    androidx.compose.ui.geometry.Offset(cx + kotlin.math.cos(angle).toFloat() * outer, cy + kotlin.math.sin(angle).toFloat() * outer),
+                    strokeWidth = (1.0f + (modelSpec.layoutCode % 3) * .45f).dp.toPx()
+                )
             }
             for (i in 0 until 96) {
                 val a = Math.PI * i / 48.0 - Math.PI / 2.0
