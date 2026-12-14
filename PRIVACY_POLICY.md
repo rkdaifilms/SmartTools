@@ -62,7 +62,7 @@ Information saved by the app remains in the app's private storage until you dele
 
 ## 8. Children's privacy
 
-SmartTools is a general utility app. The developer must set the correct target-audience declarations in Google Play and comply with applicable child-privacy and families requirements if the app is directed to, or made available to, children. No advertising or child-directed data practice should be introduced without a separate policy and compliance review.
+The developer must accurately declare SmartTools' target audience in Google Play. If the app is directed to, or made available to, children, the developer must comply with applicable child-privacy and Families requirements. No advertising or child-directed data practice should be introduced without a separate policy and compliance review.
 
 ## 9. Security
 
