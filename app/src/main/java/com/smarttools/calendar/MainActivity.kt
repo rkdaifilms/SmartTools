@@ -565,7 +565,8 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
                         appLanguage = nextLanguage
                         context.getSharedPreferences("smarttools_settings", android.content.Context.MODE_PRIVATE)
                             .edit().putString("selected_country", code).putString("selected_timezone", countryTimeZoneId(code)).putString("app_language", nextLanguage)
-                            .putString("calendar_language", nextLanguage).putString("calendar_country", code).apply()
+                            .putString("calendar_language", nextLanguage).putString("calendar_country", code)
+                            .putString("calendar_system", countryDefaultCalendarSystem(code)).apply()
                         Locale.setDefault(Locale.forLanguageTag(nextLanguage))
                         ensureHourlyChimeScheduled(context)
                     })
@@ -800,7 +801,7 @@ private fun SettingsDialog(
     var firstDayMenu by remember { mutableStateOf(false) }
     var calendarTypeMenu by remember { mutableStateOf(false) }
     var resetRegionalSettingsDialog by remember { mutableStateOf(false) }
-    var defaultCalendarType by remember { mutableStateOf(settingsPrefs.getString("calendar_system", "auto") ?: "auto") }
+    var defaultCalendarType by remember { mutableStateOf(settingsPrefs.getString("calendar_system", countryDefaultCalendarSystem(selectedCountryCode)) ?: countryDefaultCalendarSystem(selectedCountryCode)) }
     var firstDaySetting by remember { mutableStateOf(settingsPrefs.getString("calendar_first_day", "auto") ?: "auto") }
     var showAlternateCalendar by remember { mutableStateOf(settingsPrefs.getBoolean("calendar_show_alternate", true)) }
     var showHolidayMarkers by remember { mutableStateOf(settingsPrefs.getBoolean("calendar_show_holiday_markers", true)) }
@@ -1516,7 +1517,7 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
     var countryMenu by remember { mutableStateOf(false) }
     var countrySearch by remember { mutableStateOf("") }
     var calendarSystem by remember {
-        mutableStateOf(calendarPreferences.getString("calendar_system", "auto") ?: "auto")
+        mutableStateOf(calendarPreferences.getString("calendar_system", countryDefaultCalendarSystem(selectedCountryCode)) ?: countryDefaultCalendarSystem(selectedCountryCode))
     }
     DisposableEffect(calendarPreferences) {
         val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
