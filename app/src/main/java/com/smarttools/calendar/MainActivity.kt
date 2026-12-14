@@ -738,6 +738,13 @@ private fun SmartToolsHomeScreen(
             HomeToolCard(labels[2], icons[2], actions[2], Modifier.weight(1f))
             HomeToolCard(labels[3], icons[3], actions[3], Modifier.weight(1f))
         }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            HomeToolCard(labels[4], icons[4], actions[4], Modifier.weight(1f))
+            Spacer(Modifier.weight(1f))
+        }
     }
 }
 
