@@ -26,8 +26,15 @@ object OfflineCityDatabase {
         cached?.let { return it }
         synchronized(this) {
             cached?.let { return it }
-            val loaded = context.applicationContext.assets
-                .open("geonames_cities15000.tsv")
+            // CI packages the expanded 185k-place GeoNames cities500 index.
+            // Keep the checked-in 15k city index as a safe fallback for local builds
+            // where the generated cities500 asset has not been downloaded.
+            val cityStream = runCatching {
+                context.applicationContext.assets.open("geonames_cities500.tsv")
+            }.getOrElse {
+                context.applicationContext.assets.open("geonames_cities15000.tsv")
+            }
+            val loaded = cityStream
                 .bufferedReader(Charsets.UTF_8)
                 .useLines { lines ->
                     lines.mapNotNull { line ->
