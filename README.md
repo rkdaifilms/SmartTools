@@ -1,13 +1,37 @@
-# SmartTools — Native Android App
+# SmartTools — Native Android Utility App
 
-Kotlin + Jetpack Compose + Material 3. Native Android only; no WebView or TWA.
+SmartTools is a native Android application built with Kotlin, Jetpack Compose, and Material 3. It does not use a WebView or Trusted Web Activity.
 
-## Build
-The Android Debug APK workflow builds the app and uploads the APK as a GitHub Actions artifact. Open Actions → Android Debug APK → Artifacts after a successful run.
+## Current tools
 
-## Modules
-- Calendar dashboard with Gregorian month navigation
-- Calculator with arithmetic, percentage and square root
-- Smart Clock with Android TextToSpeech
+- **Calendar:** Gregorian month navigation, regional calendar options, country/time-zone settings, reminders, and holiday markers. Nepali Vikram Samvat event data is available only for its bundled dataset range; holiday coverage varies by region.
+- **Calculator:** expression evaluation, percentage and square-root operations, calculation history, and additional calculator tools.
+- **3D Clock:** analog and digital clock views, time-zone selection, text-to-speech, hourly chime, clock photo dial, Android live wallpaper, and a home-screen widget.
+- **Compass:** direction display with location support.
+- **Currency converter:** online exchange-rate lookup with a short-lived in-memory cache.
+- **Translator:** on-device ML Kit text translation, speech input, and text-to-speech. Available languages depend on the installed ML Kit SDK and the device's speech/TTS services. Language models may need an initial download.
 
-Regional calendar datasets and holiday information will be added from verified sources; unsupported dates will not be fabricated.
+## Android compatibility
+
+- Minimum Android API: 23
+- Target Android API: 35
+- Java/Kotlin target: 17
+
+Some features depend on device capabilities, permissions, internet access, Android system settings, or installed speech services. The CI build does not replace testing on a physical device.
+
+## Build and tests
+
+The **Android Debug APK** GitHub Actions workflow runs the Android unit-test task, assembles the debug APK, and uploads it as a workflow artifact.
+
+1. Open the repository's **Actions** tab.
+2. Select **Android Debug APK**.
+3. Open a successful run and download **SmartTools-debug-apk** from Artifacts.
+
+To build locally with the configured Gradle 8.9 toolchain:
+
+```bash
+gradle --no-daemon :app:testDebugUnitTest
+gradle --no-daemon :app:assembleDebug
+```
+
+The APK output is `app/build/outputs/apk/debug/app-debug.apk`.
