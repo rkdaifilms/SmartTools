@@ -59,6 +59,8 @@ import androidx.compose.foundation.border
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.TextRange
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.TextStyle
@@ -1409,24 +1411,36 @@ private suspend fun fetchCountryHolidays(
     }.getOrDefault(emptyMap())
 
     try {
-        val connection = URL("https://date.nager.at/api/v3/PublicHolidays/" + countryCode + "/" + year).openConnection() as HttpURLConnection
+        fun readHolidayFeed(url: String): String {
+            val connection = URL(url).openConnection() as HttpURLConnection
+            return try {
+                connection.requestMethod = "GET"
+                connection.connectTimeout = 10000
+                connection.readTimeout = 10000
+                if (connection.responseCode !in 200..299) throw IllegalStateException("Holiday service unavailable")
+                connection.inputStream.bufferedReader().use { it.readText() }
+            } finally {
+                connection.disconnect()
+            }
+        }
+        val responseText = runCatching {
+            readHolidayFeed("https://nagerholidays.com/api/v4/Holidays/" + countryCode + "/" + year)
+        }.getOrElse {
+            readHolidayFeed("https://date.nager.at/api/v3/PublicHolidays/" + year + "/" + countryCode)
+        }
         val result = try {
-            connection.requestMethod = "GET"
-            connection.connectTimeout = 10000
-            connection.readTimeout = 10000
-            if (connection.responseCode !in 200..299) throw IllegalStateException("Holiday service unavailable")
-            val array = org.json.JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
+            val array = org.json.JSONArray(responseText)
             val holidays = mutableMapOf<String, MutableList<String>>()
             for (index in 0 until array.length()) {
                 val item = array.getJSONObject(index)
                 val date = item.optString("date")
-                val name = item.optString("localName").ifBlank { item.optString("name") }
-                val types = item.optJSONArray("types")
+                val name = item.optString("name").ifBlank { item.optString("localName") }
+                val types = item.optJSONArray("holidayTypes") ?: item.optJSONArray("types")
                 val typeLabel = if (types != null && types.length() > 0) {
                     (0 until types.length()).joinToString(", ") { types.optString(it) }
                 } else "Holiday"
-                val global = item.optBoolean("global", false)
-                val counties = item.optJSONArray("counties")
+                val global = item.optBoolean("nationalHoliday", item.optBoolean("global", false))
+                val counties = item.optJSONArray("subdivisionCodes") ?: item.optJSONArray("counties")
                 val scope = if (global) "National" else if (counties != null && counties.length() > 0) {
                     (0 until counties.length()).joinToString(", ") { counties.optString(it) }
                 } else "Regional / scope not specified"
@@ -1565,17 +1579,14 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
         }
         holidayStatus = calendarStatusText("loading_country", appLanguage, countries.firstOrNull { it.code == countryCode }?.name ?: countryCode)
         try {
-            if (countryCode in supportedHolidayCountries) {
-                val combined = linkedMapOf<String, List<String>>()
-                calendarMonth.dates.map { it.year }.distinct().forEach { year ->
-                    combined.putAll(fetchCountryHolidays(year, countryCode, calendarPreferences))
-                }
-                publicHolidays = combined
-                holidayStatus = calendarStatusText("saved", appLanguage)
-            } else {
-                publicHolidays = emptyMap()
-                holidayStatus = calendarStatusText("unsupported", appLanguage)
+            val combined = linkedMapOf<String, List<String>>()
+            calendarMonth.dates.map { it.year }.distinct().forEach { year ->
+                combined.putAll(fetchCountryHolidays(year, countryCode, calendarPreferences))
             }
+            publicHolidays = combined
+            supportedHolidayCountries = supportedHolidayCountries + countryCode
+            calendarPreferences.edit().putStringSet("supported_holiday_countries", supportedHolidayCountries).apply()
+            holidayStatus = calendarStatusText("saved", appLanguage)
         } catch (_: Exception) {
             publicHolidays = emptyMap()
             holidayStatus = calendarStatusText("offline", appLanguage)
@@ -1819,7 +1830,7 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
 
 @Composable
 private fun CalculatorScreen(appLanguage: String) {
-    var expression by remember { mutableStateOf("") }
+    var expression by remember { mutableStateOf(TextFieldValue("")) }
     var result by remember { mutableStateOf("0") }
     var useRadians by remember { mutableStateOf(false) }
     val context = LocalContext.current
@@ -1842,7 +1853,7 @@ private fun CalculatorScreen(appLanguage: String) {
         }
     }
     fun calculate() {
-        val entered = expression.trim()
+        val entered = expression.text.trim()
         if (entered.isEmpty()) return
         runCatching {
             val normalized = entered.replace('−', '-').replace("√", "sqrt")
@@ -1857,6 +1868,25 @@ private fun CalculatorScreen(appLanguage: String) {
             result = "Invalid expression"
         }
     }
+    fun insertAtCursor(value: String) {
+        val start = minOf(expression.selection.start, expression.selection.end).coerceIn(0, expression.text.length)
+        val end = maxOf(expression.selection.start, expression.selection.end).coerceIn(0, expression.text.length)
+        val updated = expression.text.replaceRange(start, end, value)
+        expression = TextFieldValue(updated, TextRange(start + value.length))
+        result = "0"
+    }
+    fun deleteAtCursor() {
+        val start = minOf(expression.selection.start, expression.selection.end).coerceIn(0, expression.text.length)
+        val end = maxOf(expression.selection.start, expression.selection.end).coerceIn(0, expression.text.length)
+        if (start != end) {
+            insertAtCursor("")
+        } else if (start > 0) {
+            val updated = expression.text.removeRange(start - 1, start)
+            expression = TextFieldValue(updated, TextRange(start - 1))
+            result = "0"
+        }
+    }
+    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     val keys = listOf(
         "sin", "cos", "tan", "÷",
         "7", "8", "9", "×",
@@ -1871,12 +1901,24 @@ private fun CalculatorScreen(appLanguage: String) {
     )
     Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(24.dp)) {
         Column(Modifier.padding(16.dp)) {
-            Column(
-                Modifier.fillMaxWidth().heightIn(min = 36.dp, max = 132.dp)
-                    .verticalScroll(rememberScrollState())
-            ) {
-                Text(expression.ifBlank { " " }, color = Muted, fontSize = 20.sp)
-            }
+            OutlinedTextField(
+                value = expression,
+                onValueChange = { expression = it; result = "0" },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp, max = 132.dp),
+                textStyle = smartInputTextStyle.copy(fontSize = 20.sp),
+                colors = smartInputColors(),
+                minLines = 1,
+                maxLines = 3,
+                placeholder = { Text(if (appLanguage == "hi") "गणना यहाँ लिखें" else "Enter expression") },
+                trailingIcon = {
+                    IconButton(
+                        enabled = expression.text.isNotBlank(),
+                        onClick = {
+                            clipboard.setPrimaryClip(ClipData.newPlainText("Calculator expression", expression.text))
+                        }
+                    ) { Icon(Icons.Default.ContentCopy, contentDescription = if (appLanguage == "hi") "कॉपी करें" else "Copy expression", tint = Accent) }
+                }
+            )
             Text(result, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold, maxLines = 2, softWrap = true)
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
@@ -1885,8 +1927,8 @@ private fun CalculatorScreen(appLanguage: String) {
                         onClick = {
                             when (key) {
                                 "MC" -> saveMemory(0.0)
-                                "MR" -> expression += memory.toString()
-                                "M+" -> runCatching { saveMemory(memory + ExpressionEvaluator(expression.replace('−', '-').replace("√", "sqrt"), useRadians).evaluate()) }
+                                "MR" -> insertAtCursor(memory.toString())
+                                "M+" -> runCatching { saveMemory(memory + ExpressionEvaluator(expression.text.replace('−', '-').replace("√", "sqrt"), useRadians).evaluate()) }
                                 "M−" -> runCatching { saveMemory(memory - ExpressionEvaluator(expression.replace('−', '-').replace("√", "sqrt"), useRadians).evaluate()) }
                             }
                         },
@@ -1904,11 +1946,11 @@ private fun CalculatorScreen(appLanguage: String) {
                     row.forEach { key ->
                         Button(onClick = {
                             when (key) {
-                                "C" -> { expression = ""; result = "0" }
-                                "⌫" -> { expression = expression.dropLast(1); result = "0" }
+                                "C" -> { expression = TextFieldValue(""); result = "0" }
+                                "⌫" -> deleteAtCursor()
                                 "=" -> calculate()
-                                "√", "sin", "cos", "tan", "asin", "acos", "atan", "log", "ln", "abs", "exp", "sinh", "cosh", "tanh" -> expression += if (key == "√") "sqrt(" else "$key("
-                                else -> expression += key
+                                "√", "sin", "cos", "tan", "asin", "acos", "atan", "log", "ln", "abs", "exp", "sinh", "cosh", "tanh" -> insertAtCursor(if (key == "√") "sqrt(" else "$key(")
+                                else -> insertAtCursor(key)
                             }
                         }, modifier = Modifier.weight(1f).height(48.dp), contentPadding = PaddingValues(0.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = if (key in listOf("=", "C")) Accent else Color(0xFF293854))) {
@@ -1934,7 +1976,7 @@ private fun CalculatorScreen(appLanguage: String) {
                 }
                 history.forEach { (input, output) ->
                     Column(
-                        Modifier.fillMaxWidth().clickable { expression = input; result = output },
+                        Modifier.fillMaxWidth().clickable { expression = TextFieldValue(input, TextRange(input.length)); result = output },
                         verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
                         Text(input, color = Muted, fontSize = 13.sp, softWrap = true)
