@@ -2323,6 +2323,12 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
                                 tint = Color(0xFF101827), modifier = Modifier.size(25.dp))
                         }
                     }
+                    Text(
+                        ClockModelCatalog.models.firstOrNull { it.id == selectedWallpaperStyle }?.name.orEmpty(),
+                        color = Accent,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
                     OutlinedButton(
                         onClick = {
                             photoPicker.launch(
@@ -3019,15 +3025,16 @@ private fun InteractiveClockWallpaperPreview(
     val latestY by rememberUpdatedState(clockY)
     val latestScale by rememberUpdatedState(clockScale)
     val latestTransform by rememberUpdatedState(onTransform)
-    val silver = style in setOf("SILVER", "PLATINUM", "ICE", "ARCTIC", "PEARL") ||
-        style.startsWith("ICEBLUE") || style.startsWith("GRAPHITE")
-    val rose = style in setOf("ROSE", "COPPER", "BRONZE") || style.startsWith("CORAL")
-    val metal = when {
-        silver -> Color(0xFFDCE8F2)
-        rose -> Color(0xFFE9A28F)
-        style.startsWith("CRIMSON") || style == "RUBY" -> Color(0xFFFF7188)
-        style.startsWith("JADE") || style.startsWith("MINT") || style == "EMERALD" -> Color(0xFF83E6B2)
-        style.startsWith("VIOLET") || style == "AMETHYST" -> Color(0xFFC49AFF)
+    val modelSpec = remember(style) {
+        ClockModelCatalog.models.firstOrNull { it.id == style } ?: ClockModelCatalog.models.first()
+    }
+    val family = modelSpec.layoutCode / 40
+    val variant = modelSpec.layoutCode % 40
+    val metal = when (modelSpec.paletteKey.uppercase(Locale.ROOT)) {
+        "RUBY" -> Color(0xFFFF7188)
+        "COPPER" -> Color(0xFFE9A28F)
+        "SAPPHIRE" -> Color(0xFF83B9FF)
+        "SILVER", "PLATINUM" -> Color(0xFFDCE8F2)
         else -> Color(0xFFFFD778)
     }
     Box(
@@ -3075,6 +3082,47 @@ private fun InteractiveClockWallpaperPreview(
             val cy = size.height * clockY
             val radius = minOf(size.width * 0.235f, size.height * 0.235f) * clockScale
             val center = androidx.compose.ui.geometry.Offset(cx, cy)
+            // The photo editor uses the same catalogue model as the live 3D clock.
+            // Give each family and each variant a visibly distinct case silhouette.
+            val outline = androidx.compose.ui.graphics.Path()
+            val segments = 120
+            for (i in 0..segments) {
+                val angle = Math.PI * 2.0 * i / segments
+                val wave = when (family) {
+                    0 -> kotlin.math.sin(angle * (10 + variant % 7) + variant * .021).toFloat() * .022f
+                    1 -> kotlin.math.cos(angle * (8 + (variant % 3) * 2) + variant * .021).toFloat().coerceAtLeast(-.2f) * .027f
+                    2 -> {
+                        val v = kotlin.math.cos(angle * (8 + variant % 5) + variant * .021).toFloat()
+                        (if (v > .35f) v else v * .42f) * .032f
+                    }
+                    3 -> {
+                        val v = kotlin.math.cos(angle * (24 + variant % 9) + variant * .021).toFloat()
+                        (if (v > .30f) .032f else -.008f) + v * .004f
+                    }
+                    else -> kotlin.math.cos(angle * (8 + variant % 7) + variant * .021).toFloat() * .030f
+                }
+                val x = cx + kotlin.math.cos(angle).toFloat() * radius * (1.055f + wave)
+                val y = cy + kotlin.math.sin(angle).toFloat() * radius * (1.055f + wave)
+                if (i == 0) outline.moveTo(x, y) else outline.lineTo(x, y)
+            }
+            outline.close()
+            drawPath(outline, metal, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3.dp.toPx()))
+            for (ring in 0 until modelSpec.ringCount.coerceIn(2, 6)) {
+                drawCircle(
+                    metal.copy(alpha = .16f + ring * .025f),
+                    radius * (0.88f - ring * .055f),
+                    center,
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = (1.1f + (modelSpec.layoutCode % 3) * .25f).dp.toPx())
+                )
+            }
+            for (orbit in 0 until modelSpec.orbitCount.coerceIn(1, 7)) {
+                val angle = Math.PI * 2.0 * orbit / modelSpec.orbitCount.coerceAtLeast(1) + variant * .07
+                val marker = androidx.compose.ui.geometry.Offset(
+                    cx + kotlin.math.cos(angle).toFloat() * radius * (.49f - orbit * .025f),
+                    cy + kotlin.math.sin(angle).toFloat() * radius * (.49f - orbit * .025f)
+                )
+                drawCircle(metal, radius * (.018f + (modelSpec.mazeTopology % 3) * .002f), marker)
+            }
             drawCircle(
                 brush = Brush.radialGradient(listOf(metal.copy(alpha = .42f), Color.Transparent), center, radius * 1.55f),
                 radius = radius * 1.55f,
