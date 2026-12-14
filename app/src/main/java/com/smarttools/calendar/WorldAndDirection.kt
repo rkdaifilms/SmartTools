@@ -211,13 +211,14 @@ private object GlobalPlaceSearchPolicy {
     }
 }
 
-private suspend fun searchGlobalPlaces(query: String, language: String): List<PlacePoint> = withContext(Dispatchers.IO) {
-    val cacheKey = query.trim().lowercase(Locale.ROOT) + "|" + language.lowercase(Locale.ROOT)
+private suspend fun searchGlobalPlaces(query: String, language: String, countryCode: String): List<PlacePoint> = withContext(Dispatchers.IO) {
+    val cacheKey = query.trim().lowercase(Locale.ROOT) + "|" + language.lowercase(Locale.ROOT) + "|" + countryCode.lowercase(Locale.ROOT)
     GlobalPlaceSearchPolicy.getCached(cacheKey)?.let { return@withContext it }
     GlobalPlaceSearchPolicy.awaitRequestSlot()
     val q = URLEncoder.encode(query, "UTF-8")
     val lang = URLEncoder.encode(language.ifBlank { "en" }, "UTF-8")
-    val connection = (URL("https://nominatim.openstreetmap.org/search?q=" + q + "&format=jsonv2&addressdetails=1&limit=6&accept-language=" + lang).openConnection() as HttpURLConnection)
+    val countryFilter = URLEncoder.encode(countryCode.lowercase(Locale.ROOT), "UTF-8")
+    val connection = (URL("https://nominatim.openstreetmap.org/search?q=" + q + "&format=jsonv2&addressdetails=1&limit=8&countrycodes=" + countryFilter + "&accept-language=" + lang).openConnection() as HttpURLConnection)
     connection.requestMethod = "GET"
     connection.connectTimeout = 10000
     connection.readTimeout = 12000
@@ -405,9 +406,10 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
 
         // Destination search is global: the selected app country must not block
         // places across the border (for example, Sonauli in India while Nepal is selected).
-        val filtered = remember(offlineCities, query, language) {
+        val filtered = remember(offlineCities, query, language, selectedCountryCode) {
             val term = query.trim()
             offlineCities.asSequence()
+                .filter { city -> city.countryCode.equals(selectedCountryCode, ignoreCase = true) }
                 .filter { city ->
                     term.isBlank() ||
                         city.name.contains(term, true) ||
@@ -543,14 +545,16 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
                 searchStatus = if (language == "hi") "दुनिया भर में जगह खोजी जा रही है…" else "Searching places worldwide…"
                 scope.launch {
                     try {
-                        val results = try { searchGlobalPlaces(searchTerm, language) } catch (_: Exception) { emptyList() }
+                        val results = try { searchGlobalPlaces(searchTerm, language, selectedCountryCode) } catch (_: Exception) { emptyList() }
                         val resolved = if (results.isNotEmpty()) results else withContext(Dispatchers.IO) {
                             if (!Geocoder.isPresent()) emptyList() else {
                                 @Suppress("DEPRECATION")
-                                Geocoder(context, Locale.forLanguageTag(language)).getFromLocationName(searchTerm, 6).orEmpty().map { address ->
-                                    PlacePoint(address.featureName?.takeIf { it.isNotBlank() } ?: searchTerm,
-                                        address.countryName ?: "Unknown country", address.latitude, address.longitude)
-                                }
+                                Geocoder(context, Locale.forLanguageTag(language)).getFromLocationName(searchTerm, 8).orEmpty()
+                                    .filter { it.countryCode.equals(selectedCountryCode, ignoreCase = true) }
+                                    .map { address ->
+                                        PlacePoint(address.featureName?.takeIf { it.isNotBlank() } ?: searchTerm,
+                                            address.countryName ?: "Unknown country", address.latitude, address.longitude)
+                                    }
                             }
                         }
                         if (query.trim() == searchTerm) {
@@ -584,7 +588,7 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
                     }
                 }
             )
-            Text(appText("offline_places", language) + if (offlineCities.isNotEmpty()) " · ${offlineCities.size}" else "", color = WorldGold, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+            Text(appText("offline_places", language) + if (offlineCities.isNotEmpty()) " · ${offlineCities.count { it.countryCode.equals(selectedCountryCode, true) }}" else "", color = WorldGold, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
             onlineResults.forEach { place ->
                 TextButton(onClick = {
                     destination = place
