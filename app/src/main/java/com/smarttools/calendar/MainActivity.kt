@@ -1358,16 +1358,21 @@ private suspend fun fetchAvailableHolidayCountries(): List<HolidayCountry> = wit
     } finally { connection.disconnect() }
 }
 
+private class HolidayDataUnavailableException : Exception("Holiday data is not available for this country or year")
+
 private suspend fun fetchCountryHolidays(
     year: Int,
     countryCode: String,
+    language: String,
     preferences: android.content.SharedPreferences
 ): Map<String, List<String>> = withContext(Dispatchers.IO) {
-    val cacheKey = countryCode + "-" + year
+    val normalizedCountry = countryCode.lowercase(Locale.ROOT)
+    val normalizedLanguage = language.lowercase(Locale.ROOT)
+    val cacheKey = normalizedCountry + "-" + year + "-" + normalizedLanguage
     val memoryCache = synchronized(countryHolidayCache) { countryHolidayCache[cacheKey] }
     if (memoryCache != null) return@withContext memoryCache
 
-    val preferenceKey = "holiday_cache_" + cacheKey
+    val preferenceKey = "holiday_cache_v2_" + cacheKey
     val savedCache = runCatching {
         val raw = preferences.getString(preferenceKey, null) ?: return@runCatching emptyMap()
         val json = org.json.JSONObject(raw)
@@ -1382,32 +1387,55 @@ private suspend fun fetchCountryHolidays(
     }.getOrDefault(emptyMap())
 
     try {
-        val connection = URL("https://nagerholidays.com/api/v4/Holidays/" + countryCode + "/" + year).openConnection() as HttpURLConnection
+        val connection = URL("https://holiday.omikuji.dev/api/v1/country/" + normalizedCountry + ".json")
+            .openConnection() as HttpURLConnection
         val result = try {
             connection.requestMethod = "GET"
-            connection.connectTimeout = 10000
-            connection.readTimeout = 10000
+            connection.connectTimeout = 12000
+            connection.readTimeout = 15000
+            connection.setRequestProperty("Accept", "application/json")
+            if (connection.responseCode == 404) throw HolidayDataUnavailableException()
             if (connection.responseCode !in 200..299) throw IllegalStateException("Holiday service unavailable")
-            val array = org.json.JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
-            val holidays = mutableMapOf<String, MutableList<String>>()
-            for (index in 0 until array.length()) {
-                val item = array.getJSONObject(index)
-                val date = item.optString("date")
-                val name = item.optString("name").ifBlank { item.optString("localName") }
-                val types = item.optJSONArray("holidayTypes") ?: item.optJSONArray("types")
-                val typeLabel = if (types != null && types.length() > 0) {
-                    (0 until types.length()).joinToString(", ") { types.optString(it) }
-                } else "Holiday"
-                val global = item.optBoolean("nationalHoliday", item.optBoolean("global", false))
-                val counties = item.optJSONArray("subdivisionCodes") ?: item.optJSONArray("counties")
-                val scope = if (global) "National" else if (counties != null && counties.length() > 0) {
-                    (0 until counties.length()).joinToString(", ") { counties.optString(it) }
-                } else "Regional / scope not specified"
-                if (date.isNotBlank() && name.isNotBlank()) {
-                    holidays.getOrPut(date) { mutableListOf() }.add("$name · $typeLabel · $scope")
-                }
+            val payload = org.json.JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+            val years = payload.optJSONArray("years") ?: org.json.JSONArray()
+            if ((0 until years.length()).none { years.optInt(it) == year }) {
+                throw HolidayDataUnavailableException()
             }
-            holidays.mapValues { it.value.toList() }
+            val holidayArray = payload.optJSONArray("holidays") ?: org.json.JSONArray()
+            val holidays = mutableMapOf<String, MutableList<String>>()
+            val localizedKeys = when (normalizedLanguage) {
+                "zh" -> listOf("zh-cn", "zh-tw")
+                "iw" -> listOf("he")
+                "in" -> listOf("id")
+                else -> listOf(normalizedLanguage)
+            }
+            for (index in 0 until holidayArray.length()) {
+                val item = holidayArray.optJSONObject(index) ?: continue
+                val date = item.optString("date")
+                if (!date.startsWith("$year-")) continue
+                val names = item.optJSONObject("name")
+                val localizedName = localizedKeys.firstNotNullOfOrNull { key ->
+                    names?.optString(key)?.takeIf { it.isNotBlank() && it != "null" }
+                }
+                val localName = item.optString("local").takeIf {
+                    it.isNotBlank() && it != "null"
+                }
+                val name = localizedName ?: localName ?: names?.optString("en")?.takeIf(String::isNotBlank)
+                if (date.isBlank() || name.isNullOrBlank()) continue
+                val regions = item.optJSONArray("regions")
+                val scope = if (regions != null && regions.length() > 0) {
+                    "Regional: " + (0 until regions.length()).joinToString(", ") { regions.optString(it) }
+                } else {
+                    val governmentOnly = item.optString("scope") == "government"
+                    if (governmentOnly) "Government" else "National"
+                }
+                val status = item.optString("status").takeIf(String::isNotBlank)
+                val observed = if (item.optBoolean("observed", false)) " · Observed" else ""
+                val details = listOfNotNull(scope, status, observed.takeIf(String::isNotBlank))
+                    .joinToString(" · ")
+                holidays.getOrPut(date) { mutableListOf() }.add("$name · $details")
+            }
+            holidays.mapValues { it.value.distinct() }
         } finally {
             connection.disconnect()
         }
@@ -1494,12 +1522,9 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
         }.sortedBy { it.name }
     }
     LaunchedEffect(Unit) {
-        runCatching { fetchAvailableHolidayCountries() }.onSuccess { available ->
-            supportedHolidayCountries = available.map { it.code }.toSet()
-            calendarPreferences.edit().putStringSet("supported_holiday_countries", supportedHolidayCountries).apply()
-        }.onFailure {
-            supportedHolidayCountries = calendarPreferences.getStringSet("supported_holiday_countries", emptySet())?.toSet().orEmpty()
-        }
+        // Country selection is based on ISO 3166, not on the holiday provider's
+        // country directory. The selected country's feed is requested directly.
+        supportedHolidayCountries = Locale.getISOCountries().toSet()
         holidayDirectoryReady = true
     }
     val firstDayPreference = calendarPreferences.getString("calendar_first_day", "auto") ?: "auto"
@@ -1532,14 +1557,14 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
             // prevent a country such as India from being queried.
             val combined = linkedMapOf<String, List<String>>()
             calendarMonth.dates.map { it.year }.distinct().forEach { year ->
-                combined.putAll(fetchCountryHolidays(year, countryCode, calendarPreferences))
+                combined.putAll(fetchCountryHolidays(year, countryCode, appLanguage, calendarPreferences))
             }
             publicHolidays = combined
             holidayStatus = if (combined.isEmpty()) calendarStatusText("none", appLanguage)
                 else calendarStatusText("saved", appLanguage)
-        } catch (_: Exception) {
+        } catch (error: Exception) {
             publicHolidays = emptyMap()
-            holidayStatus = if (countryCode !in supportedHolidayCountries)
+            holidayStatus = if (error is HolidayDataUnavailableException)
                 calendarStatusText("unsupported", appLanguage)
             else calendarStatusText("offline", appLanguage)
         }
