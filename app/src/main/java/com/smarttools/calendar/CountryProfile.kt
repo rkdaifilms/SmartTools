@@ -65,6 +65,13 @@ fun countryDefaultLanguage(countryCode: String): String = when (countryCode.uppe
     else -> "en"
 }
 
+/** Default calendar used when the user changes the selected country. */
+fun countryDefaultCalendarSystem(countryCode: String): String = when (countryCode.uppercase(Locale.ROOT)) {
+    "NP" -> "nepali"
+    "IN" -> "indian"
+    else -> "auto"
+}
+
 /** Representative civil time zone for the selected country. */
 fun countryTimeZoneId(countryCode: String): String {
     val preferred = when (countryCode.uppercase(Locale.ROOT)) {

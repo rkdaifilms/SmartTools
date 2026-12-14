@@ -5,16 +5,18 @@ plugins {
 }
 android {
     namespace = "com.smarttools.calendar"
-    compileSdk = 35
+    compileSdk = 36
     defaultConfig {
         applicationId = "com.smarttools.calendar"
         minSdk = 23
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 1
         versionName = "1.0.0"
     }
     buildFeatures { compose = true }
     compileOptions {
+        // Desugar java.time and other supported Java APIs for minSdk 23 devices.
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -25,6 +27,7 @@ android {
     }
 }
 dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("io.coil-kt:coil-compose:2.7.0")

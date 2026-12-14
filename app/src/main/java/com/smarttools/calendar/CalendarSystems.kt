@@ -294,13 +294,16 @@ fun buildNepaliCalendarMonth(
             CalendarMonthCell(null, null)
         } else {
             val bsDate = range[dayIndex]
-            val patroInfo = Patro.info(bsDate)
+            // Patro festival data covers a narrower date range than the BS
+            // calendar conversion data. Keep the calendar usable outside that
+            // range instead of letting a missing Patro record crash the screen.
+            val patroInfo = runCatching { Patro.info(bsDate) }.getOrNull()
             CalendarMonthCell(
                 date = bsDate.asGregorianLocalDate(),
                 dayNumber = bsDate.dayOfMonth,
-                tithiLabel = patroInfo.tithi?.name(lang),
-                isPublicHoliday = patroInfo.isPublicHoliday,
-                eventLabels = patroInfo.events.map { it.name(lang) }
+                tithiLabel = patroInfo?.tithi?.name(lang),
+                isPublicHoliday = patroInfo?.isPublicHoliday ?: false,
+                eventLabels = patroInfo?.events?.map { it.name(lang) }.orEmpty()
             )
         }
     }

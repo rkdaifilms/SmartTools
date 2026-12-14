@@ -11,6 +11,7 @@ import android.content.pm.PackageManager
 import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
 import androidx.activity.ComponentActivity
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.setContent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -58,6 +59,8 @@ import androidx.compose.foundation.border
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.TextRange
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.TextStyle
@@ -353,6 +356,9 @@ class MainActivity : ComponentActivity() {
     private var speaker: TextToSpeech? = null
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Android 15+ enforces edge-to-edge for apps targeting API 35+.
+        // Scaffold applies safe-drawing insets to keep app content clear of system bars.
+        enableEdgeToEdge()
         // Apply the saved app locale before the first Compose frame so every
         // Locale.getDefault()-based date, number and language lookup is consistent.
         val savedLanguage = getSharedPreferences("smarttools_settings", MODE_PRIVATE)
@@ -549,7 +555,8 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
                         onOpenCalendar = { navigateToTab(1) },
                         onOpenCalculator = { navigateToTab(2) },
                         onOpenCompass = { toolsSelection = 0; navigateToTab(4) },
-                        onOpenTranslator = { toolsSelection = 2; navigateToTab(4) }
+                        onOpenTranslator = { toolsSelection = 2; navigateToTab(4) },
+                        onOpenCurrency = { toolsSelection = 1; navigateToTab(4) }
                     )
                     1 -> CalendarScreen(appLanguage, selectedCountryCode, selectedTimeZoneId, onCountryChange = { code ->
                         selectedCountryCode = code
@@ -558,7 +565,8 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
                         appLanguage = nextLanguage
                         context.getSharedPreferences("smarttools_settings", android.content.Context.MODE_PRIVATE)
                             .edit().putString("selected_country", code).putString("selected_timezone", countryTimeZoneId(code)).putString("app_language", nextLanguage)
-                            .putString("calendar_language", nextLanguage).putString("calendar_country", code).apply()
+                            .putString("calendar_language", nextLanguage).putString("calendar_country", code)
+                            .putString("calendar_system", countryDefaultCalendarSystem(code)).apply()
                         Locale.setDefault(Locale.forLanguageTag(nextLanguage))
                         ensureHourlyChimeScheduled(context)
                     })
@@ -569,7 +577,11 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
                             .edit().putString("selected_timezone", zone).apply()
                         ensureHourlyChimeScheduled(context)
                     })
-                    else -> ToolsScreen(appLanguage, toolsSelection, selectedCountryCode)
+                    else -> if (toolsSelection == 0) {
+                        DirectionFinderCard(appLanguage, selectedCountryCode)
+                    } else {
+                        ToolsScreen(appLanguage, (toolsSelection - 1).coerceIn(0, 1), selectedCountryCode)
+                    }
                 }
             }
         }
@@ -591,7 +603,8 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
                     appLanguage = nextLanguage
                     context.getSharedPreferences("smarttools_settings", android.content.Context.MODE_PRIVATE)
                         .edit().putString("selected_country", code).putString("selected_timezone", countryTimeZoneId(code)).putString("app_language", nextLanguage)
-                        .putString("calendar_language", nextLanguage).putString("calendar_country", code).apply()
+                        .putString("calendar_language", nextLanguage).putString("calendar_country", code)
+                            .putString("calendar_system", countryDefaultCalendarSystem(code)).apply()
                     Locale.setDefault(Locale.forLanguageTag(nextLanguage))
                     ensureHourlyChimeScheduled(context)
                 },
@@ -621,19 +634,20 @@ private fun SmartToolsHomeScreen(
     onOpenCalendar: () -> Unit,
     onOpenCalculator: () -> Unit,
     onOpenCompass: () -> Unit,
-    onOpenTranslator: () -> Unit
+    onOpenTranslator: () -> Unit,
+    onOpenCurrency: () -> Unit
 ) {
     val context = LocalContext.current
     val watchSpec = remember { ClockModelCatalog.models.first() }
     val labels = if (language == "hi") {
-        listOf("कैलेंडर", "कैलकुलेटर", "कम्पास", "अनुवादक")
+        listOf("कैलेंडर", "कैलकुलेटर", "कम्पास", "अनुवादक", "मुद्रा परिवर्तक")
     } else {
-        listOf("Calendar", "Calculator", "Compass", "Translator")
+        listOf("Calendar", "Calculator", "Compass", "Translator", "Currency Converter")
     }
     val wallpaperLabel = if (language == "hi") "वॉलपेपर सेट करें" else "Set wallpaper"
     val watchLabel = if (language == "hi") "3D स्मार्ट वॉच" else "3D Smart Watch"
-    val actions = listOf(onOpenCalendar, onOpenCalculator, onOpenCompass, onOpenTranslator)
-    val icons = listOf(Icons.Default.CalendarMonth, Icons.Default.Calculate, Icons.Default.Explore, Icons.Default.Translate)
+    val actions = listOf(onOpenCalendar, onOpenCalculator, onOpenCompass, onOpenTranslator, onOpenCurrency)
+    val icons = listOf(Icons.Default.CalendarMonth, Icons.Default.Calculate, Icons.Default.Explore, Icons.Default.Translate, Icons.Default.CurrencyExchange)
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -728,6 +742,13 @@ private fun SmartToolsHomeScreen(
             HomeToolCard(labels[2], icons[2], actions[2], Modifier.weight(1f))
             HomeToolCard(labels[3], icons[3], actions[3], Modifier.weight(1f))
         }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            HomeToolCard(labels[4], icons[4], actions[4], Modifier.weight(1f))
+            Spacer(Modifier.weight(1f))
+        }
     }
 }
 
@@ -781,7 +802,7 @@ private fun SettingsDialog(
     var firstDayMenu by remember { mutableStateOf(false) }
     var calendarTypeMenu by remember { mutableStateOf(false) }
     var resetRegionalSettingsDialog by remember { mutableStateOf(false) }
-    var defaultCalendarType by remember { mutableStateOf(settingsPrefs.getString("calendar_system", "auto") ?: "auto") }
+    var defaultCalendarType by remember { mutableStateOf(settingsPrefs.getString("calendar_system", countryDefaultCalendarSystem(selectedCountryCode)) ?: countryDefaultCalendarSystem(selectedCountryCode)) }
     var firstDaySetting by remember { mutableStateOf(settingsPrefs.getString("calendar_first_day", "auto") ?: "auto") }
     var showAlternateCalendar by remember { mutableStateOf(settingsPrefs.getBoolean("calendar_show_alternate", true)) }
     var showHolidayMarkers by remember { mutableStateOf(settingsPrefs.getBoolean("calendar_show_holiday_markers", true)) }
@@ -1392,24 +1413,36 @@ private suspend fun fetchCountryHolidays(
     }.getOrDefault(emptyMap())
 
     try {
-        val connection = URL("https://date.nager.at/api/v3/PublicHolidays/" + countryCode + "/" + year).openConnection() as HttpURLConnection
-        val result = try {
-            connection.requestMethod = "GET"
-            connection.connectTimeout = 10000
-            connection.readTimeout = 10000
-            if (connection.responseCode !in 200..299) throw IllegalStateException("Holiday service unavailable")
-            val array = org.json.JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
+        fun readHolidayFeed(url: String): String {
+            val connection = URL(url).openConnection() as HttpURLConnection
+            return try {
+                connection.requestMethod = "GET"
+                connection.connectTimeout = 10000
+                connection.readTimeout = 10000
+                if (connection.responseCode !in 200..299) throw IllegalStateException("Holiday service unavailable")
+                connection.inputStream.bufferedReader().use { it.readText() }
+            } finally {
+                connection.disconnect()
+            }
+        }
+        val responseText = runCatching {
+            readHolidayFeed("https://nagerholidays.com/api/v4/Holidays/" + countryCode + "/" + year)
+        }.getOrElse {
+            readHolidayFeed("https://date.nager.at/api/v3/PublicHolidays/" + year + "/" + countryCode)
+        }
+        val result = run {
+            val array = org.json.JSONArray(responseText)
             val holidays = mutableMapOf<String, MutableList<String>>()
             for (index in 0 until array.length()) {
                 val item = array.getJSONObject(index)
                 val date = item.optString("date")
-                val name = item.optString("localName").ifBlank { item.optString("name") }
-                val types = item.optJSONArray("types")
+                val name = item.optString("name").ifBlank { item.optString("localName") }
+                val types = item.optJSONArray("holidayTypes") ?: item.optJSONArray("types")
                 val typeLabel = if (types != null && types.length() > 0) {
                     (0 until types.length()).joinToString(", ") { types.optString(it) }
                 } else "Holiday"
-                val global = item.optBoolean("global", false)
-                val counties = item.optJSONArray("counties")
+                val global = item.optBoolean("nationalHoliday", item.optBoolean("global", false))
+                val counties = item.optJSONArray("subdivisionCodes") ?: item.optJSONArray("counties")
                 val scope = if (global) "National" else if (counties != null && counties.length() > 0) {
                     (0 until counties.length()).joinToString(", ") { counties.optString(it) }
                 } else "Regional / scope not specified"
@@ -1418,8 +1451,6 @@ private suspend fun fetchCountryHolidays(
                 }
             }
             holidays.mapValues { it.value.toList() }
-        } finally {
-            connection.disconnect()
         }
         val encoded = org.json.JSONObject().apply {
             result.forEach { (date, names) -> put(date, org.json.JSONArray(names)) }
@@ -1485,7 +1516,7 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
     var countryMenu by remember { mutableStateOf(false) }
     var countrySearch by remember { mutableStateOf("") }
     var calendarSystem by remember {
-        mutableStateOf(calendarPreferences.getString("calendar_system", "auto") ?: "auto")
+        mutableStateOf(calendarPreferences.getString("calendar_system", countryDefaultCalendarSystem(selectedCountryCode)) ?: countryDefaultCalendarSystem(selectedCountryCode))
     }
     DisposableEffect(calendarPreferences) {
         val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
@@ -1548,17 +1579,14 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
         }
         holidayStatus = calendarStatusText("loading_country", appLanguage, countries.firstOrNull { it.code == countryCode }?.name ?: countryCode)
         try {
-            if (countryCode in supportedHolidayCountries) {
-                val combined = linkedMapOf<String, List<String>>()
-                calendarMonth.dates.map { it.year }.distinct().forEach { year ->
-                    combined.putAll(fetchCountryHolidays(year, countryCode, calendarPreferences))
-                }
-                publicHolidays = combined
-                holidayStatus = calendarStatusText("saved", appLanguage)
-            } else {
-                publicHolidays = emptyMap()
-                holidayStatus = calendarStatusText("unsupported", appLanguage)
+            val combined = linkedMapOf<String, List<String>>()
+            calendarMonth.dates.map { it.year }.distinct().forEach { year ->
+                combined.putAll(fetchCountryHolidays(year, countryCode, calendarPreferences))
             }
+            publicHolidays = combined
+            supportedHolidayCountries = supportedHolidayCountries + countryCode
+            calendarPreferences.edit().putStringSet("supported_holiday_countries", supportedHolidayCountries).apply()
+            holidayStatus = calendarStatusText("saved", appLanguage)
         } catch (_: Exception) {
             publicHolidays = emptyMap()
             holidayStatus = calendarStatusText("offline", appLanguage)
@@ -1802,7 +1830,7 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
 
 @Composable
 private fun CalculatorScreen(appLanguage: String) {
-    var expression by remember { mutableStateOf("") }
+    var expression by remember { mutableStateOf(TextFieldValue("")) }
     var result by remember { mutableStateOf("0") }
     var useRadians by remember { mutableStateOf(false) }
     val context = LocalContext.current
@@ -1825,7 +1853,7 @@ private fun CalculatorScreen(appLanguage: String) {
         }
     }
     fun calculate() {
-        val entered = expression.trim()
+        val entered = expression.text.trim()
         if (entered.isEmpty()) return
         runCatching {
             val normalized = entered.replace('−', '-').replace("√", "sqrt")
@@ -1840,6 +1868,25 @@ private fun CalculatorScreen(appLanguage: String) {
             result = "Invalid expression"
         }
     }
+    fun insertAtCursor(value: String) {
+        val start = minOf(expression.selection.start, expression.selection.end).coerceIn(0, expression.text.length)
+        val end = maxOf(expression.selection.start, expression.selection.end).coerceIn(0, expression.text.length)
+        val updated = expression.text.replaceRange(start, end, value)
+        expression = TextFieldValue(updated, TextRange(start + value.length))
+        result = "0"
+    }
+    fun deleteAtCursor() {
+        val start = minOf(expression.selection.start, expression.selection.end).coerceIn(0, expression.text.length)
+        val end = maxOf(expression.selection.start, expression.selection.end).coerceIn(0, expression.text.length)
+        if (start != end) {
+            insertAtCursor("")
+        } else if (start > 0) {
+            val updated = expression.text.removeRange(start - 1, start)
+            expression = TextFieldValue(updated, TextRange(start - 1))
+            result = "0"
+        }
+    }
+    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     val keys = listOf(
         "sin", "cos", "tan", "÷",
         "7", "8", "9", "×",
@@ -1854,13 +1901,30 @@ private fun CalculatorScreen(appLanguage: String) {
     )
     Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(24.dp)) {
         Column(Modifier.padding(16.dp)) {
-            Column(
-                Modifier.fillMaxWidth().heightIn(min = 36.dp, max = 132.dp)
-                    .verticalScroll(rememberScrollState())
-            ) {
-                Text(expression.ifBlank { " " }, color = Muted, fontSize = 20.sp)
+            OutlinedTextField(
+                value = expression,
+                onValueChange = { expression = it; result = "0" },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp, max = 132.dp),
+                textStyle = smartInputTextStyle.copy(fontSize = 20.sp),
+                colors = smartInputColors(),
+                minLines = 1,
+                maxLines = 3,
+                placeholder = { Text(if (appLanguage == "hi") "गणना यहाँ लिखें" else "Enter expression") },
+                trailingIcon = {
+                    IconButton(
+                        enabled = expression.text.isNotBlank(),
+                        onClick = {
+                            clipboard.setPrimaryClip(ClipData.newPlainText("Calculator expression", expression.text))
+                        }
+                    ) { Icon(Icons.Default.ContentCopy, contentDescription = if (appLanguage == "hi") "कॉपी करें" else "Copy expression", tint = Accent) }
+                }
+            )
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(result, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold, maxLines = 2, softWrap = true, modifier = Modifier.weight(1f))
+                IconButton(
+                    onClick = { clipboard.setPrimaryClip(ClipData.newPlainText("Calculator result", result)) }
+                ) { Icon(Icons.Default.ContentCopy, contentDescription = if (appLanguage == "hi") "उत्तर कॉपी करें" else "Copy result", tint = Accent) }
             }
-            Text(result, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold, maxLines = 2, softWrap = true)
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                 listOf("MC", "MR", "M+", "M−").forEach { key ->
@@ -1868,9 +1932,9 @@ private fun CalculatorScreen(appLanguage: String) {
                         onClick = {
                             when (key) {
                                 "MC" -> saveMemory(0.0)
-                                "MR" -> expression += memory.toString()
-                                "M+" -> runCatching { saveMemory(memory + ExpressionEvaluator(expression.replace('−', '-').replace("√", "sqrt"), useRadians).evaluate()) }
-                                "M−" -> runCatching { saveMemory(memory - ExpressionEvaluator(expression.replace('−', '-').replace("√", "sqrt"), useRadians).evaluate()) }
+                                "MR" -> insertAtCursor(memory.toString())
+                                "M+" -> runCatching { saveMemory(memory + ExpressionEvaluator(expression.text.replace('−', '-').replace("√", "sqrt"), useRadians).evaluate()) }
+                                "M−" -> runCatching { saveMemory(memory - ExpressionEvaluator(expression.text.replace('−', '-').replace("√", "sqrt"), useRadians).evaluate()) }
                             }
                         },
                         modifier = Modifier.weight(1f),
@@ -1887,11 +1951,11 @@ private fun CalculatorScreen(appLanguage: String) {
                     row.forEach { key ->
                         Button(onClick = {
                             when (key) {
-                                "C" -> { expression = ""; result = "0" }
-                                "⌫" -> { expression = expression.dropLast(1); result = "0" }
+                                "C" -> { expression = TextFieldValue(""); result = "0" }
+                                "⌫" -> deleteAtCursor()
                                 "=" -> calculate()
-                                "√", "sin", "cos", "tan", "asin", "acos", "atan", "log", "ln", "abs", "exp", "sinh", "cosh", "tanh" -> expression += if (key == "√") "sqrt(" else "$key("
-                                else -> expression += key
+                                "√", "sin", "cos", "tan", "asin", "acos", "atan", "log", "ln", "abs", "exp", "sinh", "cosh", "tanh" -> insertAtCursor(if (key == "√") "sqrt(" else "$key(")
+                                else -> insertAtCursor(key)
                             }
                         }, modifier = Modifier.weight(1f).height(48.dp), contentPadding = PaddingValues(0.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = if (key in listOf("=", "C")) Accent else Color(0xFF293854))) {
@@ -1917,7 +1981,7 @@ private fun CalculatorScreen(appLanguage: String) {
                 }
                 history.forEach { (input, output) ->
                     Column(
-                        Modifier.fillMaxWidth().clickable { expression = input; result = output },
+                        Modifier.fillMaxWidth().clickable { expression = TextFieldValue(input, TextRange(input.length)); result = output },
                         verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
                         Text(input, color = Muted, fontSize = 13.sp, softWrap = true)
@@ -2264,6 +2328,12 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
                                 tint = Color(0xFF101827), modifier = Modifier.size(25.dp))
                         }
                     }
+                    Text(
+                        ClockModelCatalog.models.firstOrNull { it.id == selectedWallpaperStyle }?.name.orEmpty(),
+                        color = Accent,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
                     OutlinedButton(
                         onClick = {
                             photoPicker.launch(
@@ -2836,7 +2906,7 @@ private fun ConversationSideCard(
 @Composable
 private fun ToolsScreen(language: String, initialTool: Int = 0, selectedCountryCode: String = "NP") {
     val context = LocalContext.current
-    var selectedTool by rememberSaveable(initialTool) { mutableIntStateOf(initialTool.coerceIn(0, 2)) }
+    var selectedTool by rememberSaveable(initialTool) { mutableIntStateOf(initialTool.coerceIn(0, 1)) }
     var amount by remember { mutableStateOf("1") }
     var from by remember { mutableStateOf("USD") }
     var to by remember(selectedCountryCode) { mutableStateOf(countryDefaultCurrency(selectedCountryCode)) }
@@ -2845,12 +2915,8 @@ private fun ToolsScreen(language: String, initialTool: Int = 0, selectedCountryC
     var error by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val toolLabels = listOf(
-        appText("direction", language),
-        appText("currency", language),
-        appText("translator", language)
-    )
-    val toolIcons = listOf(Icons.Default.Explore, Icons.Default.SwapHoriz, Icons.Default.Translate)
+    val toolLabels = listOf(appText("currency", language), appText("translator", language))
+    val toolIcons = listOf(Icons.Default.SwapHoriz, Icons.Default.Translate)
 
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -2873,8 +2939,7 @@ private fun ToolsScreen(language: String, initialTool: Int = 0, selectedCountryC
         }
 
         when (selectedTool) {
-            0 -> DirectionFinderCard(language, selectedCountryCode)
-            1 -> Card(
+            0 -> Card(
                 Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = Panel),
                 shape = RoundedCornerShape(20.dp)
@@ -2965,15 +3030,16 @@ private fun InteractiveClockWallpaperPreview(
     val latestY by rememberUpdatedState(clockY)
     val latestScale by rememberUpdatedState(clockScale)
     val latestTransform by rememberUpdatedState(onTransform)
-    val silver = style in setOf("SILVER", "PLATINUM", "ICE", "ARCTIC", "PEARL") ||
-        style.startsWith("ICEBLUE") || style.startsWith("GRAPHITE")
-    val rose = style in setOf("ROSE", "COPPER", "BRONZE") || style.startsWith("CORAL")
-    val metal = when {
-        silver -> Color(0xFFDCE8F2)
-        rose -> Color(0xFFE9A28F)
-        style.startsWith("CRIMSON") || style == "RUBY" -> Color(0xFFFF7188)
-        style.startsWith("JADE") || style.startsWith("MINT") || style == "EMERALD" -> Color(0xFF83E6B2)
-        style.startsWith("VIOLET") || style == "AMETHYST" -> Color(0xFFC49AFF)
+    val modelSpec = remember(style) {
+        ClockModelCatalog.models.firstOrNull { it.id == style } ?: ClockModelCatalog.models.first()
+    }
+    val family = modelSpec.layoutCode / 40
+    val variant = modelSpec.layoutCode % 40
+    val metal = when (modelSpec.paletteKey.uppercase(Locale.ROOT)) {
+        "RUBY" -> Color(0xFFFF7188)
+        "COPPER" -> Color(0xFFE9A28F)
+        "SAPPHIRE" -> Color(0xFF83B9FF)
+        "SILVER", "PLATINUM" -> Color(0xFFDCE8F2)
         else -> Color(0xFFFFD778)
     }
     Box(
@@ -3021,6 +3087,47 @@ private fun InteractiveClockWallpaperPreview(
             val cy = size.height * clockY
             val radius = minOf(size.width * 0.235f, size.height * 0.235f) * clockScale
             val center = androidx.compose.ui.geometry.Offset(cx, cy)
+            // The photo editor uses the same catalogue model as the live 3D clock.
+            // Give each family and each variant a visibly distinct case silhouette.
+            val outline = androidx.compose.ui.graphics.Path()
+            val segments = 120
+            for (i in 0..segments) {
+                val angle = Math.PI * 2.0 * i / segments
+                val wave = when (family) {
+                    0 -> kotlin.math.sin(angle * (10 + variant % 7) + variant * .021).toFloat() * .022f
+                    1 -> kotlin.math.cos(angle * (8 + (variant % 3) * 2) + variant * .021).toFloat().coerceAtLeast(-.2f) * .027f
+                    2 -> {
+                        val v = kotlin.math.cos(angle * (8 + variant % 5) + variant * .021).toFloat()
+                        (if (v > .35f) v else v * .42f) * .032f
+                    }
+                    3 -> {
+                        val v = kotlin.math.cos(angle * (24 + variant % 9) + variant * .021).toFloat()
+                        (if (v > .30f) .032f else -.008f) + v * .004f
+                    }
+                    else -> kotlin.math.cos(angle * (8 + variant % 7) + variant * .021).toFloat() * .030f
+                }
+                val x = cx + kotlin.math.cos(angle).toFloat() * radius * (1.055f + wave)
+                val y = cy + kotlin.math.sin(angle).toFloat() * radius * (1.055f + wave)
+                if (i == 0) outline.moveTo(x, y) else outline.lineTo(x, y)
+            }
+            outline.close()
+            drawPath(outline, metal, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3.dp.toPx()))
+            for (ring in 0 until modelSpec.ringCount.coerceIn(2, 6)) {
+                drawCircle(
+                    metal.copy(alpha = .16f + ring * .025f),
+                    radius * (0.88f - ring * .055f),
+                    center,
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = (1.1f + (modelSpec.layoutCode % 3) * .25f).dp.toPx())
+                )
+            }
+            for (orbit in 0 until modelSpec.orbitCount.coerceIn(1, 7)) {
+                val angle = Math.PI * 2.0 * orbit / modelSpec.orbitCount.coerceAtLeast(1) + variant * .07
+                val marker = androidx.compose.ui.geometry.Offset(
+                    cx + kotlin.math.cos(angle).toFloat() * radius * (.49f - orbit * .025f),
+                    cy + kotlin.math.sin(angle).toFloat() * radius * (.49f - orbit * .025f)
+                )
+                drawCircle(metal, radius * (.018f + (modelSpec.mazeTopology % 3) * .002f), marker)
+            }
             drawCircle(
                 brush = Brush.radialGradient(listOf(metal.copy(alpha = .42f), Color.Transparent), center, radius * 1.55f),
                 radius = radius * 1.55f,
