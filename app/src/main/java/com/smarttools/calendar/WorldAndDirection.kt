@@ -260,6 +260,7 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
     var currentLocation by remember { mutableStateOf<Location?>(null) }
     var trackingEnabled by remember { mutableStateOf(hasLocationPermission) }
     var locationStatus by remember { mutableStateOf(appText("location_wait", language)) }
+    var currentPlaceLabel by remember { mutableStateOf("") }
     var destination by remember { mutableStateOf<PlacePoint?>(null) }
     var onlineResults by remember { mutableStateOf(emptyList<PlacePoint>()) }
     var offlineCities by remember { mutableStateOf(emptyList<OfflineCity>()) }
@@ -314,16 +315,35 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
         }
     }
 
-    DisposableEffect(context, hasLocationPermission, trackingEnabled) {
+    DisposableEffect(context, hasLocationPermission, trackingEnabled, language) {
         val locationManager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
         val listener = object : LocationListener {
             override fun onLocationChanged(location: Location) {
                 currentLocation = location
-                val source = if (location.provider == LocationManager.GPS_PROVIDER) "GPS" else "अन्य Location provider"
+                val source = if (location.provider == LocationManager.GPS_PROVIDER) "GPS" else "Location"
                 locationStatus = when {
                     location.accuracy > 50f -> appText("gps_source_weak", language).replace("{source}", source).replace("{accuracy}", location.accuracy.toInt().toString())
                     location.accuracy > 20f -> appText("gps_source_medium", language).replace("{source}", source).replace("{accuracy}", location.accuracy.toInt().toString())
                     else -> appText("gps_source_good", language).replace("{source}", source).replace("{accuracy}", location.accuracy.toInt().toString())
+                }
+                scope.launch {
+                    val resolvedPlace = withContext(Dispatchers.IO) {
+                        if (!Geocoder.isPresent()) return@withContext ""
+                        runCatching {
+                            @Suppress("DEPRECATION")
+                            val address = Geocoder(context, Locale.forLanguageTag(language))
+                                .getFromLocation(location.latitude, location.longitude, 1)
+                                ?.firstOrNull()
+                            listOfNotNull(
+                                address?.subLocality,
+                                address?.locality,
+                                address?.subAdminArea,
+                                address?.adminArea,
+                                address?.countryName
+                            ).filter { it.isNotBlank() }.distinct().take(3).joinToString(", ")
+                        }.getOrDefault("")
+                    }
+                    if (currentLocation?.time == location.time) currentPlaceLabel = resolvedPlace
                 }
             }
         }
@@ -535,7 +555,12 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
                     }
                 }
             }
-            Text(locationStatus, color = if (locationFix == null || !trackingEnabled) WorldGold else Color(0xFF75D69A), fontSize = 12.sp, softWrap = true)
+            Text(
+                if (currentPlaceLabel.isNotBlank() && locationFix != null) "$currentPlaceLabel · $locationStatus" else locationStatus,
+                color = if (locationFix == null || !trackingEnabled) WorldGold else Color(0xFF75D69A),
+                fontSize = 12.sp,
+                softWrap = true
+            )
             fun searchDestination(searchText: String = query) {
                 val searchTerm = searchText.trim()
                 if (searchTerm.isBlank() || searching) return
