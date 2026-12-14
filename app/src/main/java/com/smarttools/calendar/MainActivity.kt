@@ -1448,12 +1448,59 @@ private suspend fun fetchCountryHolidays(
         synchronized(countryHolidayCache) { countryHolidayCache[cacheKey] = result }
         result
     } catch (error: Exception) {
-        if (savedCache.isNotEmpty()) {
-            synchronized(countryHolidayCache) { countryHolidayCache[cacheKey] = savedCache }
-            savedCache
-        } else {
-            throw error
+        // Secondary feed broadens coverage if the worldwide feed has no entry
+        // for a territory or has not published the requested year yet.
+        val secondaryFeed = runCatching {
+            val fallbackConnection = URL(
+                "https://nagerholidays.com/api/v4/Holidays/" + countryCode.uppercase(Locale.ROOT) + "/" + year
+            ).openConnection() as HttpURLConnection
+            try {
+                fallbackConnection.requestMethod = "GET"
+                fallbackConnection.connectTimeout = 10000
+                fallbackConnection.readTimeout = 12000
+                if (fallbackConnection.responseCode !in 200..299) {
+                    throw HolidayDataUnavailableException()
+                }
+                val array = org.json.JSONArray(
+                    fallbackConnection.inputStream.bufferedReader().use { it.readText() }
+                )
+                val holidays = mutableMapOf<String, MutableList<String>>()
+                for (index in 0 until array.length()) {
+                    val item = array.optJSONObject(index) ?: continue
+                    val date = item.optString("date")
+                    val englishName = item.optString("name")
+                    val localName = item.optString("localName")
+                    val name = if (normalizedLanguage == "en") englishName
+                        else localName.ifBlank { englishName }
+                    if (!date.startsWith("$year-") || name.isBlank()) continue
+                    val types = item.optJSONArray("holidayTypes") ?: item.optJSONArray("types")
+                    val typeLabel = if (types != null && types.length() > 0) {
+                        (0 until types.length()).joinToString(", ") { types.optString(it) }
+                    } else "Public holiday"
+                    val national = item.optBoolean("nationalHoliday", item.optBoolean("global", false))
+                    val regions = item.optJSONArray("subdivisionCodes") ?: item.optJSONArray("counties")
+                    val scope = if (national) "National" else if (regions != null && regions.length() > 0) {
+                        "Regional: " + (0 until regions.length()).joinToString(", ") { regions.optString(it) }
+                    } else "Regional"
+                    holidays.getOrPut(date) { mutableListOf() }.add("$name · $typeLabel · $scope")
+                }
+                holidays.mapValues { it.value.distinct() }
+            } finally {
+                fallbackConnection.disconnect()
+            }
+        }.getOrNull()
+
+        val finalResult = when {
+            secondaryFeed != null -> secondaryFeed
+            savedCache.isNotEmpty() -> savedCache
+            else -> throw error
         }
+        val encoded = org.json.JSONObject().apply {
+            finalResult.forEach { (date, names) -> put(date, org.json.JSONArray(names)) }
+        }
+        preferences.edit().putString(preferenceKey, encoded.toString()).apply()
+        synchronized(countryHolidayCache) { countryHolidayCache[cacheKey] = finalResult }
+        finalResult
     }
 }
 
