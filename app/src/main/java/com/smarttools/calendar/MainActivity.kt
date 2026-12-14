@@ -2953,6 +2953,7 @@ private fun ClockStyleThumbnail(spec: ClockModelSpec) {
     }
 }
 
+@Composable
 private fun InteractiveClockWallpaperPreview(
     photoUri: Uri?,
     style: String,
