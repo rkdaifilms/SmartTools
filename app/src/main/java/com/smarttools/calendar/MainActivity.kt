@@ -553,7 +553,8 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
                         onOpenCalendar = { navigateToTab(1) },
                         onOpenCalculator = { navigateToTab(2) },
                         onOpenCompass = { toolsSelection = 0; navigateToTab(4) },
-                        onOpenTranslator = { toolsSelection = 2; navigateToTab(4) }
+                        onOpenTranslator = { toolsSelection = 2; navigateToTab(4) },
+                        onOpenCurrency = { toolsSelection = 1; navigateToTab(4) }
                     )
                     1 -> CalendarScreen(appLanguage, selectedCountryCode, selectedTimeZoneId, onCountryChange = { code ->
                         selectedCountryCode = code
@@ -629,19 +630,20 @@ private fun SmartToolsHomeScreen(
     onOpenCalendar: () -> Unit,
     onOpenCalculator: () -> Unit,
     onOpenCompass: () -> Unit,
-    onOpenTranslator: () -> Unit
+    onOpenTranslator: () -> Unit,
+    onOpenCurrency: () -> Unit
 ) {
     val context = LocalContext.current
     val watchSpec = remember { ClockModelCatalog.models.first() }
     val labels = if (language == "hi") {
-        listOf("कैलेंडर", "कैलकुलेटर", "कम्पास", "अनुवादक")
+        listOf("कैलेंडर", "कैलकुलेटर", "कम्पास", "अनुवादक", "मुद्रा परिवर्तक")
     } else {
-        listOf("Calendar", "Calculator", "Compass", "Translator")
+        listOf("Calendar", "Calculator", "Compass", "Translator", "Currency Converter")
     }
     val wallpaperLabel = if (language == "hi") "वॉलपेपर सेट करें" else "Set wallpaper"
     val watchLabel = if (language == "hi") "3D स्मार्ट वॉच" else "3D Smart Watch"
-    val actions = listOf(onOpenCalendar, onOpenCalculator, onOpenCompass, onOpenTranslator)
-    val icons = listOf(Icons.Default.CalendarMonth, Icons.Default.Calculate, Icons.Default.Explore, Icons.Default.Translate)
+    val actions = listOf(onOpenCalendar, onOpenCalculator, onOpenCompass, onOpenTranslator, onOpenCurrency)
+    val icons = listOf(Icons.Default.CalendarMonth, Icons.Default.Calculate, Icons.Default.Explore, Icons.Default.Translate, Icons.Default.CurrencyExchange)
 
     Column(
         modifier = Modifier.fillMaxWidth(),
