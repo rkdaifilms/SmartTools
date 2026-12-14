@@ -2918,7 +2918,6 @@ private fun ToolsScreen(language: String, initialTool: Int = 0, selectedCountryC
 }
 
 @Composable
-@Composable
 private fun ClockStyleThumbnail(spec: ClockModelSpec) {
     val accent = Color.hsv((spec.layoutCode * 47f) % 360f, .68f, .98f)
     Canvas(Modifier.size(40.dp)) {
