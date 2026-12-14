@@ -2522,7 +2522,18 @@ private fun TranslatorCard(language: String) {
             error = true
             return
         }
-        tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "smarttools-interpreter")
+        val speechResult = try {
+            tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "smarttools-interpreter")
+        } catch (_: Exception) {
+            TextToSpeech.ERROR
+        }
+        if (speechResult == TextToSpeech.ERROR) {
+            status = "आवाज़ शुरू नहीं हो पाई। फोन की Text-to-Speech सेवा जाँचें और फिर कोशिश करें।"
+            error = true
+        } else {
+            status = "अनुवाद की आवाज़ चल रही है…"
+            error = false
+        }
     }
 
     fun translateTurn(text: String, from: String, to: String, onResult: (String) -> Unit) {
