@@ -1430,7 +1430,7 @@ private suspend fun fetchCountryHolidays(
         }.getOrElse {
             readHolidayFeed("https://date.nager.at/api/v3/PublicHolidays/" + year + "/" + countryCode)
         }
-        val result = try {
+        val result = run {
             val array = org.json.JSONArray(responseText)
             val holidays = mutableMapOf<String, MutableList<String>>()
             for (index in 0 until array.length()) {
