@@ -551,17 +551,7 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
                         onOpenCompass = { toolsSelection = 0; navigateToTab(4) },
                         onOpenTranslator = { toolsSelection = 2; navigateToTab(4) }
                     )
-                    1 -> CalendarScreen(appLanguage, selectedCountryCode, selectedTimeZoneId, onCountryChange = { code ->
-                        selectedCountryCode = code
-                        selectedTimeZoneId = countryTimeZoneId(code)
-                        val nextLanguage = countryDefaultLanguage(code)
-                        appLanguage = nextLanguage
-                        context.getSharedPreferences("smarttools_settings", android.content.Context.MODE_PRIVATE)
-                            .edit().putString("selected_country", code).putString("selected_timezone", countryTimeZoneId(code)).putString("app_language", nextLanguage)
-                            .putString("calendar_language", nextLanguage).putString("calendar_country", code).apply()
-                        Locale.setDefault(Locale.forLanguageTag(nextLanguage))
-                        ensureHourlyChimeScheduled(context)
-                    })
+                    1 -> CalendarScreen(appLanguage, selectedCountryCode, selectedTimeZoneId)
                     2 -> CalculatorScreen(appLanguage)
                     3 -> ClockScreen(onSpeak, appLanguage, selectedCountryCode, selectedTimeZoneId, onTimeZoneChange = { zone ->
                         selectedTimeZoneId = zone
@@ -591,7 +581,7 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
                     appLanguage = nextLanguage
                     context.getSharedPreferences("smarttools_settings", android.content.Context.MODE_PRIVATE)
                         .edit().putString("selected_country", code).putString("selected_timezone", countryTimeZoneId(code)).putString("app_language", nextLanguage)
-                        .putString("calendar_language", nextLanguage).putString("calendar_country", code).apply()
+                        .putString("calendar_language", nextLanguage).apply()
                     Locale.setDefault(Locale.forLanguageTag(nextLanguage))
                     ensureHourlyChimeScheduled(context)
                 },
@@ -1450,7 +1440,7 @@ private fun calendarStatusText(key: String, language: String, country: String = 
 }
 
 @Composable
-private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, selectedTimeZoneId: String, onCountryChange: (String) -> Unit) {
+private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, selectedTimeZoneId: String) {
     val context = LocalContext.current
     val calendarPreferences = remember(context) {
         context.getSharedPreferences("smarttools_settings", android.content.Context.MODE_PRIVATE)
@@ -1459,21 +1449,12 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
     val countryZone = remember(selectedCountryCode, selectedTimeZoneId) { java.time.ZoneId.of(selectedTimeZoneId) }
     val today = java.time.ZonedDateTime.now(countryZone).toLocalDate()
     var selectedDate by remember { mutableStateOf(today) }
-    var countryCode by remember {
-        mutableStateOf(
-            calendarPreferences.getString(
-                "calendar_country",
-                selectedCountryCode
-            ) ?: "NP"
-        )
-    }
+    val countryCode = selectedCountryCode
     LaunchedEffect(selectedTimeZoneId) {
         // Keep the hourly chime aligned with the app-selected regional time zone.
         ensureHourlyChimeScheduled(context)
     }
     LaunchedEffect(selectedCountryCode) {
-        countryCode = selectedCountryCode
-        calendarPreferences.edit().putString("calendar_country", selectedCountryCode).apply()
         monthAnchorDate = java.time.ZonedDateTime.now(countryZone).toLocalDate()
         selectedDate = java.time.ZonedDateTime.now(countryZone).toLocalDate()
     }
@@ -1482,8 +1463,6 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
             Locale.Builder().setLocale(Locale.forLanguageTag(appLanguage)).setRegion(countryCode).build()
         }.getOrDefault(Locale.forLanguageTag(appLanguage))
     }
-    var countryMenu by remember { mutableStateOf(false) }
-    var countrySearch by remember { mutableStateOf("") }
     var calendarSystem by remember {
         mutableStateOf(calendarPreferences.getString("calendar_system", "auto") ?: "auto")
     }
@@ -1568,29 +1547,6 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
     val showHolidayMarkers = calendarPreferences.getBoolean("calendar_show_holiday_markers", true)
     Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(24.dp)) {
         Column(Modifier.padding(16.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
-                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                    TextButton(onClick = { countryMenu = true }, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)) {
-                        Text((countries.firstOrNull { it.code == countryCode }?.name ?: countryCode) + if (countryCode in supportedHolidayCountries) " ✓" else " ·", color = Accent, maxLines = 1, softWrap = false)
-                    }
-                    DropdownMenu(expanded = countryMenu, onDismissRequest = { countryMenu = false }) {
-                        Column(Modifier.widthIn(min = 220.dp, max = 300.dp).heightIn(max = 420.dp).verticalScroll(rememberScrollState()).padding(8.dp)) {
-                            OutlinedTextField(value = countrySearch, onValueChange = { countrySearch = it }, label = { Text(appText("search_country", appLanguage)) }, modifier = Modifier.fillMaxWidth().inputDepth(), textStyle = smartInputTextStyle, colors = smartInputColors(), singleLine = true)
-                            countries.filter { it.name.contains(countrySearch, ignoreCase = true) || it.code.contains(countrySearch, ignoreCase = true) }
-                                .take(240).forEach { country ->
-                                    DropdownMenuItem(
-                                        text = { Text(country.name + " · " + calendarStatusText(if (country.code in supportedHolidayCountries) "holidays" else "no_feed", appLanguage)) },
-                                        onClick = {
-                                            onCountryChange(country.code)
-                                            countryMenu = false
-                                            countrySearch = ""
-                                        }
-                                    )
-                                }
-                        }
-                    }
-                }
-            }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(appText("calendar_system", appLanguage), color = Muted, fontSize = 11.sp, modifier = Modifier.weight(1f))
                 Box {
