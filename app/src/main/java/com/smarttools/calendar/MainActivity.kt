@@ -1451,8 +1451,6 @@ private suspend fun fetchCountryHolidays(
                 }
             }
             holidays.mapValues { it.value.toList() }
-        } finally {
-            connection.disconnect()
         }
         val encoded = org.json.JSONObject().apply {
             result.forEach { (date, names) -> put(date, org.json.JSONArray(names)) }
