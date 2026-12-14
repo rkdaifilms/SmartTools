@@ -603,7 +603,8 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
                     appLanguage = nextLanguage
                     context.getSharedPreferences("smarttools_settings", android.content.Context.MODE_PRIVATE)
                         .edit().putString("selected_country", code).putString("selected_timezone", countryTimeZoneId(code)).putString("app_language", nextLanguage)
-                        .putString("calendar_language", nextLanguage).putString("calendar_country", code).apply()
+                        .putString("calendar_language", nextLanguage).putString("calendar_country", code)
+                            .putString("calendar_system", countryDefaultCalendarSystem(code)).apply()
                     Locale.setDefault(Locale.forLanguageTag(nextLanguage))
                     ensureHourlyChimeScheduled(context)
                 },
