@@ -35,3 +35,9 @@ gradle --no-daemon :app:assembleDebug
 ```
 
 The APK output is `app/build/outputs/apk/debug/app-debug.apk`.
+
+## Offline place database
+
+Android CI downloads the GeoNames `cities500` extract and packages its approximately 185,000 populated places and administrative seats into the APK. The app filters these offline results by the single country selected in Settings. Local builds without the generated asset fall back to the bundled 15,000-city index.
+
+GeoNames Gazetteer data is licensed under Creative Commons Attribution 4.0 (CC BY 4.0): https://creativecommons.org/licenses/by/4.0/
