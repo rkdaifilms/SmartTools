@@ -14,7 +14,7 @@ SmartTools is a native Android application built with Kotlin, Jetpack Compose, a
 ## Android compatibility
 
 - Minimum Android API: 23
-- Target Android API: 35
+- Target Android API: 36
 - Java/Kotlin target: 17
 
 Some features depend on device capabilities, permissions, internet access, Android system settings, or installed speech services. The CI build does not replace testing on a physical device.
