@@ -573,7 +573,11 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
                             .edit().putString("selected_timezone", zone).apply()
                         ensureHourlyChimeScheduled(context)
                     })
-                    else -> ToolsScreen(appLanguage, toolsSelection, selectedCountryCode)
+                    else -> if (toolsSelection == 0) {
+                        DirectionFinderCard(appLanguage, selectedCountryCode)
+                    } else {
+                        ToolsScreen(appLanguage, (toolsSelection - 1).coerceIn(0, 1), selectedCountryCode)
+                    }
                 }
             }
         }
@@ -2840,7 +2844,7 @@ private fun ConversationSideCard(
 @Composable
 private fun ToolsScreen(language: String, initialTool: Int = 0, selectedCountryCode: String = "NP") {
     val context = LocalContext.current
-    var selectedTool by rememberSaveable(initialTool) { mutableIntStateOf(initialTool.coerceIn(0, 2)) }
+    var selectedTool by rememberSaveable(initialTool) { mutableIntStateOf(initialTool.coerceIn(0, 1)) }
     var amount by remember { mutableStateOf("1") }
     var from by remember { mutableStateOf("USD") }
     var to by remember(selectedCountryCode) { mutableStateOf(countryDefaultCurrency(selectedCountryCode)) }
@@ -2849,12 +2853,8 @@ private fun ToolsScreen(language: String, initialTool: Int = 0, selectedCountryC
     var error by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val toolLabels = listOf(
-        appText("direction", language),
-        appText("currency", language),
-        appText("translator", language)
-    )
-    val toolIcons = listOf(Icons.Default.Explore, Icons.Default.SwapHoriz, Icons.Default.Translate)
+    val toolLabels = listOf(appText("currency", language), appText("translator", language))
+    val toolIcons = listOf(Icons.Default.SwapHoriz, Icons.Default.Translate)
 
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -2877,8 +2877,7 @@ private fun ToolsScreen(language: String, initialTool: Int = 0, selectedCountryC
         }
 
         when (selectedTool) {
-            0 -> DirectionFinderCard(language, selectedCountryCode)
-            1 -> Card(
+            0 -> Card(
                 Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = Panel),
                 shape = RoundedCornerShape(20.dp)
