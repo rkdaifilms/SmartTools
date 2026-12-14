@@ -1382,7 +1382,7 @@ private suspend fun fetchCountryHolidays(
     }.getOrDefault(emptyMap())
 
     try {
-        val connection = URL("https://date.nager.at/api/v3/PublicHolidays/" + countryCode + "/" + year).openConnection() as HttpURLConnection
+        val connection = URL("https://nagerholidays.com/api/v4/Holidays/" + countryCode + "/" + year).openConnection() as HttpURLConnection
         val result = try {
             connection.requestMethod = "GET"
             connection.connectTimeout = 10000
@@ -1393,13 +1393,13 @@ private suspend fun fetchCountryHolidays(
             for (index in 0 until array.length()) {
                 val item = array.getJSONObject(index)
                 val date = item.optString("date")
-                val name = item.optString("localName").ifBlank { item.optString("name") }
-                val types = item.optJSONArray("types")
+                val name = item.optString("name").ifBlank { item.optString("localName") }
+                val types = item.optJSONArray("holidayTypes") ?: item.optJSONArray("types")
                 val typeLabel = if (types != null && types.length() > 0) {
                     (0 until types.length()).joinToString(", ") { types.optString(it) }
                 } else "Holiday"
-                val global = item.optBoolean("global", false)
-                val counties = item.optJSONArray("counties")
+                val global = item.optBoolean("nationalHoliday", item.optBoolean("global", false))
+                val counties = item.optJSONArray("subdivisionCodes") ?: item.optJSONArray("counties")
                 val scope = if (global) "National" else if (counties != null && counties.length() > 0) {
                     (0 until counties.length()).joinToString(", ") { counties.optString(it) }
                 } else "Regional / scope not specified"
