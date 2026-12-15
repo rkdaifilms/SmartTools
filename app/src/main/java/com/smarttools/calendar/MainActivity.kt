@@ -2183,10 +2183,31 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
             }
             Text(appText("clock_studio_title", appLanguage), color = Accent, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 3.sp)
             if (selectedClockMode == "ANALOG") {
-                MechanicalClock3DPreview(
-                    spec = ClockModelCatalog.models.firstOrNull { it.id == selectedWallpaperStyle } ?: ClockModelCatalog.models.first(),
-                    modifier = Modifier.fillMaxWidth().aspectRatio(1f).padding(8.dp)
-                )
+                if (clockPhotoUri != null) {
+                    InteractiveClockWallpaperPreview(
+                        photoUri = clockPhotoUri,
+                        style = selectedWallpaperStyle,
+                        now = now,
+                        clockX = wallpaperClockX,
+                        clockY = wallpaperClockY,
+                        clockScale = wallpaperClockScale,
+                        photoEditMode = photoEditMode,
+                        onLongPressToEdit = { photoEditMode = true },
+                        onTransform = { x, y, scale ->
+                            wallpaperClockX = x
+                            wallpaperClockY = y
+                            wallpaperClockScale = scale
+                            draftClockX = x
+                            draftClockY = y
+                            draftClockScale = scale
+                        }
+                    )
+                } else {
+                    MechanicalClock3DPreview(
+                        spec = ClockModelCatalog.models.firstOrNull { it.id == selectedWallpaperStyle } ?: ClockModelCatalog.models.first(),
+                        modifier = Modifier.fillMaxWidth().aspectRatio(1f).padding(8.dp)
+                    )
+                }
                 Text(now.format(formatter), color = Color(0xFFFFD778), fontSize = 27.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, maxLines = 1, softWrap = false)
                 Text(
                     Locale("", selectedCountryCode).getDisplayCountry(clockLocale) + " · " + clockZone.id,
