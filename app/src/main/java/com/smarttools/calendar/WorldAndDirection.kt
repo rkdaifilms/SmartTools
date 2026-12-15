@@ -593,6 +593,7 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
             onlineResults.forEach { place ->
                 TextButton(onClick = {
                     destination = place
+                    query = place.name
                     searchStatus = appText("destination_compass", language)
                 }, modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.Start) {
