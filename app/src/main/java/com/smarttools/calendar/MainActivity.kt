@@ -21,6 +21,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
@@ -2327,13 +2328,6 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
                             }
                         )
                     }
-                    if (clockPhotoUri != null) {
-                        Text(
-                            if (appLanguage == "hi") "फोटो केवल घड़ी के गोल डायल के अंदर दिखेगी। नीचे प्रीव्यू में घड़ी को उँगली से खिसकाएँ और दो उँगलियों से छोटा-बड़ा करें।" else "Your photo appears only inside the circular watch dial. Drag the clock in the preview and pinch with two fingers to resize it.",
-                            color = Muted,
-                            fontSize = 11.sp
-                        )
-                    }
                     if (showPhotoEditor && clockPhotoUri != null) {
                         Column(
                             Modifier.fillMaxWidth().background(Color(0xFF101827), RoundedCornerShape(18.dp)).padding(12.dp),
@@ -2346,12 +2340,19 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
                                 clockX = draftClockX,
                                 clockY = draftClockY,
                                 clockScale = draftClockScale,
+                                photoEditMode = photoEditMode,
+                                onLongPressToEdit = { photoEditMode = true },
                                 onTransform = { x, y, scale ->
                                     draftClockX = x
                                     draftClockY = y
                                     draftClockScale = scale
                                 }
                             )
+                            if (photoEditMode) {
+                                TextButton(onClick = { photoEditMode = false }) {
+                                    Text(if (appLanguage == "hi") "घड़ी लॉक करें" else "Lock clock")
+                                }
+                            }
                             Text(if (appLanguage == "hi") "घड़ी का आकार" else "Clock size",
                                 color = Color.White, fontWeight = FontWeight.SemiBold)
                             Slider(
@@ -3038,12 +3039,15 @@ private fun InteractiveClockWallpaperPreview(
     clockX: Float,
     clockY: Float,
     clockScale: Float,
+    photoEditMode: Boolean,
+    onLongPressToEdit: () -> Unit,
     onTransform: (Float, Float, Float) -> Unit
 ) {
     val latestX by rememberUpdatedState(clockX)
     val latestY by rememberUpdatedState(clockY)
     val latestScale by rememberUpdatedState(clockScale)
     val latestTransform by rememberUpdatedState(onTransform)
+    val latestLongPress by rememberUpdatedState(onLongPressToEdit)
     val modelSpec = remember(style) {
         ClockModelCatalog.models.firstOrNull { it.id == style } ?: ClockModelCatalog.models.first()
     }
@@ -3062,22 +3066,24 @@ private fun InteractiveClockWallpaperPreview(
         Modifier.fillMaxWidth().height(420.dp)
             .clip(RoundedCornerShape(22.dp))
             .background(Brush.linearGradient(listOf(Color(0xFF101A2B), Color(0xFF050811))))
-            .pointerInput(Unit) {
-                detectTransformGestures { _, pan, zoom, _ ->
-                    val nextScale = (latestScale * zoom).coerceIn(0.45f, 1.35f)
-                    // Keep the complete clock face inside the preview while dragging.
-                    // Use the preview's real aspect ratio so portrait and landscape
-                    // layouts get the same visual edge clearance.
-                    val minDimension = minOf(size.width, size.height).toFloat()
-                    val edgeX = (0.235f * 1.08f * nextScale * minDimension /
-                        size.width.coerceAtLeast(1) + 0.015f).coerceAtMost(0.48f)
-                    val edgeY = (0.235f * 1.08f * nextScale * minDimension /
-                        size.height.coerceAtLeast(1) + 0.015f).coerceAtMost(0.48f)
-                    latestTransform(
-                        (latestX + pan.x / size.width.coerceAtLeast(1)).coerceIn(edgeX, 1f - edgeX),
-                        (latestY + pan.y / size.height.coerceAtLeast(1)).coerceIn(edgeY, 1f - edgeY),
-                        nextScale
-                    )
+            .pointerInput(photoEditMode) {
+                if (photoEditMode) {
+                    detectTransformGestures { _, pan, zoom, _ ->
+                        val nextScale = (latestScale * zoom).coerceIn(0.45f, 1.35f)
+                        // Keep the complete clock face inside the preview while dragging.
+                        val minDimension = minOf(size.width, size.height).toFloat()
+                        val edgeX = (0.235f * 1.08f * nextScale * minDimension /
+                            size.width.coerceAtLeast(1) + 0.015f).coerceAtMost(0.48f)
+                        val edgeY = (0.235f * 1.08f * nextScale * minDimension /
+                            size.height.coerceAtLeast(1) + 0.015f).coerceAtMost(0.48f)
+                        latestTransform(
+                            (latestX + pan.x / size.width.coerceAtLeast(1)).coerceIn(edgeX, 1f - edgeX),
+                            (latestY + pan.y / size.height.coerceAtLeast(1)).coerceIn(edgeY, 1f - edgeY),
+                            nextScale
+                        )
+                    }
+                } else {
+                    detectTapGestures(onLongPress = { latestLongPress() })
                 }
             }
     ) {
@@ -3225,11 +3231,5 @@ private fun InteractiveClockWallpaperPreview(
                     androidx.compose.ui.geometry.Offset(x, y))
             }
         }
-        Text(
-            if (clockScale < .72f) "SMALL" else if (clockScale > 1.18f) "LARGE" else "DRAG  •  PINCH TO RESIZE",
-            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp)
-                .background(Color(0x99050A14), RoundedCornerShape(50)).padding(horizontal = 14.dp, vertical = 7.dp),
-            color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp
-        )
     }
 }
