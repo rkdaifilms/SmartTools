@@ -2213,6 +2213,46 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
                     }
                 }
             }
+            OutlinedButton(
+                onClick = {
+                    photoPicker.launch(
+                        androidx.activity.result.PickVisualMediaRequest(
+                            ActivityResultContracts.PickVisualMedia.ImageOnly
+                        )
+                    )
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(Icons.Default.AddPhotoAlternate, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    if (clockPhotoUri != null) {
+                        if (appLanguage == "hi") "फोटो बदलें / दूसरी फोटो चुनें" else "Change background photo"
+                    } else {
+                        if (appLanguage == "hi") "गैलरी से बैकग्राउंड फोटो चुनें" else "Choose background photo from Gallery"
+                    }
+                )
+            }
+            if (clockPhotoUri != null) {
+                OutlinedButton(
+                    onClick = {
+                        val prefs = context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE)
+                        val savedPath = prefs.getString("clock_photo_file", null)
+                        prefs.edit().remove("clock_photo_file").remove("clock_photo_uri").apply()
+                        savedPath?.let { path -> runCatching { java.io.File(path).delete() } }
+                        runCatching { java.io.File(context.filesDir, "smarttools_clock_face.jpg").delete() }
+                        clockPhotoUri = null
+                        showPhotoEditor = false
+                        photoEditMode = false
+                        photoStatus = if (appLanguage == "hi") "फोटो हट गई। अब बिना फोटो के घड़ी लगा सकते हैं।" else "Photo removed. You can now use the clock without a photo."
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Default.DeleteOutline, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(if (appLanguage == "hi") "फोटो हटाएँ — बिना फोटो की घड़ी" else "Remove photo — use clock without photo")
+                }
+            }
             if (selectedClockMode == "ANALOG") {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -2292,63 +2332,6 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
                                     color = if (active) Accent else Muted, fontSize = 8.sp, maxLines = 1,
                                     softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                             }
-                        }
-                        Box(
-                            Modifier.size(42.dp).clip(CircleShape)
-                                .background(Accent).clickable {
-                                    photoPicker.launch(
-                                        androidx.activity.result.PickVisualMediaRequest(
-                                            ActivityResultContracts.PickVisualMedia.ImageOnly
-                                        )
-                                    )
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(Icons.Default.Add, contentDescription = "Choose photo",
-                                tint = Color(0xFF101827), modifier = Modifier.size(25.dp))
-                        }
-                    }
-                    OutlinedButton(
-                        onClick = {
-                            photoPicker.launch(
-                                androidx.activity.result.PickVisualMediaRequest(
-                                    ActivityResultContracts.PickVisualMedia.ImageOnly
-                                )
-                            )
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(Icons.Default.AddPhotoAlternate, contentDescription = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            if (clockPhotoUri != null) {
-                                if (appLanguage == "hi") "फोटो बदलें / दूसरी फोटो चुनें" else "Change background photo"
-                            } else {
-                                if (appLanguage == "hi") "गैलरी से बैकग्राउंड फोटो चुनें" else "Choose background photo from Gallery"
-                            }
-                        )
-                    }
-                    if (clockPhotoUri != null) {
-                        OutlinedButton(
-                            onClick = {
-                                val prefs = context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE)
-                                val savedPath = prefs.getString("clock_photo_file", null)
-                                prefs.edit()
-                                    .remove("clock_photo_file")
-                                    .remove("clock_photo_uri")
-                                    .apply()
-                                savedPath?.let { path -> runCatching { java.io.File(path).delete() } }
-                                runCatching { java.io.File(context.filesDir, "smarttools_clock_face.jpg").delete() }
-                                clockPhotoUri = null
-                                showPhotoEditor = false
-                                photoEditMode = false
-                                photoStatus = if (appLanguage == "hi") "फोटो हट गई। अब बिना फोटो के घड़ी लगा सकते हैं।" else "Photo removed. You can now use the clock without a photo."
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Icon(Icons.Default.DeleteOutline, contentDescription = null)
-                            Spacer(Modifier.width(8.dp))
-                            Text(if (appLanguage == "hi") "फोटो हटाएँ — बिना फोटो की घड़ी" else "Remove photo — use clock without photo")
                         }
                     }
                     if (showPhotoEditor && clockPhotoUri != null) {
