@@ -1,7 +1,7 @@
 name: Android Debug APK
 on:
   push:
-    branches: [ main, fix/smarttools-country-clock-designs ]
+    branches: [ main, fix/smarttools-country-clock-designs, ui/clean-minimal-premium ]
   workflow_dispatch:
 concurrency:
   group: smarttools-android-build
