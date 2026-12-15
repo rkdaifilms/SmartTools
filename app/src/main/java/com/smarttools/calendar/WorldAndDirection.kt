@@ -212,14 +212,13 @@ private object GlobalPlaceSearchPolicy {
     }
 }
 
-private suspend fun searchGlobalPlaces(query: String, language: String, countryCode: String): List<PlacePoint> = withContext(Dispatchers.IO) {
-    val cacheKey = query.trim().lowercase(Locale.ROOT) + "|" + language.lowercase(Locale.ROOT) + "|" + countryCode.lowercase(Locale.ROOT)
+private suspend fun searchGlobalPlaces(query: String, language: String): List<PlacePoint> = withContext(Dispatchers.IO) {
+    val cacheKey = query.trim().lowercase(Locale.ROOT) + "|" + language.lowercase(Locale.ROOT)
     GlobalPlaceSearchPolicy.getCached(cacheKey)?.let { return@withContext it }
     GlobalPlaceSearchPolicy.awaitRequestSlot()
     val q = URLEncoder.encode(query, "UTF-8")
     val lang = URLEncoder.encode(language.ifBlank { "en" }, "UTF-8")
-    val countryFilter = URLEncoder.encode(countryCode.lowercase(Locale.ROOT), "UTF-8")
-    val connection = (URL("https://nominatim.openstreetmap.org/search?q=" + q + "&format=jsonv2&addressdetails=1&limit=8&countrycodes=" + countryFilter + "&accept-language=" + lang).openConnection() as HttpURLConnection)
+    val connection = (URL("https://nominatim.openstreetmap.org/search?q=" + q + "&format=jsonv2&addressdetails=1&limit=8&accept-language=" + lang).openConnection() as HttpURLConnection)
     connection.requestMethod = "GET"
     connection.connectTimeout = 10000
     connection.readTimeout = 12000
@@ -405,12 +404,10 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
         }
     }
 
-        // Both offline suggestions and online results stay inside the one
-        // country selected in app settings; changing that setting refreshes this list.
-        val filtered = remember(offlineCities, query, language, selectedCountryCode) {
+        // Compass destination search is worldwide; app country settings must not hide places abroad.
+        val filtered = remember(offlineCities, query, language) {
             val term = query.trim()
             offlineCities.asSequence()
-                .filter { city -> city.countryCode.equals(selectedCountryCode, ignoreCase = true) }
                 .filter { city ->
                     term.isBlank() ||
                         city.name.contains(term, true) ||
@@ -546,12 +543,11 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
                 searchStatus = if (language == "hi") "दुनिया भर में जगह खोजी जा रही है…" else "Searching places worldwide…"
                 scope.launch {
                     try {
-                        val results = try { searchGlobalPlaces(searchTerm, language, selectedCountryCode) } catch (_: Exception) { emptyList() }
+                        val results = try { searchGlobalPlaces(searchTerm, language) } catch (_: Exception) { emptyList() }
                         val resolved = if (results.isNotEmpty()) results else withContext(Dispatchers.IO) {
                             if (!Geocoder.isPresent()) emptyList() else {
                                 @Suppress("DEPRECATION")
                                 Geocoder(context, Locale.forLanguageTag(language)).getFromLocationName(searchTerm, 8).orEmpty()
-                                    .filter { it.countryCode.equals(selectedCountryCode, ignoreCase = true) }
                                     .map { address ->
                                         PlacePoint(address.featureName?.takeIf { it.isNotBlank() } ?: searchTerm,
                                             address.countryName ?: "Unknown country", address.latitude, address.longitude)
