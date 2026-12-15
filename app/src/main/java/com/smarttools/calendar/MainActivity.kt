@@ -2256,20 +2256,26 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
                                     softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                             }
                         }
-                        Box(
-                            Modifier.size(42.dp).clip(CircleShape)
-                                .background(Accent).clickable {
-                                    photoPicker.launch(
-                                        androidx.activity.result.PickVisualMediaRequest(
-                                            ActivityResultContracts.PickVisualMedia.ImageOnly
-                                        )
-                                    )
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(Icons.Default.Add, contentDescription = "Choose photo",
-                                tint = Color(0xFF101827), modifier = Modifier.size(25.dp))
-                        }
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            photoPicker.launch(
+                                androidx.activity.result.PickVisualMediaRequest(
+                                    ActivityResultContracts.PickVisualMedia.ImageOnly
+                                )
+                            )
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Default.AddPhotoAlternate, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            if (clockPhotoUri == null) {
+                                if (appLanguage == "hi" || appLanguage == "ne") "गैलरी से फोटो चुनें" else "Choose photo from Gallery"
+                            } else {
+                                if (appLanguage == "hi" || appLanguage == "ne") "फोटो बदलें" else "Change photo"
+                            }
+                        )
                     }
                     if (clockPhotoUri != null) {
                         OutlinedButton(
