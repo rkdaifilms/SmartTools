@@ -1748,7 +1748,6 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
     Spacer(Modifier.height(12.dp))
     Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text(appText("selected_date", appLanguage), color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
             Text(selectedDate.dayOfWeek.getDisplayName(TextStyle.FULL, calendarLocale), color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
             Text(selectedDate.format(java.time.format.DateTimeFormatter.ofPattern("dd MMMM yyyy", calendarLocale)), color = Muted)
             val alternateDate = remember(selectedDate, calendarSystem, appLanguage, countryCode) {
@@ -2151,7 +2150,6 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
                     }
                 }
             }
-            Text(appText("clock_studio_title", appLanguage), color = Accent, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 3.sp)
             if (selectedClockMode == "ANALOG") {
                 MechanicalClock3DPreview(
                     spec = ClockModelCatalog.models.firstOrNull { it.id == selectedWallpaperStyle } ?: ClockModelCatalog.models.first(),
