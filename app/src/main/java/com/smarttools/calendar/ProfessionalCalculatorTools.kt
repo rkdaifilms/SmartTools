@@ -40,6 +40,19 @@ private val ProPanel = Color(0xFF1B2740)
 private val ProAccent = Color(0xFFFFB84D)
 private val ProMuted = Color(0xFF9EABC2)
 
+private fun parseBirthDate(input: String): LocalDate {
+    val parts = input.trim().replace('-', '/').replace('.', '/').split('/')
+    require(parts.size == 3 && parts.all { it.isNotBlank() && it.all(Char::isDigit) }) {
+        "Enter date as YYYY/MM/DD or DD/MM/YYYY"
+    }
+    val first = parts[0].toInt()
+    val second = parts[1].toInt()
+    val third = parts[2].toInt()
+    return if (parts[0].length == 4) LocalDate.of(first, second, third)
+    else if (parts[2].length == 4) LocalDate.of(third, second, first)
+    else error("Enter year with four digits")
+}
+
 private val unitSets = mapOf(
     "Length" to listOf("m", "km", "cm", "mm", "ft", "in", "mi"),
     "Mass" to listOf("kg", "g", "mg", "lb"),
@@ -96,7 +109,6 @@ internal fun ProfessionalCalculatorTools(language: String) {
 
     Spacer(Modifier.height(16.dp))
     Text(appText("calculator_lab", language), color = ProAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-    Text(appText("calculator_sub", language), color = ProMuted, fontSize = 12.sp)
     Spacer(Modifier.height(8.dp))
     val uiLanguage = language
     val toolLabels = when (uiLanguage) {
@@ -178,11 +190,10 @@ internal fun ProfessionalCalculatorTools(language: String) {
                 }
                 else -> {
                     Text(appText("birthday_calc", language), color = ProAccent, fontWeight = FontWeight.Bold)
-                    Text(appText("birth_format_note", language), color = ProMuted, fontSize = 12.sp)
                     OutlinedTextField(value = birthInput, onValueChange = { birthInput = it }, label = { Text(appText("birth_date", language)) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                     Button(onClick = {
                         birthResult = runCatching {
-                            val birth = LocalDate.parse(birthInput.trim())
+                            val birth = parseBirthDate(birthInput)
                             val today = LocalDate.now()
                             require(!birth.isAfter(today)) { "Date cannot be in the future" }
                             val age = Period.between(birth, today)
