@@ -213,8 +213,7 @@ private suspend fun searchGlobalPlaces(query: String, language: String, countryC
     GlobalPlaceSearchPolicy.awaitRequestSlot()
     val q = URLEncoder.encode(query, "UTF-8")
     val lang = URLEncoder.encode(language.ifBlank { "en" }, "UTF-8")
-    val countryFilter = URLEncoder.encode(countryCode.lowercase(Locale.ROOT), "UTF-8")
-    val connection = (URL("https://nominatim.openstreetmap.org/search?q=" + q + "&format=jsonv2&addressdetails=1&limit=8&countrycodes=" + countryFilter + "&accept-language=" + lang).openConnection() as HttpURLConnection)
+    val connection = (URL("https://nominatim.openstreetmap.org/search?q=" + q + "&format=jsonv2&addressdetails=1&limit=8&accept-language=" + lang).openConnection() as HttpURLConnection)
     connection.requestMethod = "GET"
     connection.connectTimeout = 10000
     connection.readTimeout = 12000
@@ -405,7 +404,6 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
         val filtered = remember(offlineCities, query, language, selectedCountryCode) {
             val term = query.trim()
             offlineCities.asSequence()
-                .filter { city -> city.countryCode.equals(selectedCountryCode, ignoreCase = true) }
                 .filter { city ->
                     term.isBlank() ||
                         city.name.contains(term, true) ||
@@ -529,7 +527,6 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
                             if (!Geocoder.isPresent()) emptyList() else {
                                 @Suppress("DEPRECATION")
                                 Geocoder(context, Locale.forLanguageTag(language)).getFromLocationName(searchTerm, 8).orEmpty()
-                                    .filter { it.countryCode.equals(selectedCountryCode, ignoreCase = true) }
                                     .map { address ->
                                         PlacePoint(address.featureName?.takeIf { it.isNotBlank() } ?: searchTerm,
                                             address.countryName ?: "Unknown country", address.latitude, address.longitude)
