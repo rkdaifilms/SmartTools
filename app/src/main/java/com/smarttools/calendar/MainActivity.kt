@@ -2328,6 +2328,29 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
                             }
                         )
                     }
+                    if (clockPhotoUri != null) {
+                        OutlinedButton(
+                            onClick = {
+                                val prefs = context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE)
+                                val savedPath = prefs.getString("clock_photo_file", null)
+                                prefs.edit()
+                                    .remove("clock_photo_file")
+                                    .remove("clock_photo_uri")
+                                    .apply()
+                                savedPath?.let { path -> runCatching { java.io.File(path).delete() } }
+                                runCatching { java.io.File(context.filesDir, "smarttools_clock_face.jpg").delete() }
+                                clockPhotoUri = null
+                                showPhotoEditor = false
+                                photoEditMode = false
+                                photoStatus = if (appLanguage == "hi") "फोटो हट गई। अब बिना फोटो के घड़ी लगा सकते हैं।" else "Photo removed. You can now use the clock without a photo."
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Default.DeleteOutline, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text(if (appLanguage == "hi") "फोटो हटाएँ — बिना फोटो की घड़ी" else "Remove photo — use clock without photo")
+                        }
+                    }
                     if (showPhotoEditor && clockPhotoUri != null) {
                         Column(
                             Modifier.fillMaxWidth().background(Color(0xFF101827), RoundedCornerShape(18.dp)).padding(12.dp),
