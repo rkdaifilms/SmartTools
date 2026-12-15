@@ -2355,8 +2355,7 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
                             }
                         }
                     }
-                    if (showPhotoEditor && clockPhotoUri != null) {
-                        Column(
+                    Column(
                             Modifier.fillMaxWidth().background(Color(0xFF101827), RoundedCornerShape(18.dp)).padding(12.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
@@ -2375,7 +2374,7 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
                                     draftClockScale = scale
                                 }
                             )
-                            if (photoEditMode) {
+                            if (photoEditMode && clockPhotoUri != null) {
                                 TextButton(onClick = { photoEditMode = false }) {
                                     Text(if (appLanguage == "hi") "घड़ी लॉक करें" else "Lock clock")
                                 }
@@ -2430,10 +2429,9 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
                             ) {
                                 Icon(Icons.Default.Wallpaper, null)
                                 Spacer(Modifier.width(8.dp))
-                                Text(if (appLanguage == "hi") "Set Wallpaper" else "Set Wallpaper")
+                                Text(appText("apply_wallpaper", appLanguage))
                             }
                         }
-                    }
             }
             }
             OutlinedButton(
