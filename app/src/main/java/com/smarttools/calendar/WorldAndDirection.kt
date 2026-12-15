@@ -27,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material.icons.filled.WifiOff
@@ -617,8 +618,8 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
                     Text("W", color = WorldMuted, modifier = Modifier.align(Alignment.CenterStart).padding(start = 7.dp), fontSize = 12.sp)
                     Text("E", color = WorldMuted, modifier = Modifier.align(Alignment.CenterEnd).padding(end = 7.dp), fontSize = 12.sp)
                     Icon(
-                        Icons.Default.Explore,
-                        contentDescription = "Compass direction",
+                        Icons.Default.Navigation,
+                        contentDescription = "Direction to selected place",
                         tint = alignmentColor,
                         modifier = Modifier.size(58.dp).graphicsLayer(rotationZ = if (bearing != null) relativeArrow else -displayedHeading)
                     )
