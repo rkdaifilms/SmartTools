@@ -535,8 +535,7 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
                         )
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("SMARTTOOLS", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-                        Text(tabs[tab], color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        Text(tabs[tab], color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                     }
                     IconButton(onClick = { settingsOpen = true }) {
                         Icon(Icons.Default.Settings, contentDescription = appText("settings", appLanguage), tint = Accent, modifier = Modifier.size(27.dp))
@@ -648,11 +647,6 @@ private fun SmartToolsHomeScreen(
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text(watchLabel, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                        Text(
-                            if (language == "hi") "लाइव 3D घड़ी प्रीव्यू" else "Live 3D clock preview",
-                            color = Muted,
-                            fontSize = 12.sp
-                        )
                     }
                     Icon(Icons.Default.Watch, contentDescription = null, tint = Accent, modifier = Modifier.size(30.dp))
                 }
@@ -699,11 +693,6 @@ private fun SmartToolsHomeScreen(
                     Spacer(Modifier.width(9.dp))
                     Text(wallpaperLabel, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 }
-                Text(
-                    if (language == "hi") "वॉइस टाइम और घड़ी सेटिंग्स के लिए घड़ी खोलें।" else "Open the clock to customize voice time and clock settings.",
-                    color = Muted,
-                    fontSize = 11.sp
-                )
             }
         }
 
@@ -738,16 +727,17 @@ private fun HomeToolCard(
         elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
     ) {
         Column(
-            modifier = Modifier.fillMaxSize().padding(14.dp),
+            modifier = Modifier.fillMaxSize().padding(10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+            verticalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterVertically)
         ) {
             Box(
-                modifier = Modifier.size(64.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xFF293B59)),
+                modifier = Modifier.size(48.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xFF293B59)),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(icon, contentDescription = label, tint = Accent, modifier = Modifier.size(36.dp))
+                Icon(icon, contentDescription = label, tint = Accent, modifier = Modifier.size(27.dp))
             }
+            Text(label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1)
         }
     }
 }
@@ -1270,30 +1260,10 @@ private fun SmartToolsHeroBanner() {
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Text(
-                    "SMARTTOOLS",
-                    color = Accent,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 1.4.sp,
-                    maxLines = 1
-                )
-                Text(
                     "Your daily tools,\none simple place",
                     color = Color.White,
                     fontSize = 19.sp,
                     lineHeight = 22.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    "Calendar • Clock • Calculator • Compass • Translator",
-                    color = Color(0xFFD5DFEF),
-                    fontSize = 10.sp,
-                    lineHeight = 14.sp
-                )
-                Text(
-                    "FAST  •  SIMPLE  •  OFFLINE READY",
-                    color = Accent,
-                    fontSize = 9.sp,
                     fontWeight = FontWeight.Bold
                 )
             }
@@ -2188,10 +2158,6 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
                     modifier = Modifier.fillMaxWidth().aspectRatio(1f).padding(8.dp)
                 )
                 Text(now.format(formatter), color = Color(0xFFFFD778), fontSize = 27.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, maxLines = 1, softWrap = false)
-                Text(
-                    Locale("", selectedCountryCode).getDisplayCountry(clockLocale) + " · " + clockZone.id,
-                    color = Muted, fontSize = 11.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                )
                 Text(now.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, dd MMMM yyyy", clockLocale)), color = Muted, fontSize = 13.sp, maxLines = 2, softWrap = true, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     
             } else {
@@ -2203,7 +2169,6 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
                     contentAlignment = Alignment.Center
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("SMART DIGITAL", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                         Text(now.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm", clockLocale)),
                             color = Color(0xFFFFD778), fontSize = 52.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp, maxLines = 1)
                         if (showClockSeconds) Text(now.format(java.time.format.DateTimeFormatter.ofPattern("ss", clockLocale)),
@@ -2308,26 +2273,6 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
                                 tint = Color(0xFF101827), modifier = Modifier.size(25.dp))
                         }
                     }
-                    OutlinedButton(
-                        onClick = {
-                            photoPicker.launch(
-                                androidx.activity.result.PickVisualMediaRequest(
-                                    ActivityResultContracts.PickVisualMedia.ImageOnly
-                                )
-                            )
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(Icons.Default.AddPhotoAlternate, contentDescription = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            if (clockPhotoUri != null) {
-                                if (appLanguage == "hi") "फोटो बदलें / दूसरी फोटो चुनें" else "Change background photo"
-                            } else {
-                                if (appLanguage == "hi") "गैलरी से बैकग्राउंड फोटो चुनें" else "Choose background photo from Gallery"
-                            }
-                        )
-                    }
                     if (clockPhotoUri != null) {
                         OutlinedButton(
                             onClick = {
@@ -2376,12 +2321,18 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
                                     Text(if (appLanguage == "hi") "घड़ी लॉक करें" else "Lock clock")
                                 }
                             }
-                            Text(if (appLanguage == "hi") "घड़ी का आकार" else "Clock size",
-                                color = Color.White, fontWeight = FontWeight.SemiBold)
+                            // Keep the scale control interactive and accessible, but visually hide its track and thumb.
                             Slider(
                                 value = draftClockScale,
                                 onValueChange = { draftClockScale = it },
-                                valueRange = 0.45f..1.35f
+                                valueRange = 0.45f..1.35f,
+                                colors = SliderDefaults.colors(
+                                    thumbColor = Color.Transparent,
+                                    activeTrackColor = Color.Transparent,
+                                    inactiveTrackColor = Color.Transparent,
+                                    activeTickColor = Color.Transparent,
+                                    inactiveTickColor = Color.Transparent
+                                )
                             )
                             Text(if (appLanguage == "hi") "वॉलपेपर कहाँ लगाना है?" else "Choose wallpaper destination",
                                 color = Color.White, fontWeight = FontWeight.SemiBold)
