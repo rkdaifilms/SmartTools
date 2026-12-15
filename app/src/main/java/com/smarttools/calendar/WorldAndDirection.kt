@@ -118,7 +118,6 @@ fun WorldClockCard(language: String = Locale.getDefault().language, selectedCoun
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(appText("world", language), color = WorldGold, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp)
-                Text(appText("world_sub", language), color = WorldMuted, fontSize = 12.sp)
             }
             OutlinedTextField(
                 value = search,
@@ -167,10 +166,6 @@ fun WorldClockCard(language: String = Locale.getDefault().language, selectedCoun
                     }, color = WorldGold)
                 }
             }
-            Text(
-                if (language == "hi") "ऑफ़लाइन शहर डेटाबेस · GeoNames · ${cities.size} शहर" else "Offline city database · GeoNames · ${cities.size} cities",
-                color = WorldMuted, fontSize = 10.sp
-            )
         }
     }
 }
@@ -468,7 +463,6 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
                 Spacer(Modifier.width(8.dp))
                 Column(Modifier.weight(1f)) {
                     Text(appText("direction", language), color = WorldGold, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
-                    Text(appText("direction_sub", language), color = WorldMuted, fontSize = 12.sp)
                     Text(selectedCountryName, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
@@ -493,26 +487,10 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
                 }
             }
             Text(
-                if (internetAvailable) {
-                    when (language) {
-                        "hi" -> "ऑनलाइन: रोड मैप और सड़क का रूट बाहरी मैप ऐप में खुलेगा।"
-                        "ne" -> "अनलाइन: सडक नक्सा र मार्ग बाहिरी नक्सा एपमा खुल्नेछ।"
-                        "bn" -> "অনলাইন: রাস্তার মানচিত্র ও রুট বাইরের ম্যাপ অ্যাপে খুলবে।"
-                        "ur" -> "آن لائن: سڑک کا نقشہ اور راستہ بیرونی میپ ایپ میں کھلے گا۔"
-                        else -> "ONLINE: Road map and turn-by-turn route open in your maps app."
-                    }
-                } else {
-                    when (language) {
-                        "hi" -> "ऑफलाइन: GPS + कम्पास से सीधी दूरी और दिशा उपलब्ध। रोड मैप के लिए इंटरनेट चाहिए।"
-                        "ne" -> "अफलाइन: GPS + कम्पासबाट सीधा दूरी र दिशा उपलब्ध। सडक नक्साका लागि इन्टरनेट चाहिन्छ।"
-                        "bn" -> "অফলাইন: GPS + কম্পাসে সরাসরি দূরত্ব ও দিক পাওয়া যাবে। রাস্তার মানচিত্রে ইন্টারনেট লাগবে।"
-                        "ur" -> "آف لائن: GPS اور کمپاس سے سیدھا فاصلہ اور سمت دستیاب ہے۔ سڑک کے نقشے کے لیے انٹرنیٹ چاہیے۔"
-                        else -> "OFFLINE: GPS + compass straight-line distance and direction are available. Road maps need internet."
-                    }
-                },
+                if (internetAvailable) "ONLINE" else "OFFLINE",
                 color = if (internetAvailable) Color(0xFF75D69A) else WorldGold,
-                fontSize = 11.sp,
-                softWrap = true
+                fontSize = 10.sp,
+                fontWeight = FontWeight.SemiBold
             )
             if (!hasLocationPermission) {
                 Text(appText("location_permission", language), color = WorldMuted, fontSize = 12.sp)
@@ -627,24 +605,20 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text(directionName ?: phoneDirection, color = WorldGold, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 2)
-                    Text("Phone: $phoneDirection · ${displayedHeading.toInt()}° · $northReference", color = Color(0xFF9FE3FF), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     if (compassAccuracy == SensorManager.SENSOR_STATUS_UNRELIABLE || compassAccuracy == SensorManager.SENSOR_STATUS_ACCURACY_LOW) {
                         Text(if (language == "hi") "दिशा की सटीकता कम है—फोन को धीरे-धीरे 8 की आकृति में घुमाकर कैलिब्रेट करें।" else "Low sensor accuracy — slowly move the phone in a figure-eight to calibrate.", color = WorldGold, fontSize = 11.sp)
                     }
-                    Text(
-                        when {
-                            destination == null -> "किसी जगह का नाम खोजें; कंपास तब भी चालू रहेगा।"
-                            distanceKm != null -> String.format(Locale.US, "%.2f km दूर", distanceKm)
-                            else -> appText("need_gps", language)
-                        },
-                        color = Color.White,
-                        fontSize = 13.sp,
-                        softWrap = true
-                    )
-                    if (bearing != null) Text(appText("bearing_note", language).replace("{bearing}", bearing.toInt().toString()), color = WorldMuted, fontSize = 11.sp)
+                    if (destination != null) {
+                        Text(
+                            if (distanceKm != null) String.format(Locale.US, "%.2f km", distanceKm)
+                            else appText("need_gps", language),
+                            color = Color.White,
+                            fontSize = 13.sp,
+                            softWrap = true
+                        )
+                    }
                 }
             }
-            Text(appText("compass_note", language), color = WorldMuted, fontSize = 11.sp)
             Text("Place search: OpenStreetMap contributors · © OpenStreetMap", color = WorldMuted, fontSize = 10.sp)
             destination?.let { selectedDestination ->
                 Divider(color = Color(0xFF34435F))
