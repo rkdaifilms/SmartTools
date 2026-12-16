@@ -2511,28 +2511,26 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
 // Live worldwide exchange-rate model used by the searchable currency selectors.
 // Country labels and live automatic conversion are rendered by ToolsScreen.
 private data class FxQuote(val rate: Double, val date: String)
-private data class FxCurrencyOption(val code: String, val countries: List<String>) {
-    fun displayName(): String = when {
-        countries.isEmpty() -> "International · $code"
-        countries.size == 1 -> "${countries.first()} · $code"
-        else -> "${countries.first()} +${countries.size - 1} · $code"
-    }
+private data class FxCurrencyOption(
+    val countryCode: String,
+    val countryName: String,
+    val code: String
+) {
+    fun displayName(): String = "$countryName · $code"
 }
 private data class CachedFxRates(val fetchedAt: Long, val json: JSONObject)
 
 private fun buildFxCurrencyOptions(codes: List<String>, language: String): List<FxCurrencyOption> {
-    val countriesByCurrency = mutableMapOf<String, MutableSet<String>>()
+    val available = codes.toSet()
     val displayLocale = Locale.forLanguageTag(language.ifBlank { "en" })
-    Locale.getISOCountries().forEach { countryCode ->
+    return Locale.getISOCountries().mapNotNull { countryCode ->
         runCatching {
             val currencyCode = Currency.getInstance(Locale("", countryCode)).currencyCode
+            if (currencyCode !in available) return@runCatching null
             val countryName = Locale("", countryCode).getDisplayCountry(displayLocale)
-            if (countryName.isNotBlank()) countriesByCurrency.getOrPut(currencyCode) { sortedSetOf() }.add(countryName)
-        }
-    }
-    return codes.map { code ->
-        FxCurrencyOption(code, countriesByCurrency[code]?.toList().orEmpty())
-    }
+            if (countryName.isBlank()) null else FxCurrencyOption(countryCode, countryName, currencyCode)
+        }.getOrNull()
+    }.sortedBy { it.countryName.lowercase(displayLocale) }
 }
 private val fxRatesCache = mutableMapOf<String, CachedFxRates>()
 private val fxPopularCodes = listOf("NPR", "USD", "INR", "MYR", "EUR", "GBP", "AED", "SAR", "QAR", "KWD", "CNY", "JPY", "AUD", "CAD", "SGD")
@@ -2592,11 +2590,12 @@ private fun FxCurrencyPicker(
 ) {
     var expanded by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
-    val selected = options.firstOrNull { it.code == value }
+    val selected = options.firstOrNull { it.countryCode == value }
     val filtered = remember(options, query) {
         if (query.isBlank()) options else options.filter { option ->
-            option.code.contains(query.trim(), true) ||
-                option.countries.any { it.contains(query.trim(), true) }
+            option.countryName.contains(query.trim(), true) ||
+                option.countryCode.contains(query.trim(), true) ||
+                option.code.contains(query.trim(), true)
         }
     }
     Box(Modifier.fillMaxWidth()) {
@@ -3044,11 +3043,16 @@ private fun ToolsScreen(language: String, initialTool: Int = 0, selectedCountryC
     val context = LocalContext.current
     var selectedTool by rememberSaveable(initialTool) { mutableIntStateOf(initialTool.coerceIn(0, 2)) }
     var amount by remember { mutableStateOf("1") }
-    // Start with distinct currencies; destination defaults to the selected country.
-    var from by remember { mutableStateOf("USD") }
-    var to by remember(selectedCountryCode) { mutableStateOf(countryDefaultCurrency(selectedCountryCode)) }
+    // Keep the selected country independent from its currency code. Multiple countries
+    // can share a currency, but each picker must still show the exact chosen country.
+    var fromCountry by remember { mutableStateOf("US") }
+    var toCountry by remember(selectedCountryCode) { mutableStateOf(selectedCountryCode.uppercase(Locale.ROOT)) }
     var currencies by remember { mutableStateOf<List<String>>(emptyList()) }
     val currencyOptions = remember(currencies, language) { buildFxCurrencyOptions(currencies, language) }
+    val fromOption = currencyOptions.firstOrNull { it.countryCode == fromCountry }
+    val toOption = currencyOptions.firstOrNull { it.countryCode == toCountry }
+    val from = fromOption?.code.orEmpty()
+    val to = toOption?.code.orEmpty()
     var loadingCurrencies by remember { mutableStateOf(true) }
     var currencyLoadError by remember { mutableStateOf<String?>(null) }
     var result by remember { mutableStateOf<String?>(null) }
@@ -3060,11 +3064,21 @@ private fun ToolsScreen(language: String, initialTool: Int = 0, selectedCountryC
         loadingCurrencies = true
         currencyLoadError = null
         try {
-            currencies = fetchFxCurrencyCodes()
-            if (from !in currencies) from = currencies.firstOrNull { it == "USD" } ?: currencies.firstOrNull() ?: "USD"
-            if (to !in currencies) to = currencies.firstOrNull { it == countryDefaultCurrency(selectedCountryCode) }
-                ?: currencies.firstOrNull { it == "NPR" }
-                ?: currencies.firstOrNull() ?: "USD"
+            val loadedCurrencies = fetchFxCurrencyCodes()
+            currencies = loadedCurrencies
+            val loadedOptions = buildFxCurrencyOptions(loadedCurrencies, language)
+            if (loadedOptions.none { it.countryCode == fromCountry }) {
+                fromCountry = loadedOptions.firstOrNull { it.code == "USD" }?.countryCode
+                    ?: loadedOptions.firstOrNull()?.countryCode.orEmpty()
+            }
+            if (loadedOptions.none { it.countryCode == toCountry }) {
+                val preferredCurrency = countryDefaultCurrency(selectedCountryCode)
+                toCountry = loadedOptions.firstOrNull {
+                    it.countryCode == selectedCountryCode.uppercase(Locale.ROOT)
+                }?.countryCode ?: loadedOptions.firstOrNull { it.code == preferredCurrency }?.countryCode
+                    ?: loadedOptions.firstOrNull { it.code == "NPR" }?.countryCode
+                    ?: loadedOptions.firstOrNull()?.countryCode.orEmpty()
+            }
         } catch (e: Exception) {
             currencyLoadError = e.message ?: "Could not load worldwide currency codes. Check internet and tap refresh by reopening this screen."
         } finally {
@@ -3086,9 +3100,9 @@ private fun ToolsScreen(language: String, initialTool: Int = 0, selectedCountryC
         try {
             val quote = fetchFxQuote(from, to)
             val converted = parsedAmount * quote.rate
-            val fromCountry = currencyOptions.firstOrNull { it.code == from }?.displayName() ?: from
-            val toCountry = currencyOptions.firstOrNull { it.code == to }?.displayName() ?: to
-            result = "${"%.2f".format(Locale.US, parsedAmount)} $fromCountry = ${"%.2f".format(Locale.US, converted)} $toCountry"
+            val fromLabel = fromOption?.displayName() ?: from
+            val toLabel = toOption?.displayName() ?: to
+            result = "${"%.2f".format(Locale.US, parsedAmount)} $fromLabel = ${"%.2f".format(Locale.US, converted)} $toLabel"
             rateDate = "1 $from = ${"%.6f".format(Locale.US, quote.rate)} $to · ${quote.date}"
         } catch (e: Exception) {
             error = e.message ?: "Could not load exchange rates. Check your internet connection."
@@ -3150,17 +3164,17 @@ private fun ToolsScreen(language: String, initialTool: Int = 0, selectedCountryC
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.weight(1f)) {
-                            FxCurrencyPicker(appText("from", language), from, currencyOptions, currencyOptions.isNotEmpty()) {
-                                from = it; result = null; error = null
+                            FxCurrencyPicker(appText("from", language), fromCountry, currencyOptions, currencyOptions.isNotEmpty()) {
+                                fromCountry = it; result = null; error = null
                             }
                         }
                         IconButton(
-                            onClick = { val previous = from; from = to; to = previous; result = null; error = null },
+                            onClick = { val previous = fromCountry; fromCountry = toCountry; toCountry = previous; result = null; error = null },
                             enabled = currencies.isNotEmpty()
                         ) { Icon(Icons.Default.SwapHoriz, contentDescription = appText("swap", language), tint = Accent) }
                         Box(Modifier.weight(1f)) {
-                            FxCurrencyPicker(appText("to", language), to, currencyOptions, currencyOptions.isNotEmpty()) {
-                                to = it; result = null; error = null
+                            FxCurrencyPicker(appText("to", language), toCountry, currencyOptions, currencyOptions.isNotEmpty()) {
+                                toCountry = it; result = null; error = null
                             }
                         }
                     }
