@@ -31,7 +31,7 @@ object OfflineCityDatabase {
             // Older/local builds fall back to the previous city-only indexes.
             val input = runCatching {
                 java.util.zip.GZIPInputStream(
-                    context.applicationContext.assets.open("geonames_populated_places.tsv.gz")
+                    context.applicationContext.assets.open("geonames_places/${normalizedCountry}.tsv.gz")
                 )
             }.getOrElse {
                 runCatching { context.applicationContext.assets.open("geonames_cities500.tsv") }
