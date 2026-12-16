@@ -2583,20 +2583,14 @@ private fun FxCurrencyPicker(
             singleLine = true
         )
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }, modifier = Modifier.heightIn(max = 360.dp).background(Panel)) {
-            DropdownMenuItem(
-                text = {
-                    OutlinedTextField(
-                        value = query,
-                        onValueChange = { query = it },
-                        placeholder = { Text("Search currency code") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-                        textStyle = smartInputTextStyle,
-                        colors = smartInputColors()
-                    )
-                },
-                onClick = {},
-                enabled = false
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                placeholder = { Text("Search currency code") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                textStyle = smartInputTextStyle,
+                colors = smartInputColors()
             )
             filtered.forEach { code ->
                 DropdownMenuItem(
