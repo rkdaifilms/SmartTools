@@ -343,7 +343,7 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
                                 val latestFix = currentLocation
                                 if (latestFix == null || cached.time > latestFix.time) currentLocation = cached
                             }
-                            locationManager.requestLocationUpdates(provider, 10000L, 10f, listener)
+                            locationManager.requestLocationUpdates(provider, 2000L, 2f, listener)
                         }
                     }
                     locationStatus = when {
@@ -367,29 +367,90 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
 
     DisposableEffect(context) {
         val manager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
-        val sensor = manager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
-        compassAvailable = sensor != null
+        val rotationVector = manager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
+        val accelerometer = manager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+        val magnetometer = manager.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD)
+        compassAvailable = rotationVector != null || (accelerometer != null && magnetometer != null)
+        val gravity = FloatArray(3)
+        val magnetic = FloatArray(3)
+        var hasGravity = false
+        var hasMagnetic = false
+        var smoothedHeading = Float.NaN
+        val matrix = FloatArray(9)
+        val remapped = FloatArray(9)
+        val orientation = FloatArray(3)
+
+        @Suppress("DEPRECATION")
+        val display = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        fun updateHeading() {
+            if (!SensorManager.getRotationMatrix(matrix, null, gravity, magnetic)) return
+            @Suppress("DEPRECATION")
+            val rotation = display.defaultDisplay.rotation
+            val axes = when (rotation) {
+                android.view.Surface.ROTATION_90 -> SensorManager.AXIS_Y to SensorManager.AXIS_MINUS_X
+                android.view.Surface.ROTATION_180 -> SensorManager.AXIS_MINUS_X to SensorManager.AXIS_MINUS_Y
+                android.view.Surface.ROTATION_270 -> SensorManager.AXIS_MINUS_Y to SensorManager.AXIS_X
+                else -> SensorManager.AXIS_X to SensorManager.AXIS_Y
+            }
+            SensorManager.remapCoordinateSystem(matrix, axes.first, axes.second, remapped)
+            SensorManager.getOrientation(remapped, orientation)
+            val raw = (Math.toDegrees(orientation[0].toDouble()).toFloat() + 360f) % 360f
+            if (smoothedHeading.isNaN()) {
+                smoothedHeading = raw
+            } else {
+                val delta = ((raw - smoothedHeading + 540f) % 360f) - 180f
+                smoothedHeading = (smoothedHeading + delta * 0.32f + 360f) % 360f
+            }
+            if (kotlin.math.abs(((raw - azimuth + 540f) % 360f) - 180f) > 0.15f) {
+                azimuth = smoothedHeading
+            }
+        }
+
         val listener = object : SensorEventListener {
             override fun onSensorChanged(event: SensorEvent) {
-                val matrix = FloatArray(9)
-                val orientation = FloatArray(3)
-                SensorManager.getRotationMatrixFromVector(matrix, event.values)
-                val remapped = FloatArray(9)
-                @Suppress("DEPRECATION")
-                val rotation = (context.getSystemService(Context.WINDOW_SERVICE) as WindowManager).defaultDisplay.rotation
-                val axes = when (rotation) {
-                    android.view.Surface.ROTATION_90 -> SensorManager.AXIS_Y to SensorManager.AXIS_MINUS_X
-                    android.view.Surface.ROTATION_180 -> SensorManager.AXIS_MINUS_X to SensorManager.AXIS_MINUS_Y
-                    android.view.Surface.ROTATION_270 -> SensorManager.AXIS_MINUS_Y to SensorManager.AXIS_X
-                    else -> SensorManager.AXIS_X to SensorManager.AXIS_Y
+                when (event.sensor.type) {
+                    Sensor.TYPE_ROTATION_VECTOR -> {
+                        SensorManager.getRotationMatrixFromVector(matrix, event.values)
+                        @Suppress("DEPRECATION")
+                        val rotation = display.defaultDisplay.rotation
+                        val axes = when (rotation) {
+                            android.view.Surface.ROTATION_90 -> SensorManager.AXIS_Y to SensorManager.AXIS_MINUS_X
+                            android.view.Surface.ROTATION_180 -> SensorManager.AXIS_MINUS_X to SensorManager.AXIS_MINUS_Y
+                            android.view.Surface.ROTATION_270 -> SensorManager.AXIS_MINUS_Y to SensorManager.AXIS_X
+                            else -> SensorManager.AXIS_X to SensorManager.AXIS_Y
+                        }
+                        SensorManager.remapCoordinateSystem(matrix, axes.first, axes.second, remapped)
+                        SensorManager.getOrientation(remapped, orientation)
+                        val raw = (Math.toDegrees(orientation[0].toDouble()).toFloat() + 360f) % 360f
+                        if (smoothedHeading.isNaN()) smoothedHeading = raw
+                        else {
+                            val delta = ((raw - smoothedHeading + 540f) % 360f) - 180f
+                            smoothedHeading = (smoothedHeading + delta * 0.32f + 360f) % 360f
+                        }
+                        azimuth = smoothedHeading
+                    }
+                    Sensor.TYPE_ACCELEROMETER -> {
+                        for (i in 0..2) gravity[i] = gravity[i] * 0.82f + event.values[i] * 0.18f
+                        hasGravity = true
+                        if (hasMagnetic) updateHeading()
+                    }
+                    Sensor.TYPE_MAGNETIC_FIELD -> {
+                        for (i in 0..2) magnetic[i] = magnetic[i] * 0.82f + event.values[i] * 0.18f
+                        hasMagnetic = true
+                        if (hasGravity) updateHeading()
+                    }
                 }
-                SensorManager.remapCoordinateSystem(matrix, axes.first, axes.second, remapped)
-                SensorManager.getOrientation(remapped, orientation)
-                azimuth = ((Math.toDegrees(orientation[0].toDouble()).toFloat() + 360f) % 360f)
             }
-            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) { compassAccuracy = accuracy }
+            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {
+                compassAccuracy = accuracy
+            }
         }
-        if (sensor != null) manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
+        if (rotationVector != null) {
+            manager.registerListener(listener, rotationVector, SensorManager.SENSOR_DELAY_GAME)
+        } else {
+            accelerometer?.let { manager.registerListener(listener, it, SensorManager.SENSOR_DELAY_GAME) }
+            magnetometer?.let { manager.registerListener(listener, it, SensorManager.SENSOR_DELAY_GAME) }
+        }
         onDispose { manager.unregisterListener(listener) }
     }
 
