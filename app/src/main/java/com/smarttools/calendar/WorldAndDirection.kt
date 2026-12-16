@@ -82,8 +82,8 @@ fun WorldClockCard(language: String = Locale.getDefault().language, selectedCoun
     val datePattern = remember(displayLocale) { DateTimeFormatter.ofPattern("EEE, dd MMM", displayLocale) }
     val timePattern = remember(displayLocale) { DateTimeFormatter.ofPattern("HH:mm:ss", displayLocale) }
 
-    LaunchedEffect(context) {
-        cities = withContext(Dispatchers.IO) { OfflineCityDatabase.load(context) }
+    LaunchedEffect(context, selectedCountryCode) {
+        cities = withContext(Dispatchers.IO) { OfflineCityDatabase.load(context, selectedCountryCode) }
     }
     LaunchedEffect(Unit) {
         while (true) {
