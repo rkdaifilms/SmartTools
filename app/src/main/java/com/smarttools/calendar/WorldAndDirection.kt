@@ -214,14 +214,13 @@ private object GlobalPlaceSearchPolicy {
     }
 }
 
-private suspend fun searchCountryPlaces(query: String, language: String, countryCode: String): List<PlacePoint> = withContext(Dispatchers.IO) {
-    val normalizedCountry = countryCode.lowercase(Locale.ROOT)
-    val cacheKey = query.trim().lowercase(Locale.ROOT) + "|" + language.lowercase(Locale.ROOT) + "|" + normalizedCountry
+private suspend fun searchWorldwidePlaces(query: String, language: String): List<PlacePoint> = withContext(Dispatchers.IO) {
+    val cacheKey = query.trim().lowercase(Locale.ROOT) + "|" + language.lowercase(Locale.ROOT)
     GlobalPlaceSearchPolicy.getCached(cacheKey)?.let { return@withContext it }
     GlobalPlaceSearchPolicy.awaitRequestSlot()
     val q = URLEncoder.encode(query, "UTF-8")
     val lang = URLEncoder.encode(language.ifBlank { "en" }, "UTF-8")
-    val connection = (URL("https://nominatim.openstreetmap.org/search?q=" + q + "&format=jsonv2&addressdetails=1&limit=20&countrycodes=" + normalizedCountry + "&accept-language=" + lang).openConnection() as HttpURLConnection)
+    val connection = (URL("https://nominatim.openstreetmap.org/search?q=" + q + "&format=jsonv2&addressdetails=1&limit=20&accept-language=" + lang).openConnection() as HttpURLConnection)
     connection.requestMethod = "GET"
     connection.connectTimeout = 10000
     connection.readTimeout = 12000
@@ -241,10 +240,7 @@ private suspend fun searchCountryPlaces(query: String, language: String, country
                     ?: displayAddress.substringBefore(",").takeIf { it.isNotBlank() }
                     ?: query
                 val country = address?.optString("country")?.takeIf { it.isNotBlank() && it != "null" } ?: "Unknown country"
-                val resultCountryCode = address?.optString("country_code")?.lowercase(Locale.ROOT)
-                if (resultCountryCode == normalizedCountry) {
-                    add(PlacePoint(name, country, lat, lon, displayAddress))
-                }
+                add(PlacePoint(name, country, lat, lon, displayAddress))
             }
         }.distinctBy { it.lat to it.lon }.also { places ->
             GlobalPlaceSearchPolicy.putCached(cacheKey, places)
@@ -382,6 +378,10 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
 
         val gravity = FloatArray(3)
         val magnetic = FloatArray(3)
+        // Keep the smoothing accumulator inside this sensor registration. Reading Compose
+        // state from this long-lived listener would capture the initial value forever.
+        var smoothedAzimuth = azimuth
+        var lastRotationVectorAt = 0L
         var hasGravity = false
         var hasMagnetic = false
         val rotationMatrix = FloatArray(9)
@@ -391,9 +391,9 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
         fun publishHeading(rawAzimuth: Float) {
             if (!rawAzimuth.isFinite()) return
             val target = ((rawAzimuth % 360f) + 360f) % 360f
-            val previous = azimuth
-            val delta = ((target - previous + 540f) % 360f) - 180f
-            azimuth = (previous + delta * 0.22f + 360f) % 360f
+            val delta = ((target - smoothedAzimuth + 540f) % 360f) - 180f
+            smoothedAzimuth = (smoothedAzimuth + delta * 0.35f + 360f) % 360f
+            azimuth = smoothedAzimuth
         }
 
         fun screenAxes(): Pair<Int, Int> {
@@ -411,6 +411,7 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
             override fun onSensorChanged(event: SensorEvent) {
                 when (event.sensor.type) {
                     Sensor.TYPE_ROTATION_VECTOR -> {
+                        lastRotationVectorAt = SystemClock.elapsedRealtime()
                         SensorManager.getRotationMatrixFromVector(rotationMatrix, event.values)
                         val axes = screenAxes()
                         SensorManager.remapCoordinateSystem(rotationMatrix, axes.first, axes.second, remappedMatrix)
@@ -431,7 +432,8 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
             }
 
             private fun updateFallbackHeading() {
-                if (rotationVector == null && hasGravity && hasMagnetic &&
+                if ((rotationVector == null || SystemClock.elapsedRealtime() - lastRotationVectorAt > 1500L) &&
+                    hasGravity && hasMagnetic &&
                     SensorManager.getRotationMatrix(rotationMatrix, null, gravity, magnetic)
                 ) {
                     val axes = screenAxes()
@@ -447,12 +449,11 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
         }
 
         fun registerSensors() {
-            if (rotationVector != null) {
-                manager.registerListener(listener, rotationVector, SensorManager.SENSOR_DELAY_GAME)
-            } else {
-                accelerometer?.let { manager.registerListener(listener, it, SensorManager.SENSOR_DELAY_GAME) }
-                magnetometer?.let { manager.registerListener(listener, it, SensorManager.SENSOR_DELAY_GAME) }
-            }
+            // Register both paths: some devices expose a rotation-vector sensor but do not
+            // deliver reliable updates. Accelerometer + magnetometer remain the live fallback.
+            rotationVector?.let { manager.registerListener(listener, it, SensorManager.SENSOR_DELAY_GAME) }
+            accelerometer?.let { manager.registerListener(listener, it, SensorManager.SENSOR_DELAY_GAME) }
+            magnetometer?.let { manager.registerListener(listener, it, SensorManager.SENSOR_DELAY_GAME) }
         }
 
         val lifecycleObserver = androidx.lifecycle.LifecycleEventObserver { _, event ->
@@ -482,7 +483,7 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
         }
     }
 
-        // Search only inside the country selected in Settings; both offline and online results use this scope.
+        // Offline suggestions follow the selected country. Typed online searches are worldwide.
         val filtered = remember(offlineCities, query, language, selectedCountryCode) {
             val term = query.trim()
             offlineCities.asSequence()
@@ -632,21 +633,20 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
                 if (searchTerm.isBlank() || searching) return
                 searching = true
                 searchStatus = when (language) {
-                    "hi" -> "${selectedCountryName} में जगह खोजी जा रही है…"
-                    "ne" -> "${selectedCountryName} मा ठाउँ खोजिँदैछ…"
-                    else -> "Searching places in $selectedCountryName…"
+                    "hi" -> "पूरी दुनिया में जगह खोजी जा रही है…"
+                    "ne" -> "विश्वभर ठाउँ खोजिँदैछ…"
+                    else -> "Searching places worldwide…"
                 }
                 scope.launch {
                     try {
-                        val results = try { searchCountryPlaces(searchTerm, language, selectedCountryCode) } catch (_: Exception) { emptyList() }
+                        val results = try { searchWorldwidePlaces(searchTerm, language) } catch (_: Exception) { emptyList() }
                         val resolved = if (results.isNotEmpty()) results else withContext(Dispatchers.IO) {
                             if (!Geocoder.isPresent()) emptyList() else {
                                 @Suppress("DEPRECATION")
                                 Geocoder(context, Locale.forLanguageTag(language)).getFromLocationName(searchTerm, 20).orEmpty()
-                                    .filter { it.countryCode.equals(selectedCountryCode, ignoreCase = true) }
                                     .map { address ->
                                         PlacePoint(address.featureName?.takeIf { it.isNotBlank() } ?: searchTerm,
-                                            address.countryName ?: selectedCountryName, address.latitude, address.longitude)
+                                            address.countryName ?: "Unknown country", address.latitude, address.longitude)
                                     }
                             }
                         }
