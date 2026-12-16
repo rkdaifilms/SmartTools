@@ -26,7 +26,7 @@ jobs:
         run: |
           mkdir -p app/src/main/assets/geonames_places /tmp/geonames_places
           curl --fail --location --retry 3 --retry-delay 2 https://download.geonames.org/export/dump/allCountries.zip -o /tmp/allCountries.zip
-          unzip -p /tmp/allCountries.zip allCountries.txt | awk -F '\t' '$7 == "P" && $2 != "" && $9 != "" && $18 != "" { print $2 "\t" $3 "\t" $5 "\t" $6 "\t" $9 "\t" $18 > ("/tmp/geonames_places/" $9 ".tsv") }'
+          unzip -p /tmp/allCountries.zip allCountries.txt | awk -F '\t' '$7 == "P" && $2 != "" && $9 != "" && $18 != "" { print $2 "\t" $3 "\t" $5 "\t" $6 "\t" $4 "\t" $9 "\t" $18 > ("/tmp/geonames_places/" $9 ".tsv") }'
           for file in /tmp/geonames_places/*.tsv; do country=$(basename "$file" .tsv); gzip -1 -c "$file" > "app/src/main/assets/geonames_places/$country.tsv.gz"; done
           echo "Offline country indexes packaged: $(find app/src/main/assets/geonames_places -name '*.tsv.gz' | wc -l)"
       - name: Run Android unit tests
