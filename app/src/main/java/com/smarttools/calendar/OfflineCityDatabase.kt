@@ -27,7 +27,7 @@ object OfflineCityDatabase {
         synchronized(cachedByCountry) {
             cachedByCountry[normalizedCountry]?.let { return it }
             // CI packages every GeoNames populated-place record (feature class P),
-            // including villages and smaller settlements, in a compressed worldwide index.
+            // including villages and smaller settlements, in a compressed per-country index.
             // Older/local builds fall back to the previous city-only indexes.
             val input = runCatching {
                 java.util.zip.GZIPInputStream(
