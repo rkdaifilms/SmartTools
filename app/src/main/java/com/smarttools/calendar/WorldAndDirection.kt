@@ -261,6 +261,7 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
             ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED)
     }
     var currentLocation by remember { mutableStateOf<Location?>(null) }
+    var locationRefreshToken by remember { mutableIntStateOf(0) }
     var trackingEnabled by remember { mutableStateOf(hasLocationPermission) }
     var locationStatus by remember { mutableStateOf(appText("location_wait", language)) }
     var destination by remember { mutableStateOf<PlacePoint?>(null) }
@@ -317,7 +318,7 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
         }
     }
 
-    DisposableEffect(context, hasLocationPermission, trackingEnabled) {
+    DisposableEffect(context, hasLocationPermission, trackingEnabled, locationRefreshToken) {
         val locationManager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
         val listener = object : LocationListener {
             override fun onLocationChanged(location: Location) {
@@ -346,7 +347,21 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
                                 val latestFix = currentLocation
                                 if (latestFix == null || cached.time > latestFix.time) currentLocation = cached
                             }
-                            locationManager.requestLocationUpdates(provider, 10000L, 10f, listener)
+                            // Keep receiving fixes even when the phone is stationary.
+                            locationManager.requestLocationUpdates(provider, 2000L, 0f, listener)
+                            // Actively request a fresh one-shot location on Android 11+.
+                            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                                locationManager.getCurrentLocation(provider, null, context.mainExecutor) { fresh ->
+                                    val previous = currentLocation
+                                    if (fresh != null && (previous == null || fresh.time >= previous.time)) {
+                                        currentLocation = fresh
+                                        val source = if (fresh.provider == LocationManager.GPS_PROVIDER) "GPS" else "Network"
+                                        locationStatus = appText("gps_source_good", language)
+                                            .replace("{source}", source)
+                                            .replace("{accuracy}", fresh.accuracy.toInt().toString())
+                                    }
+                                }
+                            }
                         }
                     }
                     locationStatus = when {
@@ -622,7 +637,7 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
                     Text(if (trackingEnabled) appText("stop_gps", language) else appText("start_gps", language))
                 }
                 if (trackingEnabled) {
-                    OutlinedButton(onClick = { currentLocation = null; locationStatus = appText("searching_location", language) }) {
+                    OutlinedButton(onClick = { currentLocation = null; locationRefreshToken++; locationStatus = appText("searching_location", language) }) {
                         Text(appText("refresh", language))
                     }
                 }
