@@ -2856,7 +2856,7 @@ private fun ToolsScreen(language: String, initialTool: Int = 0, selectedCountryC
             rateDate = ""
             return@LaunchedEffect
         }
-        delay(350)
+        kotlinx.coroutines.delay(350)
         loading = true
         error = null
         try {
