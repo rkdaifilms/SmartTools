@@ -18,9 +18,11 @@ import androidx.activity.result.contract.ActivityResultContracts
 import android.net.Uri
 import coil.compose.AsyncImage
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
@@ -62,7 +64,9 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.TextStyle
 import java.util.Locale
+import java.util.Currency
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.google.android.gms.tasks.Task
@@ -341,8 +345,8 @@ private suspend fun <T> Task<T>.awaitSmartTools(): T =
 internal fun appText(key: String, language: String): String {
     val translations = mapOf(
         "en" to mapOf("ui_back" to "Back", "ui_choose_language" to "Choose app language", "ui_search_languages" to "Search languages", "ui_close" to "Close", "calendar_system" to "Calendar system", "ui_copy" to "Copy", "ui_listen" to "Listen", "person_a" to "Person A", "person_b" to "Person B", "type_or_speak" to "Type here or tap the mic to speak…", "calendar" to "Calendar", "today" to "Today", "search_country" to "Search country", "selected_date" to "SELECTED DATE", "hour" to "HOUR", "minute" to "MINUTE", "second" to "SECOND", "speak_time" to "Speak current time", "hourly_chime" to "Announce time every hour", "photo_clock" to "Your photo clock", "choose_theme" to "Choose your 3D clock theme", "speak" to "Speak", "translation" to "Translation", "from_iso" to "From (ISO code)", "to_iso" to "To (ISO code)", "search_language" to "Search language", "text_to_translate" to "Text to translate", "regional_calendar_description" to "Choose from 200+ countries supported by the global holiday directory. National and regional holidays are shown when available.", "calculator" to "Calculator", "clock" to "Smart Clock", "tools" to "Tools", "settings" to "Settings & Privacy", "app_language" to "App language", "text_size" to "Text size", "privacy" to "Privacy", "about" to "About SmartTools", "done" to "Done", "your_tools" to "Your daily tools,\\none simple place", "features" to "Calendar • Clock • Calculator • Compass • Translator", "fast_simple" to "FAST  •  SIMPLE  •  OFFLINE READY", "history" to "Calculation History", "clear" to "Clear", "currency" to "Currency Converter", "amount" to "Amount", "convert" to "Convert", "translator" to "Translator", "regional_calendar" to "Regional Calendar", "world" to "World Clock", "world_sub" to "Live local time in cities around the world", "show_less" to "Show fewer cities", "show_all" to "Show all cities", "world_note" to "Uses your phone clock and time-zone database; works offline.", "direction" to "Direction Finder", "direction_sub" to "Choose a destination · see direction and distance", "saved_places" to "Places saved on this phone", "location_permission" to "Allow location permission for your current location, direction and distance.", "stop_gps" to "Stop GPS", "start_gps" to "Start GPS", "refresh" to "Refresh", "destination_hint" to "Where to go? Search city / place", "offline_places" to "Available offline places", "selected" to "Selected", "save_place" to "Save this place on phone", "waiting_direction" to "Waiting for direction…", "need_gps" to "GPS location needed for distance", "waiting_signal" to "Waiting for compass / GPS signal", "compass_note" to "This is straight-line distance and compass direction, not road navigation. Keep phone level and calibrate compass.", "open_map" to "Open route in map", "no_sensor" to "Rotation Vector compass sensor is unavailable on this phone; GPS direction and distance may still work.", "calculator_lab" to "Professional Calculator Lab", "calculator_sub" to "Scientific • Engineering • Statistics • Date & birthday", "scientific" to "Advanced scientific expression", "expression" to "Expression", "calculate" to "Calculate", "unit_converter" to "Engineering unit converter", "value" to "Value", "convert_units" to "Convert units", "statistics" to "Statistics & data analysis", "numbers_hint" to "Numbers separated by commas or spaces", "analyze" to "Analyze data", "birthday_calc" to "Date, age & birthday weekday", "birth_date" to "Date of birth", "calculate_age" to "Calculate age & birthday", "calendar_reminders" to "Calendar Events", "reminder_hint" to "Set a phone reminder for the selected date. No internet needed.", "reminder_name" to "Reminder name", "reminder_time" to "Time (24-hour HH:mm)", "save_reminder" to "Save reminder", "saved_reminders" to "Saved reminders", "birthday_events" to "Personal Birthdays", "birthday_sub" to "Save birthdays on this device and see the next upcoming date.", "person_name" to "Person's name", "birth_date_format" to "Birth date (YYYY-MM-DD)", "save_birthday" to "Save birthday", "no_birthdays" to "No birthdays saved yet.", "birthday_today" to "Birthday today!", "person_name" to "Person's name", "bearing_note" to "Destination bearing: {bearing}° · arrow moves as phone rotates", "engineering_tab" to "Engineering", "statistics_tab" to "Statistics", "date_tab" to "Date", "category" to "Category", "from" to "From", "to" to "To", "functions_note" to "Scientific functions; trigonometry uses degrees.", "birth_format_note" to "Enter a birth date in YYYY-MM-DD format.", "calendar_language" to "Calendar Language", "calendar_language_note" to "Choose a language above the Calendar tab to change calendar labels.", "daily_rates" to "Daily reference rates · Cached for 24 hours", "regional_description" to "Public, bank, school and regional holidays are shown when supplied by the source.", "reminder_date_label" to "Date:", "reminder_permission_note" to "Reminder saved, but notification permission is off. Allow it in Settings.", "reminder_saved_status" to "Reminder saved and scheduled on this phone.", "reminder_failed_status" to "The time has passed or the reminder could not be saved.", "reminder_name_required" to "Enter a reminder name.", "reminder_time_format" to "Enter time as HH:mm, for example 09:30.", "reminder_future_required" to "Choose a future date and time.", "reminder_deleted_status" to "Reminder deleted.", "reminder_delete_action" to "Delete reminder", "reminder_device_note" to "Reminders are saved locally. Alarms do not ring while the phone is off; remaining reminders are rescheduled after it turns on.", "birthday_name_required" to "Enter a name.", "birthday_date_invalid" to "Enter a valid past date in YYYY-MM-DD format.", "birthday_duplicate" to "This birthday is already saved.", "birthday_born" to "Born:", "birthday_next" to "Next:", "birthday_in_days" to "In {days} days", "birthday_delete" to "Delete birthday", "birthday_device_note" to "Birthday data stays on this device. Upcoming dates appear in the app; system notifications are not enabled.", "listen" to "Listen", "online" to "ONLINE", "offline" to "OFFLINE", "location_wait" to "Waiting for location…", "offline_search_hint" to "Choose a place from the offline city list or search online.", "location_granted" to "Location permission granted. Starting GPS.", "location_denied" to "Location permission is required for direction and distance.", "location_permission_missing" to "Location permission not granted.", "location_service_missing" to "Location service is unavailable on this device.", "location_enable_phone" to "Turn on phone Location; allow Precise Location for accurate GPS.", "last_location" to "Last known location found · waiting for a new GPS fix…", "gps_fix" to "Searching for GPS fix… Move to an open sky for a better signal.", "gps_disabled" to "GPS is off · location updates are paused to save battery.", "gps_stale" to "No GPS update for 30 seconds · displayed location may be old.", "searching_location" to "Searching for a new GPS location…", "saved_place_selected" to "Saved place selected on this phone.", "destination_selected" to "Destination selected: {place}", "destination_compass" to "Destination selected · compass now points in that direction.", "place_not_found" to "Place not found. Check the name or turn on internet.", "online_search_unavailable" to "Online search is unavailable. Check internet or choose an offline place.", "offline_place_selected" to "Offline place selected: {place}", "place_saved" to "Place saved on this phone.", "place_save_failed" to "Could not save this place.", "destination_label" to "Destination:", "gps_source_good" to "{source} good · accuracy about ±{accuracy} metres", "gps_source_medium" to "{source} moderate · accuracy about ±{accuracy} metres", "gps_source_weak" to "{source} weak · accuracy about ±{accuracy} metres", "clock_design" to "Clock design & photo", "clock_studio_title" to "3D CLOCK STUDIO", "theme_gold" to "Gold", "theme_silver" to "Silver", "theme_neon" to "Neon", "theme_classic" to "Classic", "theme_midnight" to "Midnight", "theme_sport" to "Sport", "clock_design_note" to "Save your photo, clock type and theme together.", "photo_edit_lock" to "Finish photo editing · Lock", "photo_edit_unlock" to "Move / zoom photo", "photo_edit_active" to "Edit mode is on: drag the photo or pinch to zoom. Lock it when finished.", "photo_locked" to "Photo is locked. It will not move while using the app normally.", "reset_photo" to "Reset photo zoom / position", "no_photo" to "No photo selected yet", "pick_photo" to "Choose and save a photo from Gallery", "change_photo" to "Change and save photo", "delete_photo" to "Delete photo", "photo_saved" to "Photo saved in SmartTools.", "photo_save_failed" to "Could not save the photo. Try another image.", "photo_deleted" to "Saved photo deleted.", "apply_wallpaper" to "Apply selected 3D clock as Live Wallpaper", "check_wallpaper" to "Check wallpaper status", "disable_wallpaper" to "Turn off applied clock wallpaper", "wallpaper_active" to "Status: SmartTools clock wallpaper is active.", "wallpaper_inactive" to "Status: SmartTools clock wallpaper is not active.", "wallpaper_disabled" to "Live Wallpaper turned off.", "wallpaper_disable_failed" to "Wallpaper could not be turned off. Choose the default wallpaper in Android Wallpaper settings.", "current_time_speak" to "Speak current time", "chime_off" to "Hourly time announcement is off.", "chime_permission" to "Allow exact alarms on the next screen to announce the time every hour.", "chime_enabled" to "Hourly time announcements are enabled.", "chime_disabled" to "Hourly time announcements are off.", "wallpaper_open_failed" to "Live Wallpaper settings could not be opened on this device.", "wallpaper_check_active" to "SmartTools clock wallpaper is active.", "wallpaper_check_inactive" to "SmartTools clock wallpaper is not active.", "analog" to "Analog", "digital" to "Digital", "hourly_announce" to "Announce time every hour", "photo_dial_note" to "Your selected photo fills the wallpaper behind the 3D clock.", "photo_gesture_note" to "Pinch with two fingers to zoom and drag with one finger · ", "clock_face_note" to "Each theme shows 1–12 numerals, three hands, digital time and date.", "live_wallpaper_note" to "In Android wallpaper preview, choose Set wallpaper → Home screen and lock screen if offered. Lock-screen live wallpaper support depends on your phone maker; PIN/password security stays controlled by Android.", "scientific_note" to "Scientific calculator: +, −, ×, ÷, powers, brackets, percent, square root, sin, cos and tan (degrees). Calculation history is saved on this device.", "conversation_title" to "LIVE CONVERSATION", "conversation_subtitle" to "Speak in your language · hear the translation in the other language", "conversation_mode" to "Conversation", "single_mode" to "Single Translate", "swap" to "Swap languages", "translation_direction" to "Translation direction", "translate_send" to "Translate and send", "offline_translation_note" to "After the model downloads, supported language pairs may translate offline. Speech recognition and voice availability depend on the device. Nepali is not currently included in this ML Kit language list.", "translation_other_side" to "Translation · other language"),
-        "hi" to mapOf("ui_back" to "वापस", "ui_choose_language" to "ऐप की भाषा चुनें", "ui_search_languages" to "भाषाएँ खोजें", "ui_close" to "बंद करें", "calendar_system" to "कैलेंडर प्रणाली", "ui_copy" to "कॉपी", "ui_listen" to "सुनें", "person_a" to "व्यक्ति A", "person_b" to "व्यक्ति B", "type_or_speak" to "यहाँ लिखें या माइक दबाकर बोलें…", "calendar" to "कैलेंडर", "today" to "आज", "search_country" to "देश खोजें", "selected_date" to "चुनी हुई तारीख", "hour" to "घंटा", "minute" to "मिनट", "second" to "सेकंड", "speak_time" to "अभी का समय बोलें", "hourly_chime" to "हर घंटे समय सुनाएँ", "photo_clock" to "अपनी फोटो वाली घड़ी", "choose_theme" to "अपनी 3D घड़ी की थीम चुनें", "speak" to "बोलें", "translation" to "अनुवाद", "from_iso" to "से (ISO कोड)", "to_iso" to "तक (ISO कोड)", "search_language" to "भाषा खोजें", "text_to_translate" to "अनुवाद के लिए टेक्स्ट", "regional_calendar_description" to "वैश्विक छुट्टी निर्देशिका में उपलब्ध 200 से अधिक देशों में से चुनें। उपलब्ध राष्ट्रीय और क्षेत्रीय छुट्टियाँ दिखाई जाती हैं।", "calculator" to "कैलकुलेटर", "clock" to "स्मार्ट घड़ी", "tools" to "टूल्स", "settings" to "सेटिंग्स और गोपनीयता", "app_language" to "ऐप की भाषा", "text_size" to "टेक्स्ट का आकार", "privacy" to "गोपनीयता", "about" to "SmartTools के बारे में", "done" to "पूरा", "your_tools" to "आपके रोज़ के टूल्स,\\nएक ही जगह", "features" to "कैलेंडर • घड़ी • कैलकुलेटर • कम्पास • अनुवाद", "fast_simple" to "तेज़ • आसान • ऑफलाइन तैयार", "history" to "गणना का इतिहास", "clear" to "साफ़ करें", "currency" to "मुद्रा कन्वर्टर", "amount" to "राशि", "convert" to "बदलें", "translator" to "अनुवादक", "regional_calendar" to "क्षेत्रीय कैलेंडर", "world" to "विश्व घड़ी", "world_sub" to "दुनिया के शहरों का स्थानीय समय", "show_less" to "कम शहर दिखाएँ", "show_all" to "सभी शहर दिखाएँ", "world_note" to "फोन की घड़ी और टाइमज़ोन से चलता है; ऑफलाइन भी काम करता है।", "direction" to "दिशा खोजक", "direction_sub" to "मंज़िल चुनें · दिशा और दूरी देखें", "saved_places" to "फोन में सेव की गई जगहें", "location_permission" to "वर्तमान जगह, दिशा और दूरी के लिए लोकेशन अनुमति दें।", "stop_gps" to "GPS बंद करें", "start_gps" to "GPS शुरू करें", "refresh" to "रीफ्रेश", "destination_hint" to "कहाँ जाना है? शहर / जगह खोजें", "offline_places" to "ऑफलाइन उपलब्ध जगहें", "selected" to "चुना गया", "save_place" to "इस जगह को फोन में सेव करें", "waiting_direction" to "दिशा की प्रतीक्षा…", "need_gps" to "दूरी के लिए GPS लोकेशन चाहिए", "waiting_signal" to "कम्पास / GPS सिग्नल की प्रतीक्षा", "compass_note" to "यह सीधी दूरी और कम्पास दिशा है, सड़क का रास्ता नहीं। फोन समतल रखें और कम्पास कैलिब्रेट करें।", "open_map" to "मैप में रास्ता खोलें", "no_sensor" to "इस फोन में कम्पास सेंसर उपलब्ध नहीं है; GPS दिशा और दूरी फिर भी दिख सकती है।", "calculator_lab" to "प्रोफेशनल कैलकुलेटर लैब", "calculator_sub" to "साइंटिफिक • इंजीनियरिंग • आँकड़े • तारीख और जन्मदिन", "scientific" to "एडवांस साइंटिफिक एक्सप्रेशन", "expression" to "एक्सप्रेशन", "calculate" to "गणना करें", "unit_converter" to "इंजीनियरिंग यूनिट कन्वर्टर", "value" to "मान", "convert_units" to "इकाई बदलें", "statistics" to "आँकड़े और डेटा विश्लेषण", "numbers_hint" to "अल्पविराम या स्पेस से अलग संख्याएँ", "analyze" to "विश्लेषण करें", "birthday_calc" to "तारीख, उम्र और जन्मदिन का दिन", "birth_date" to "जन्म तिथि", "calculate_age" to "उम्र और जन्मदिन निकालें", "calendar_reminders" to "कैलेंडर कार्यक्रम", "reminder_hint" to "चुनी तारीख के लिए फोन में रिमाइंडर सेट करें। इंटरनेट नहीं चाहिए।", "reminder_name" to "रिमाइंडर का नाम", "reminder_time" to "समय (24-hour HH:mm)", "save_reminder" to "रिमाइंडर सेव करें", "saved_reminders" to "सेव किए गए रिमाइंडर", "birthday_events" to "व्यक्तिगत जन्मदिन", "birthday_sub" to "इस डिवाइस पर जन्मदिन सेव करें और अगली तारीख देखें।", "person_name" to "व्यक्ति का नाम", "birth_date_format" to "जन्म तिथि (YYYY-MM-DD)", "save_birthday" to "जन्मदिन सेव करें", "no_birthdays" to "अभी कोई जन्मदिन सेव नहीं है।", "birthday_today" to "आज जन्मदिन है!", "person_name" to "व्यक्ति का नाम", "bearing_note" to "मंज़िल का कोण: {bearing}° · फोन घुमाने पर तीर दिशा बदलेगा", "engineering_tab" to "इंजीनियरिंग", "statistics_tab" to "आँकड़े", "date_tab" to "तारीख", "category" to "श्रेणी", "from" to "से", "to" to "तक", "functions_note" to "साइंटिफिक फ़ंक्शन; त्रिकोणमिति डिग्री में है।", "birth_format_note" to "जन्म तिथि YYYY-MM-DD प्रारूप में लिखें।", "calendar_language" to "कैलेंडर की भाषा", "calendar_language_note" to "कैलेंडर के लेबल बदलने के लिए Calendar टैब के ऊपर भाषा चुनें।", "daily_rates" to "दैनिक संदर्भ दरें · 24 घंटे कैश", "regional_description" to "स्रोत में उपलब्ध सार्वजनिक, बैंक, स्कूल और क्षेत्रीय छुट्टियाँ दिखाई जाती हैं।", "reminder_date_label" to "तारीख:", "reminder_permission_note" to "रिमाइंडर सेव हुआ, लेकिन नोटिफिकेशन अनुमति बंद है। सेटिंग्स में अनुमति दें।", "reminder_saved_status" to "रिमाइंडर इस फोन में सेव और शेड्यूल हो गया।", "reminder_failed_status" to "समय बीत चुका है या रिमाइंडर सेव नहीं हो पाया।", "reminder_name_required" to "रिमाइंडर का नाम लिखें।", "reminder_time_format" to "समय HH:mm में लिखें, जैसे 09:30।", "reminder_future_required" to "भविष्य की तारीख और समय चुनें।", "reminder_deleted_status" to "रिमाइंडर हटा दिया गया।", "reminder_delete_action" to "रिमाइंडर हटाएँ", "reminder_device_note" to "रिमाइंडर फोन में लोकल सेव होते हैं। फोन बंद होने पर अलार्म नहीं बजेगा; चालू होने पर बाकी रिमाइंडर फिर शेड्यूल होंगे।", "birthday_name_required" to "नाम लिखें।", "birthday_date_invalid" to "YYYY-MM-DD प्रारूप में सही पिछली तारीख लिखें।", "birthday_duplicate" to "यह जन्मदिन पहले से सेव है।", "birthday_born" to "जन्म:", "birthday_next" to "अगला:", "birthday_in_days" to "{days} दिनों में", "birthday_delete" to "जन्मदिन हटाएँ", "birthday_device_note" to "जन्मदिन का डेटा इसी डिवाइस पर रहता है। आने वाली तारीखें ऐप में दिखती हैं; सिस्टम नोटिफिकेशन चालू नहीं हैं।", "listen" to "सुनें", "online" to "ऑनलाइन", "offline" to "ऑफलाइन", "location_wait" to "लोकेशन की प्रतीक्षा…", "offline_search_hint" to "ऑफलाइन शहर सूची से जगह चुनें या ऑनलाइन खोजें।", "location_granted" to "लोकेशन अनुमति मिल गई। GPS शुरू किया जा रहा है।", "location_denied" to "दिशा और दूरी के लिए लोकेशन अनुमति जरूरी है।", "location_permission_missing" to "लोकेशन अनुमति नहीं मिली।", "location_service_missing" to "इस डिवाइस पर लोकेशन सेवा उपलब्ध नहीं है।", "location_enable_phone" to "फोन की लोकेशन चालू करें; सटीक GPS के लिए Precise Location दें।", "last_location" to "पिछली लोकेशन मिली · नए GPS Fix की प्रतीक्षा…", "gps_fix" to "GPS Fix खोज रहे हैं… बेहतर सिग्नल के लिए खुले आसमान में जाएँ।", "gps_disabled" to "GPS बंद है · बैटरी बचाने के लिए लोकेशन अपडेट रुके हैं।", "gps_stale" to "30 सेकंड से GPS अपडेट नहीं मिला · दिखाई गई लोकेशन पुरानी हो सकती है।", "searching_location" to "नई GPS लोकेशन खोजी जा रही है…", "saved_place_selected" to "फोन में सेव की गई जगह चुनी गई।", "destination_selected" to "मंज़िल चुनी गई: {place}", "destination_compass" to "मंज़िल चुनी गई · कम्पास अब उसी दिशा का संकेत देगा।", "place_not_found" to "जगह नहीं मिली। नाम जाँचें या इंटरनेट चालू करें।", "online_search_unavailable" to "ऑनलाइन खोज उपलब्ध नहीं। इंटरनेट जाँचें या ऑफलाइन जगह चुनें।", "offline_place_selected" to "ऑफलाइन जगह चुनी गई: {place}", "place_saved" to "जगह इस फोन में सेव हो गई।", "place_save_failed" to "जगह सेव नहीं हो पाई।", "destination_label" to "मंज़िल:", "gps_source_good" to "{source} अच्छा · सटीकता लगभग ±{accuracy} मीटर", "gps_source_medium" to "{source} मध्यम · सटीकता लगभग ±{accuracy} मीटर", "gps_source_weak" to "{source} कमजोर · सटीकता लगभग ±{accuracy} मीटर", "clock_design" to "घड़ी का डिज़ाइन और फोटो", "clock_studio_title" to "3D घड़ी स्टूडियो", "theme_gold" to "गोल्ड", "theme_silver" to "सिल्वर", "theme_neon" to "नियॉन", "theme_classic" to "क्लासिक", "theme_midnight" to "मिडनाइट", "theme_sport" to "स्पोर्ट", "clock_design_note" to "फोटो, घड़ी का प्रकार और थीम एक साथ सेव करें।", "photo_edit_lock" to "फोटो एडिट पूरा करें · लॉक करें", "photo_edit_unlock" to "फोटो की जगह / ज़ूम बदलें", "photo_edit_active" to "एडिट मोड चालू है: फोटो खिसकाएँ या दो उँगलियों से ज़ूम करें। पूरा होने पर लॉक करें।", "photo_locked" to "फोटो लॉक है। सामान्य इस्तेमाल में यह नहीं हिलेगी।", "reset_photo" to "फोटो का ज़ूम / जगह रीसेट करें", "no_photo" to "अभी कोई फोटो नहीं चुनी गई", "pick_photo" to "गैलरी से फोटो चुनें और सेव करें", "change_photo" to "फोटो बदलें और सेव करें", "delete_photo" to "फोटो हटाएँ", "photo_saved" to "फोटो SmartTools में सेव हो गई है।", "photo_save_failed" to "फोटो सेव नहीं हो पाई। दूसरी फोटो चुनकर देखें।", "photo_deleted" to "सेव की गई फोटो हटा दी गई।", "apply_wallpaper" to "चुनी हुई 3D घड़ी को Live Wallpaper बनाएँ", "check_wallpaper" to "वॉलपेपर की स्थिति जाँचें", "disable_wallpaper" to "लागू घड़ी वॉलपेपर बंद करें", "wallpaper_active" to "स्थिति: SmartTools घड़ी वॉलपेपर सक्रिय है।", "wallpaper_inactive" to "स्थिति: SmartTools घड़ी वॉलपेपर सक्रिय नहीं है।", "wallpaper_disabled" to "Live Wallpaper बंद कर दिया गया।", "wallpaper_disable_failed" to "वॉलपेपर बंद नहीं हुआ। Android Wallpaper सेटिंग से Default wallpaper चुनें।", "current_time_speak" to "अभी का समय बोलें", "chime_off" to "हर घंटे समय बोलने का विकल्प बंद है।", "chime_permission" to "हर घंटे समय सुनाने के लिए अगली स्क्रीन पर सटीक अलार्म की अनुमति दें।", "chime_enabled" to "हर अगले घंटे समय बोलने की सुविधा चालू है।", "chime_disabled" to "हर घंटे समय बोलने का विकल्प बंद है।", "wallpaper_open_failed" to "इस डिवाइस पर Live Wallpaper सेटिंग नहीं खुल पाई।", "wallpaper_check_active" to "SmartTools घड़ी वॉलपेपर सक्रिय है।", "wallpaper_check_inactive" to "SmartTools घड़ी वॉलपेपर अभी सक्रिय नहीं है।", "analog" to "एनालॉग", "digital" to "डिजिटल", "hourly_announce" to "हर घंटे समय सुनाएँ", "photo_dial_note" to "आपकी चुनी हुई फोटो पूरी स्क्रीन पर 3D घड़ी के पीछे वॉलपेपर में दिखेगी।", "photo_gesture_note" to "दो उँगलियों से ज़ूम करें और एक उँगली से फोटो खिसकाएँ · ", "clock_face_note" to "हर थीम में 1–12 अंक, तीनों सुइयाँ, डिजिटल समय और तारीख दिखेगी।", "live_wallpaper_note" to "Live Wallpaper होम स्क्रीन पर चलता है। फोन पूरी तरह बंद होने पर घड़ी नहीं चलती; लॉक स्क्रीन पर दिखना डिवाइस सपोर्ट पर निर्भर है।", "scientific_note" to "साइंटिफिक कैलकुलेटर: जोड़, घटाव, गुणा, भाग, पावर, ब्रैकेट, प्रतिशत, वर्गमूल, sin, cos और tan (डिग्री)। हिस्ट्री इसी डिवाइस पर सेव होती है।", "conversation_title" to "लाइव बातचीत", "conversation_subtitle" to "अपनी भाषा में बोलें · दूसरी भाषा में अनुवाद सुनें", "conversation_mode" to "बातचीत", "single_mode" to "एकल अनुवाद", "swap" to "भाषाएँ बदलें", "translation_direction" to "अनुवाद की दिशा", "translate_send" to "अनुवाद करके भेजें", "offline_translation_note" to "मॉडल डाउनलोड होने के बाद समर्थित भाषा-जोड़े ऑफलाइन अनुवाद कर सकते हैं। Speech recognition और आवाज़ डिवाइस पर निर्भर हैं। Nepali इस ML Kit सूची में शामिल नहीं है।", "translation_other_side" to "अनुवाद · दूसरी भाषा"),
-        "ne" to mapOf("ui_back" to "पछाडि", "ui_choose_language" to "एपको भाषा छान्नुहोस्", "ui_search_languages" to "भाषा खोज्नुहोस्", "ui_close" to "बन्द गर्नुहोस्", "calendar_system" to "पात्रो प्रणाली", "ui_copy" to "प्रतिलिपि", "ui_listen" to "सुन्नुहोस्", "person_a" to "व्यक्ति A", "person_b" to "व्यक्ति B", "type_or_speak" to "यहाँ लेख्नुहोस् वा माइक थिचेर बोल्नुहोस्…", "calendar" to "पात्रो", "today" to "आज", "search_country" to "देश खोज्नुहोस्", "selected_date" to "छानिएको मिति", "hour" to "घण्टा", "minute" to "मिनेट", "second" to "सेकेन्ड", "speak_time" to "अहिलेको समय बोल्नुहोस्", "hourly_chime" to "हरेक घण्टा समय सुनाउनुहोस्", "photo_clock" to "आफ्नो फोटोको घडी", "choose_theme" to "आफ्नो 3D घडीको थिम छान्नुहोस्", "speak" to "बोल्नुहोस्", "translation" to "अनुवाद", "from_iso" to "बाट (ISO कोड)", "to_iso" to "सम्म (ISO कोड)", "search_language" to "भाषा खोज्नुहोस्", "text_to_translate" to "अनुवाद गर्ने पाठ", "regional_calendar_description" to "विश्वव्यापी बिदा निर्देशिकामा उपलब्ध २०० भन्दा बढी देशमध्ये छान्नुहोस्। उपलब्ध राष्ट्रिय र क्षेत्रीय बिदाहरू देखाइन्छन्।", "calculator" to "क्याल्कुलेटर", "clock" to "स्मार्ट घडी", "tools" to "उपकरण", "settings" to "सेटिङ र गोपनीयता", "app_language" to "एपको भाषा", "text_size" to "अक्षरको आकार", "privacy" to "गोपनीयता", "about" to "SmartTools बारेमा", "done" to "सम्पन्न", "your_tools" to "तपाईंका दैनिक उपकरण,\\nएउटै ठाउँमा", "features" to "पात्रो • घडी • क्याल्कुलेटर • कम्पास • अनुवाद", "fast_simple" to "छिटो • सरल • अफलाइन तयार", "history" to "गणनाको इतिहास", "clear" to "मेटाउनुहोस्", "currency" to "मुद्रा रूपान्तरण", "amount" to "रकम", "convert" to "रूपान्तरण", "translator" to "अनुवादक", "regional_calendar" to "क्षेत्रीय पात्रो", "world" to "विश्व घडी", "world_sub" to "विश्वका सहरहरूको स्थानीय समय", "show_less" to "थोरै सहर देखाउनुहोस्", "show_all" to "सबै सहर देखाउनुहोस्", "world_note" to "फोनको घडी र टाइमजोन प्रयोग गर्छ; अफलाइन पनि चल्छ।", "direction" to "दिशा खोजक", "direction_sub" to "गन्तव्य छान्नुहोस् · दिशा र दूरी हेर्नुहोस्", "saved_places" to "फोनमा सुरक्षित स्थानहरू", "location_permission" to "हालको स्थान, दिशा र दूरीका लागि लोकेसन अनुमति दिनुहोस्।", "stop_gps" to "GPS रोक्नुहोस्", "start_gps" to "GPS सुरु गर्नुहोस्", "refresh" to "ताजा गर्नुहोस्", "destination_hint" to "कहाँ जाने? सहर / स्थान खोज्नुहोस्", "offline_places" to "अफलाइन उपलब्ध स्थानहरू", "selected" to "छानिएको", "save_place" to "यो स्थान फोनमा सुरक्षित गर्नुहोस्", "waiting_direction" to "दिशा पर्खँदै…", "need_gps" to "दूरीका लागि GPS स्थान चाहिन्छ", "waiting_signal" to "कम्पास / GPS संकेत पर्खँदै", "compass_note" to "यो सीधा दूरी र कम्पास दिशा हो, सडक मार्ग होइन। फोन समतल राख्नुहोस् र कम्पास मिलाउनुहोस्।", "open_map" to "नक्सामा मार्ग खोल्नुहोस्", "no_sensor" to "यो फोनमा कम्पास सेन्सर छैन; GPS दिशा र दूरी देखिन सक्छ।", "calculator_lab" to "व्यावसायिक क्याल्कुलेटर ल्याब", "calculator_sub" to "वैज्ञानिक • इन्जिनियरिङ • तथ्याङ्क • मिति र जन्मदिन", "scientific" to "उन्नत वैज्ञानिक अभिव्यक्ति", "expression" to "अभिव्यक्ति", "calculate" to "गणना", "unit_converter" to "इन्जिनियरिङ एकाइ रूपान्तरण", "value" to "मान", "convert_units" to "एकाइ बदल्नुहोस्", "statistics" to "तथ्याङ्क विश्लेषण", "numbers_hint" to "अल्पविराम वा खाली ठाउँले छुट्याइएका सङ्ख्या", "analyze" to "विश्लेषण", "birthday_calc" to "मिति, उमेर र जन्मदिनको बार", "birth_date" to "जन्म मिति", "calculate_age" to "उमेर र जन्मदिन गणना", "calendar_reminders" to "पात्रो सम्झना", "reminder_hint" to "छानिएको मितिका लागि फोनमा सम्झना राख्नुहोस्। इन्टरनेट चाहिँदैन।", "reminder_name" to "सम्झनाको नाम", "reminder_time" to "समय (24-hour HH:mm)", "save_reminder" to "सम्झना सुरक्षित", "saved_reminders" to "सुरक्षित सम्झनाहरू", "birthday_events" to "जन्मदिन र व्यक्तिगत कार्यक्रम", "birthday_sub" to "यस उपकरणमा जन्मदिन सुरक्षित गरी अर्को मिति हेर्नुहोस्।", "person_name" to "व्यक्तिको नाम", "birth_date_format" to "जन्म मिति (YYYY-MM-DD)", "save_birthday" to "जन्मदिन सुरक्षित", "no_birthdays" to "अहिलेसम्म जन्मदिन सुरक्षित छैन।", "birthday_today" to "आज जन्मदिन!", "person_name" to "व्यक्तिको नाम", "bearing_note" to "गन्तव्य कोण: {bearing}° · फोन घुमाउँदा तीर बदलिन्छ", "engineering_tab" to "इन्जिनियरिङ", "statistics_tab" to "तथ्याङ्क", "date_tab" to "मिति", "category" to "श्रेणी", "from" to "बाट", "to" to "सम्म", "functions_note" to "वैज्ञानिक कार्यहरू; त्रिकोणमिति डिग्रीमा छ।", "birth_format_note" to "जन्ममिति YYYY-MM-DD ढाँचामा लेख्नुहोस्।", "calendar_language" to "पात्रोको भाषा", "calendar_language_note" to "पात्रोका लेबल बदल्न Calendar ट्याबमाथि भाषा छान्नुहोस्।", "daily_rates" to "दैनिक सन्दर्भ दर · २४ घण्टा क्यास", "regional_description" to "स्रोतमा उपलब्ध सार्वजनिक, बैंक, विद्यालय र क्षेत्रीय बिदाहरू देखाइन्छन्।", "reminder_date_label" to "मिति:", "reminder_permission_note" to "रिमाइन्डर सुरक्षित भयो, तर सूचना अनुमति बन्द छ। सेटिङमा अनुमति दिनुहोस्।", "reminder_saved_status" to "रिमाइन्डर फोनमा सुरक्षित र तालिकाबद्ध भयो।", "reminder_failed_status" to "समय बितिसक्यो वा रिमाइन्डर सुरक्षित हुन सकेन।", "reminder_name_required" to "रिमाइन्डरको नाम लेख्नुहोस्।", "reminder_time_format" to "समय HH:mm ढाँचामा लेख्नुहोस्, जस्तै 09:30।", "reminder_future_required" to "भविष्यको मिति र समय छान्नुहोस्।", "reminder_deleted_status" to "रिमाइन्डर हटाइयो।", "reminder_delete_action" to "रिमाइन्डर हटाउनुहोस्", "reminder_device_note" to "रिमाइन्डर फोनमै सुरक्षित हुन्छन्। फोन बन्द हुँदा अलार्म बज्दैन; फोन खुलेपछि बाँकी रिमाइन्डर फेरि तालिकाबद्ध हुन्छन्।", "birthday_name_required" to "नाम लेख्नुहोस्।", "birthday_date_invalid" to "YYYY-MM-DD ढाँचामा मान्य विगतको मिति लेख्नुहोस्।", "birthday_duplicate" to "यो जन्मदिन पहिले नै सुरक्षित छ।", "birthday_born" to "जन्म:", "birthday_next" to "अर्को:", "birthday_in_days" to "{days} दिनमा", "birthday_delete" to "जन्मदिन हटाउनुहोस्", "birthday_device_note" to "जन्मदिनको डेटा यही उपकरणमा रहन्छ। आगामी मितिहरू एपमा देखिन्छन्; सिस्टम सूचना सक्रिय छैन।", "listen" to "सुन्नुहोस्", "online" to "अनलाइन", "offline" to "अफलाइन", "location_wait" to "स्थान पर्खँदै…", "offline_search_hint" to "अफलाइन सहर सूचीबाट स्थान छान्नुहोस् वा अनलाइन खोज्नुहोस्।", "location_granted" to "स्थान अनुमति प्राप्त भयो। GPS सुरु हुँदैछ।", "location_denied" to "दिशा र दूरीका लागि स्थान अनुमति आवश्यक छ।", "location_permission_missing" to "स्थान अनुमति प्राप्त भएन।", "location_service_missing" to "यस उपकरणमा स्थान सेवा उपलब्ध छैन।", "location_enable_phone" to "फोनको Location खोल्नुहोस्; सही GPS का लागि Precise Location दिनुहोस्।", "last_location" to "अघिल्लो स्थान भेटियो · नयाँ GPS Fix पर्खँदै…", "gps_fix" to "GPS Fix खोज्दै… राम्रो संकेतका लागि खुला आकाशमुनि जानुहोस्।", "gps_disabled" to "GPS बन्द छ · ब्याट्री बचाउन स्थान अपडेट रोकिएको छ।", "gps_stale" to "३० सेकेन्डदेखि GPS अपडेट छैन · देखाइएको स्थान पुरानो हुन सक्छ।", "searching_location" to "नयाँ GPS स्थान खोजिँदै…", "saved_place_selected" to "फोनमा सुरक्षित स्थान छानियो।", "destination_selected" to "गन्तव्य छानियो: {place}", "destination_compass" to "गन्तव्य छानियो · कम्पासले अब त्यही दिशा देखाउँछ।", "place_not_found" to "स्थान भेटिएन। नाम जाँच्नुहोस् वा इन्टरनेट खोल्नुहोस्।", "online_search_unavailable" to "अनलाइन खोज उपलब्ध छैन। इन्टरनेट जाँच्नुहोस् वा अफलाइन स्थान छान्नुहोस्।", "offline_place_selected" to "अफलाइन स्थान छानियो: {place}", "place_saved" to "स्थान फोनमा सुरक्षित भयो।", "place_save_failed" to "स्थान सुरक्षित गर्न सकिएन।", "destination_label" to "गन्तव्य:", "gps_source_good" to "{source} राम्रो · शुद्धता लगभग ±{accuracy} मिटर", "gps_source_medium" to "{source} मध्यम · शुद्धता लगभग ±{accuracy} मिटर", "gps_source_weak" to "{source} कमजोर · शुद्धता लगभग ±{accuracy} मिटर", "clock_design" to "घडीको डिजाइन र फोटो", "clock_studio_title" to "3D घडी स्टुडियो", "theme_gold" to "गोल्ड", "theme_silver" to "सिल्भर", "theme_neon" to "नियोन", "theme_classic" to "क्लासिक", "theme_midnight" to "मिडनाइट", "theme_sport" to "स्पोर्ट", "clock_design_note" to "फोटो, घडीको प्रकार र थिम सँगै सेभ गर्नुहोस्।", "photo_edit_lock" to "फोटो सम्पादन पूरा · लक गर्नुहोस्", "photo_edit_unlock" to "फोटोको स्थान / जुम बदल्नुहोस्", "photo_edit_active" to "सम्पादन मोड चालु छ: फोटो सार्नुहोस् वा दुई औँलाले जुम गर्नुहोस्। सकिएपछि लक गर्नुहोस्।", "photo_locked" to "फोटो लक गरिएको छ। सामान्य प्रयोगमा यो सर्दैन।", "reset_photo" to "फोटोको जुम / स्थान रिसेट गर्नुहोस्", "no_photo" to "अहिलेसम्म फोटो छानिएको छैन", "pick_photo" to "ग्यालरीबाट फोटो छानेर सेभ गर्नुहोस्", "change_photo" to "फोटो बदल्नुहोस् र सेभ गर्नुहोस्", "delete_photo" to "फोटो हटाउनुहोस्", "photo_saved" to "फोटो SmartTools मा सेभ भयो।", "photo_save_failed" to "फोटो सेभ भएन। अर्को फोटो प्रयास गर्नुहोस्।", "photo_deleted" to "सेभ गरिएको फोटो हटाइयो।", "apply_wallpaper" to "छानिएको 3D घडीलाई Live Wallpaper बनाउनुहोस्", "check_wallpaper" to "वालपेपरको अवस्था जाँच्नुहोस्", "disable_wallpaper" to "लागू गरिएको घडी वालपेपर बन्द गर्नुहोस्", "wallpaper_active" to "अवस्था: SmartTools घडी वालपेपर सक्रिय छ।", "wallpaper_inactive" to "अवस्था: SmartTools घडी वालपेपर सक्रिय छैन।", "wallpaper_disabled" to "Live Wallpaper बन्द गरियो।", "wallpaper_disable_failed" to "वालपेपर बन्द भएन। Android Wallpaper सेटिङमा Default wallpaper छान्नुहोस्।", "current_time_speak" to "अहिलेको समय बोल्नुहोस्", "chime_off" to "हरेक घण्टा समय सुनाउने विकल्प बन्द छ।", "chime_permission" to "हरेक घण्टा समय सुनाउन अर्को स्क्रिनमा सही अलार्म अनुमति दिनुहोस्।", "chime_enabled" to "हरेक घण्टा समय सुनाउने सुविधा चालु छ।", "chime_disabled" to "हरेक घण्टा समय सुनाउने विकल्प बन्द छ।", "wallpaper_open_failed" to "यो उपकरणमा Live Wallpaper सेटिङ खुल्न सकेन।", "wallpaper_check_active" to "SmartTools घडी वालपेपर सक्रिय छ।", "wallpaper_check_inactive" to "SmartTools घडी वालपेपर सक्रिय छैन।", "analog" to "एनालग", "digital" to "डिजिटल", "hourly_announce" to "हरेक घण्टा समय सुनाउनुहोस्", "photo_dial_note" to "तपाईंले छानेको फोटो 3D घडीको पछाडि पूरै वालपेपरमा देखिन्छ।", "photo_gesture_note" to "दुई औँलाले जुम गर्नुहोस् र एक औँलाले फोटो सार्नुहोस् · ", "clock_face_note" to "हरेक थिममा १–१२ अंक, तीन सुई, डिजिटल समय र मिति देखिन्छ।", "live_wallpaper_note" to "Live Wallpaper होम स्क्रिनमा चल्छ। फोन पूर्ण बन्द हुँदा घडी चल्दैन; लक स्क्रिनमा देखिनु उपकरणको समर्थनमा निर्भर हुन्छ।", "scientific_note" to "वैज्ञानिक क्याल्कुलेटर: जोड, घटाउ, गुणा, भाग, घात, कोष्ठक, प्रतिशत, वर्गमूल, sin, cos र tan (डिग्री)। इतिहास यही उपकरणमा सुरक्षित हुन्छ।", "conversation_title" to "प्रत्यक्ष कुराकानी", "conversation_subtitle" to "आफ्नो भाषामा बोल्नुहोस् · अर्को भाषामा अनुवाद सुन्नुहोस्", "conversation_mode" to "कुराकानी", "single_mode" to "एकल अनुवाद", "swap" to "भाषा साट्नुहोस्", "translation_direction" to "अनुवाद दिशा", "translate_send" to "अनुवाद गरेर पठाउनुहोस्", "offline_translation_note" to "मोडेल डाउनलोड भएपछि समर्थित भाषा जोडी अफलाइन अनुवाद हुन सक्छन्। Speech recognition र आवाज उपकरणमा निर्भर हुन्छ। Nepali ML Kit सूचीमा छैन।", "translation_other_side" to "अनुवाद · अर्को भाषा"),
+        "hi" to mapOf("ui_back" to "वापस", "ui_choose_language" to "ऐप की भाषा चुनें", "ui_search_languages" to "भाषाएँ खोजें", "ui_close" to "बंद करें", "calendar_system" to "कैलेंडर प्रणाली", "ui_copy" to "कॉपी", "ui_listen" to "सुनें", "person_a" to "व्यक्ति A", "person_b" to "व्यक्ति B", "type_or_speak" to "यहाँ लिखें या माइक दबाकर बोलें…", "calendar" to "कैलेंडर", "today" to "आज", "search_country" to "देश खोजें", "selected_date" to "चुनी हुई तारीख", "hour" to "घंटा", "minute" to "मिनट", "second" to "सेकंड", "speak_time" to "अभी का समय बोलें", "hourly_chime" to "हर घंटे समय सुनाएँ", "photo_clock" to "अपनी फोटो वाली घड़ी", "choose_theme" to "अपनी 3D घड़ी की थीम चुनें", "speak" to "बोलें", "translation" to "अनुवाद", "from_iso" to "से (ISO कोड)", "to_iso" to "तक (ISO कोड)", "search_language" to "भाषा खोजें", "text_to_translate" to "अनुवाद के लिए टेक्स्ट", "regional_calendar_description" to "वैश्विक छुट्टी निर्देशिका में उपलब्ध 200 से अधिक देशों में से चुनें। उपलब्ध राष्ट्रीय और क्षेत्रीय छुट्टियाँ दिखाई जाती हैं।", "calculator" to "कैलकुलेटर", "clock" to "स्मार्ट घड़ी", "tools" to "टूल्स", "settings" to "सेटिंग्स और गोपनीयता", "app_language" to "ऐप की भाषा", "text_size" to "टेक्स्ट का आकार", "privacy" to "गोपनीयता", "about" to "SmartTools के बारे में", "done" to "पूरा", "your_tools" to "आपके रोज़ के टूल्स,\\nएक ही जगह", "features" to "कैलेंडर • घड़ी • कैलकुलेटर • कम्पास • अनुवाद", "fast_simple" to "तेज़ • आसान • ऑफलाइन तैयार", "history" to "गणना का इतिहास", "clear" to "साफ़ करें", "currency" to "मुद्रा कन्वर्टर", "amount" to "राशि", "convert" to "बदलें", "translator" to "अनुवादक", "regional_calendar" to "क्षेत्रीय कैलेंडर", "world" to "विश्व घड़ी", "world_sub" to "दुनिया के शहरों का स्थानीय समय", "show_less" to "कम शहर दिखाएँ", "show_all" to "सभी शहर दिखाएँ", "world_note" to "फोन की घड़ी और टाइमज़ोन से चलता है; ऑफलाइन भी काम करता है।", "direction" to "दिशा खोजक", "direction_sub" to "मंज़िल चुनें · दिशा और दूरी देखें", "saved_places" to "फोन में सेव की गई जगहें", "location_permission" to "वर्तमान जगह, दिशा और दूरी के लिए लोकेशन अनुमति दें।", "stop_gps" to "GPS बंद करें", "start_gps" to "GPS शुरू करें", "refresh" to "रीफ्रेश", "destination_hint" to "कहाँ जाना है? शहर / जगह खोजें", "offline_places" to "ऑफलाइन उपलब्ध जगहें", "selected" to "चुना गया", "save_place" to "इस जगह को फोन में सेव करें", "waiting_direction" to "दिशा की प्रतीक्षा…", "need_gps" to "दूरी के लिए GPS लोकेशन चाहिए", "waiting_signal" to "कम्पास / GPS सिग्नल की प्रतीक्षा", "compass_note" to "यह सीधी दूरी और कम्पास दिशा है, सड़क का रास्ता नहीं। फोन समतल रखें और कम्पास कैलिब्रेट करें।", "open_map" to "मैप में रास्ता खोलें", "no_sensor" to "इस फोन में कम्पास सेंसर उपलब्ध नहीं है; GPS दिशा और दूरी फिर भी दिख सकती है।", "calculator_lab" to "प्रोफेशनल कैलकुलेटर लैब", "calculator_sub" to "साइंटिफिक • इंजीनियरिंग • आँकड़े • तारीख और जन्मदिन", "scientific" to "एडवांस साइंटिफिक एक्सप्रेशन", "expression" to "एक्सप्रेशन", "calculate" to "गणना करें", "unit_converter" to "इंजीनियरिंग यूनिट कन्वर्टर", "value" to "मान", "convert_units" to "इकाई बदलें", "statistics" to "आँकड़े और डेटा विश्लेषण", "numbers_hint" to "अल्पविराम या स्पेस से अलग संख्याएँ", "analyze" to "विश्लेषण करें", "birthday_calc" to "तारीख, उम्र और जन्मदिन का दिन", "birth_date" to "जन्म तिथि", "calculate_age" to "उम्र और जन्मदिन निकालें", "calendar_reminders" to "कैलेंडर कार्यक्रम", "reminder_hint" to "चुनी तारीख के लिए फोन में रिमाइंडर सेट करें। इंटरनेट नहीं चाहिए।", "reminder_name" to "रिमाइंडर का नाम", "reminder_time" to "समय (24-hour HH:mm)", "save_reminder" to "रिमाइंडर सेव करें", "saved_reminders" to "सेव किए गए रिमाइंडर", "birthday_events" to "व्यक्तिगत जन्मदिन", "birthday_sub" to "इस डिवाइस पर जन्मदिन सेव करें और अगली तारीख देखें।", "person_name" to "व्यक्ति का नाम", "birth_date_format" to "जन्म तिथि (YYYY-MM-DD)", "save_birthday" to "जन्मदिन सेव करें", "no_birthdays" to "अभी कोई जन्मदिन सेव नहीं है।", "birthday_today" to "आज जन्मदिन है!", "person_name" to "व्यक्ति का नाम", "bearing_note" to "मंज़िल का कोण: {bearing}° · फोन घुमाने पर तीर दिशा बदलेगा", "engineering_tab" to "इंजीनियरिंग", "statistics_tab" to "आँकड़े", "date_tab" to "तारीख", "category" to "श्रेणी", "from" to "से", "to" to "तक", "functions_note" to "साइंटिफिक फ़ंक्शन; त्रिकोणमिति डिग्री में है।", "birth_format_note" to "जन्म तिथि YYYY-MM-DD प्रारूप में लिखें।", "calendar_language" to "कैलेंडर की भाषा", "calendar_language_note" to "कैलेंडर के लेबल बदलने के लिए Calendar टैब के ऊपर भाषा चुनें।", "daily_rates" to "दैनिक संदर्भ दरें · 24 घंटे कैश", "regional_description" to "स्रोत में उपलब्ध सार्वजनिक, बैंक, स्कूल और क्षेत्रीय छुट्टियाँ दिखाई जाती हैं।", "reminder_date_label" to "तारीख:", "reminder_permission_note" to "रिमाइंडर सेव हुआ, लेकिन नोटिफिकेशन अनुमति बंद है। सेटिंग्स में अनुमति दें।", "reminder_saved_status" to "रिमाइंडर इस फोन में सेव और शेड्यूल हो गया।", "reminder_failed_status" to "समय बीत चुका है या रिमाइंडर सेव नहीं हो पाया।", "reminder_name_required" to "रिमाइंडर का नाम लिखें।", "reminder_time_format" to "समय HH:mm में लिखें, जैसे 09:30।", "reminder_future_required" to "भविष्य की तारीख और समय चुनें।", "reminder_deleted_status" to "रिमाइंडर हटा दिया गया।", "reminder_delete_action" to "रिमाइंडर हटाएँ", "reminder_device_note" to "रिमाइंडर फोन में लोकल सेव होते हैं। फोन बंद होने पर अलार्म नहीं बजेगा; चालू होने पर बाकी रिमाइंडर फिर शेड्यूल होंगे।", "birthday_name_required" to "नाम लिखें।", "birthday_date_invalid" to "YYYY-MM-DD प्रारूप में सही पिछली तारीख लिखें।", "birthday_duplicate" to "यह जन्मदिन पहले से सेव है।", "birthday_born" to "जन्म:", "birthday_next" to "अगला:", "birthday_in_days" to "{days} दिनों में", "birthday_delete" to "जन्मदिन हटाएँ", "birthday_device_note" to "जन्मदिन का डेटा इसी डिवाइस पर रहता है। आने वाली तारीखें ऐप में दिखती हैं; सिस्टम नोटिफिकेशन चालू नहीं हैं।", "listen" to "सुनें", "online" to "ऑनलाइन", "offline" to "ऑफलाइन", "location_wait" to "लोकेशन की प्रतीक्षा…", "offline_search_hint" to "ऑफलाइन शहर सूची से जगह चुनें या ऑनलाइन खोजें।", "location_granted" to "लोकेशन अनुमति मिल गई। GPS शुरू किया जा रहा है।", "location_denied" to "दिशा और दूरी के लिए लोकेशन अनुमति जरूरी है।", "location_permission_missing" to "लोकेशन अनुमति नहीं मिली।", "location_service_missing" to "इस डिवाइस पर लोकेशन सेवा उपलब्ध नहीं है।", "location_enable_phone" to "फोन की लोकेशन चालू करें; सटीक GPS के लिए Precise Location दें।", "last_location" to "पिछली लोकेशन मिली · नए GPS Fix की प्रतीक्षा…", "gps_fix" to "GPS Fix खोज रहे हैं… बेहतर सिग्नल के लिए खुले आसमान में जाएँ।", "gps_disabled" to "GPS बंद है · बैटरी बचाने के लिए लोकेशन अपडेट रुके हैं।", "gps_stale" to "30 सेकंड से GPS अपडेट नहीं मिला · दिखाई गई लोकेशन पुरानी हो सकती है।", "searching_location" to "नई GPS लोकेशन खोजी जा रही है…", "saved_place_selected" to "फोन में सेव की गई जगह चुनी गई।", "destination_selected" to "मंज़िल चुनी गई: {place}", "destination_compass" to "मंज़िल चुनी गई · कम्पास अब उसी दिशा का संकेत देगा।", "place_not_found" to "जगह नहीं मिली। नाम जाँचें या इंटरनेट चालू करें।", "online_search_unavailable" to "ऑनलाइन खोज उपलब्ध नहीं। इंटरनेट जाँचें या ऑफलाइन जगह चुनें।", "offline_place_selected" to "ऑफलाइन जगह चुनी गई: {place}", "place_saved" to "जगह इस फोन में सेव हो गई।", "place_save_failed" to "जगह सेव नहीं हो पाई।", "destination_label" to "मंज़िल:", "gps_source_good" to "{source} अच्छा · सटीकता लगभग ±{accuracy} मीटर", "gps_source_medium" to "{source} मध्यम · सटीकता लगभग ±{accuracy} मीटर", "gps_source_weak" to "{source} कमजोर · सटीकता लगभग ±{accuracy} मीटर", "clock_design" to "घड़ी का डिज़ाइन और फोटो", "clock_studio_title" to "3D घड़ी स्टूडियो", "theme_gold" to "गोल्ड", "theme_silver" to "सिल्वर", "theme_neon" to "नियॉन", "theme_classic" to "क्लासिक", "theme_midnight" to "मिडनाइट", "theme_sport" to "स्पोर्ट", "clock_design_note" to "फोटो, घड़ी का प्रकार और थीम एक साथ सेव करें।", "photo_edit_lock" to "फोटो एडिट पूरा करें · लॉक करें", "photo_edit_unlock" to "फोटो की जगह / ज़ूम बदलें", "photo_edit_active" to "एडिट मोड चालू है: फोटो खिसकाएँ या दो उँगलियों से ज़ूम करें। पूरा होने पर लॉक करें।", "photo_locked" to "फोटो लॉक है। सामान्य इस्तेमाल में यह नहीं हिलेगी।", "reset_photo" to "फोटो का ज़ूम / जगह रीसेट करें", "no_photo" to "अभी कोई फोटो नहीं चुनी गई", "pick_photo" to "गैलरी से फोटो चुनें और सेव करें", "change_photo" to "फोटो बदलें और सेव करें", "delete_photo" to "फोटो हटाएँ", "photo_saved" to "फोटो SmartTools में सेव हो गई है।", "photo_save_failed" to "फोटो सेव नहीं हो पाई। दूसरी फोटो चुनकर देखें।", "photo_deleted" to "सेव की गई फोटो हटा दी गई।", "apply_wallpaper" to "चुनी हुई 3D घड़ी को Live Wallpaper बनाएँ", "check_wallpaper" to "वॉलपेपर की स्थिति", "disable_wallpaper" to "लागू घड़ी वॉलपेपर बंद करें", "wallpaper_active" to "स्थिति: SmartTools घड़ी वॉलपेपर सक्रिय है।", "wallpaper_inactive" to "स्थिति: SmartTools घड़ी वॉलपेपर सक्रिय नहीं है।", "wallpaper_disabled" to "Live Wallpaper बंद कर दिया गया।", "wallpaper_disable_failed" to "वॉलपेपर बंद नहीं हुआ। Android Wallpaper सेटिंग से Default wallpaper चुनें।", "current_time_speak" to "अभी का समय बोलें", "chime_off" to "हर घंटे समय बोलने का विकल्प बंद है।", "chime_permission" to "हर घंटे समय सुनाने के लिए अगली स्क्रीन पर सटीक अलार्म की अनुमति दें।", "chime_enabled" to "हर अगले घंटे समय बोलने की सुविधा चालू है।", "chime_disabled" to "हर घंटे समय बोलने का विकल्प बंद है।", "wallpaper_open_failed" to "इस डिवाइस पर Live Wallpaper सेटिंग नहीं खुल पाई।", "wallpaper_check_active" to "SmartTools घड़ी वॉलपेपर सक्रिय है।", "wallpaper_check_inactive" to "SmartTools घड़ी वॉलपेपर अभी सक्रिय नहीं है।", "analog" to "एनालॉग", "digital" to "डिजिटल", "hourly_announce" to "हर घंटे समय सुनाएँ", "photo_dial_note" to "आपकी चुनी हुई फोटो पूरी स्क्रीन पर 3D घड़ी के पीछे वॉलपेपर में दिखेगी।", "photo_gesture_note" to "दो उँगलियों से ज़ूम करें और एक उँगली से फोटो खिसकाएँ · ", "clock_face_note" to "हर थीम में 1–12 अंक, तीनों सुइयाँ, डिजिटल समय और तारीख दिखेगी।", "live_wallpaper_note" to "Live Wallpaper होम स्क्रीन पर चलता है। फोन पूरी तरह बंद होने पर घड़ी नहीं चलती; लॉक स्क्रीन पर दिखना डिवाइस सपोर्ट पर निर्भर है।", "scientific_note" to "साइंटिफिक कैलकुलेटर: जोड़, घटाव, गुणा, भाग, पावर, ब्रैकेट, प्रतिशत, वर्गमूल, sin, cos और tan (डिग्री)। हिस्ट्री इसी डिवाइस पर सेव होती है।", "conversation_title" to "लाइव बातचीत", "conversation_subtitle" to "अपनी भाषा में बोलें · दूसरी भाषा में अनुवाद सुनें", "conversation_mode" to "बातचीत", "single_mode" to "एकल अनुवाद", "swap" to "भाषाएँ बदलें", "translation_direction" to "अनुवाद की दिशा", "translate_send" to "अनुवाद करके भेजें", "offline_translation_note" to "मॉडल डाउनलोड होने के बाद समर्थित भाषा-जोड़े ऑफलाइन अनुवाद कर सकते हैं। Speech recognition और आवाज़ डिवाइस पर निर्भर हैं। Nepali इस ML Kit सूची में शामिल नहीं है।", "translation_other_side" to "अनुवाद · दूसरी भाषा"),
+        "ne" to mapOf("ui_back" to "पछाडि", "ui_choose_language" to "एपको भाषा छान्नुहोस्", "ui_search_languages" to "भाषा खोज्नुहोस्", "ui_close" to "बन्द गर्नुहोस्", "calendar_system" to "पात्रो प्रणाली", "ui_copy" to "प्रतिलिपि", "ui_listen" to "सुन्नुहोस्", "person_a" to "व्यक्ति A", "person_b" to "व्यक्ति B", "type_or_speak" to "यहाँ लेख्नुहोस् वा माइक थिचेर बोल्नुहोस्…", "calendar" to "पात्रो", "today" to "आज", "search_country" to "देश खोज्नुहोस्", "selected_date" to "छानिएको मिति", "hour" to "घण्टा", "minute" to "मिनेट", "second" to "सेकेन्ड", "speak_time" to "अहिलेको समय बोल्नुहोस्", "hourly_chime" to "हरेक घण्टा समय सुनाउनुहोस्", "photo_clock" to "आफ्नो फोटोको घडी", "choose_theme" to "आफ्नो 3D घडीको थिम छान्नुहोस्", "speak" to "बोल्नुहोस्", "translation" to "अनुवाद", "from_iso" to "बाट (ISO कोड)", "to_iso" to "सम्म (ISO कोड)", "search_language" to "भाषा खोज्नुहोस्", "text_to_translate" to "अनुवाद गर्ने पाठ", "regional_calendar_description" to "विश्वव्यापी बिदा निर्देशिकामा उपलब्ध २०० भन्दा बढी देशमध्ये छान्नुहोस्। उपलब्ध राष्ट्रिय र क्षेत्रीय बिदाहरू देखाइन्छन्।", "calculator" to "क्याल्कुलेटर", "clock" to "स्मार्ट घडी", "tools" to "उपकरण", "settings" to "सेटिङ र गोपनीयता", "app_language" to "एपको भाषा", "text_size" to "अक्षरको आकार", "privacy" to "गोपनीयता", "about" to "SmartTools बारेमा", "done" to "सम्पन्न", "your_tools" to "तपाईंका दैनिक उपकरण,\\nएउटै ठाउँमा", "features" to "पात्रो • घडी • क्याल्कुलेटर • कम्पास • अनुवाद", "fast_simple" to "छिटो • सरल • अफलाइन तयार", "history" to "गणनाको इतिहास", "clear" to "मेटाउनुहोस्", "currency" to "मुद्रा रूपान्तरण", "amount" to "रकम", "convert" to "रूपान्तरण", "translator" to "अनुवादक", "regional_calendar" to "क्षेत्रीय पात्रो", "world" to "विश्व घडी", "world_sub" to "विश्वका सहरहरूको स्थानीय समय", "show_less" to "थोरै सहर देखाउनुहोस्", "show_all" to "सबै सहर देखाउनुहोस्", "world_note" to "फोनको घडी र टाइमजोन प्रयोग गर्छ; अफलाइन पनि चल्छ।", "direction" to "दिशा खोजक", "direction_sub" to "गन्तव्य छान्नुहोस् · दिशा र दूरी हेर्नुहोस्", "saved_places" to "फोनमा सुरक्षित स्थानहरू", "location_permission" to "हालको स्थान, दिशा र दूरीका लागि लोकेसन अनुमति दिनुहोस्।", "stop_gps" to "GPS रोक्नुहोस्", "start_gps" to "GPS सुरु गर्नुहोस्", "refresh" to "ताजा गर्नुहोस्", "destination_hint" to "कहाँ जाने? सहर / स्थान खोज्नुहोस्", "offline_places" to "अफलाइन उपलब्ध स्थानहरू", "selected" to "छानिएको", "save_place" to "यो स्थान फोनमा सुरक्षित गर्नुहोस्", "waiting_direction" to "दिशा पर्खँदै…", "need_gps" to "दूरीका लागि GPS स्थान चाहिन्छ", "waiting_signal" to "कम्पास / GPS संकेत पर्खँदै", "compass_note" to "यो सीधा दूरी र कम्पास दिशा हो, सडक मार्ग होइन। फोन समतल राख्नुहोस् र कम्पास मिलाउनुहोस्।", "open_map" to "नक्सामा मार्ग खोल्नुहोस्", "no_sensor" to "यो फोनमा कम्पास सेन्सर छैन; GPS दिशा र दूरी देखिन सक्छ।", "calculator_lab" to "व्यावसायिक क्याल्कुलेटर ल्याब", "calculator_sub" to "वैज्ञानिक • इन्जिनियरिङ • तथ्याङ्क • मिति र जन्मदिन", "scientific" to "उन्नत वैज्ञानिक अभिव्यक्ति", "expression" to "अभिव्यक्ति", "calculate" to "गणना", "unit_converter" to "इन्जिनियरिङ एकाइ रूपान्तरण", "value" to "मान", "convert_units" to "एकाइ बदल्नुहोस्", "statistics" to "तथ्याङ्क विश्लेषण", "numbers_hint" to "अल्पविराम वा खाली ठाउँले छुट्याइएका सङ्ख्या", "analyze" to "विश्लेषण", "birthday_calc" to "मिति, उमेर र जन्मदिनको बार", "birth_date" to "जन्म मिति", "calculate_age" to "उमेर र जन्मदिन गणना", "calendar_reminders" to "पात्रो सम्झना", "reminder_hint" to "छानिएको मितिका लागि फोनमा सम्झना राख्नुहोस्। इन्टरनेट चाहिँदैन।", "reminder_name" to "सम्झनाको नाम", "reminder_time" to "समय (24-hour HH:mm)", "save_reminder" to "सम्झना सुरक्षित", "saved_reminders" to "सुरक्षित सम्झनाहरू", "birthday_events" to "जन्मदिन र व्यक्तिगत कार्यक्रम", "birthday_sub" to "यस उपकरणमा जन्मदिन सुरक्षित गरी अर्को मिति हेर्नुहोस्।", "person_name" to "व्यक्तिको नाम", "birth_date_format" to "जन्म मिति (YYYY-MM-DD)", "save_birthday" to "जन्मदिन सुरक्षित", "no_birthdays" to "अहिलेसम्म जन्मदिन सुरक्षित छैन।", "birthday_today" to "आज जन्मदिन!", "person_name" to "व्यक्तिको नाम", "bearing_note" to "गन्तव्य कोण: {bearing}° · फोन घुमाउँदा तीर बदलिन्छ", "engineering_tab" to "इन्जिनियरिङ", "statistics_tab" to "तथ्याङ्क", "date_tab" to "मिति", "category" to "श्रेणी", "from" to "बाट", "to" to "सम्म", "functions_note" to "वैज्ञानिक कार्यहरू; त्रिकोणमिति डिग्रीमा छ।", "birth_format_note" to "जन्ममिति YYYY-MM-DD ढाँचामा लेख्नुहोस्।", "calendar_language" to "पात्रोको भाषा", "calendar_language_note" to "पात्रोका लेबल बदल्न Calendar ट्याबमाथि भाषा छान्नुहोस्।", "daily_rates" to "दैनिक सन्दर्भ दर · २४ घण्टा क्यास", "regional_description" to "स्रोतमा उपलब्ध सार्वजनिक, बैंक, विद्यालय र क्षेत्रीय बिदाहरू देखाइन्छन्।", "reminder_date_label" to "मिति:", "reminder_permission_note" to "रिमाइन्डर सुरक्षित भयो, तर सूचना अनुमति बन्द छ। सेटिङमा अनुमति दिनुहोस्।", "reminder_saved_status" to "रिमाइन्डर फोनमा सुरक्षित र तालिकाबद्ध भयो।", "reminder_failed_status" to "समय बितिसक्यो वा रिमाइन्डर सुरक्षित हुन सकेन।", "reminder_name_required" to "रिमाइन्डरको नाम लेख्नुहोस्।", "reminder_time_format" to "समय HH:mm ढाँचामा लेख्नुहोस्, जस्तै 09:30।", "reminder_future_required" to "भविष्यको मिति र समय छान्नुहोस्।", "reminder_deleted_status" to "रिमाइन्डर हटाइयो।", "reminder_delete_action" to "रिमाइन्डर हटाउनुहोस्", "reminder_device_note" to "रिमाइन्डर फोनमै सुरक्षित हुन्छन्। फोन बन्द हुँदा अलार्म बज्दैन; फोन खुलेपछि बाँकी रिमाइन्डर फेरि तालिकाबद्ध हुन्छन्।", "birthday_name_required" to "नाम लेख्नुहोस्।", "birthday_date_invalid" to "YYYY-MM-DD ढाँचामा मान्य विगतको मिति लेख्नुहोस्।", "birthday_duplicate" to "यो जन्मदिन पहिले नै सुरक्षित छ।", "birthday_born" to "जन्म:", "birthday_next" to "अर्को:", "birthday_in_days" to "{days} दिनमा", "birthday_delete" to "जन्मदिन हटाउनुहोस्", "birthday_device_note" to "जन्मदिनको डेटा यही उपकरणमा रहन्छ। आगामी मितिहरू एपमा देखिन्छन्; सिस्टम सूचना सक्रिय छैन।", "listen" to "सुन्नुहोस्", "online" to "अनलाइन", "offline" to "अफलाइन", "location_wait" to "स्थान पर्खँदै…", "offline_search_hint" to "अफलाइन सहर सूचीबाट स्थान छान्नुहोस् वा अनलाइन खोज्नुहोस्।", "location_granted" to "स्थान अनुमति प्राप्त भयो। GPS सुरु हुँदैछ।", "location_denied" to "दिशा र दूरीका लागि स्थान अनुमति आवश्यक छ।", "location_permission_missing" to "स्थान अनुमति प्राप्त भएन।", "location_service_missing" to "यस उपकरणमा स्थान सेवा उपलब्ध छैन।", "location_enable_phone" to "फोनको Location खोल्नुहोस्; सही GPS का लागि Precise Location दिनुहोस्।", "last_location" to "अघिल्लो स्थान भेटियो · नयाँ GPS Fix पर्खँदै…", "gps_fix" to "GPS Fix खोज्दै… राम्रो संकेतका लागि खुला आकाशमुनि जानुहोस्।", "gps_disabled" to "GPS बन्द छ · ब्याट्री बचाउन स्थान अपडेट रोकिएको छ।", "gps_stale" to "३० सेकेन्डदेखि GPS अपडेट छैन · देखाइएको स्थान पुरानो हुन सक्छ।", "searching_location" to "नयाँ GPS स्थान खोजिँदै…", "saved_place_selected" to "फोनमा सुरक्षित स्थान छानियो।", "destination_selected" to "गन्तव्य छानियो: {place}", "destination_compass" to "गन्तव्य छानियो · कम्पासले अब त्यही दिशा देखाउँछ।", "place_not_found" to "स्थान भेटिएन। नाम जाँच्नुहोस् वा इन्टरनेट खोल्नुहोस्।", "online_search_unavailable" to "अनलाइन खोज उपलब्ध छैन। इन्टरनेट जाँच्नुहोस् वा अफलाइन स्थान छान्नुहोस्।", "offline_place_selected" to "अफलाइन स्थान छानियो: {place}", "place_saved" to "स्थान फोनमा सुरक्षित भयो।", "place_save_failed" to "स्थान सुरक्षित गर्न सकिएन।", "destination_label" to "गन्तव्य:", "gps_source_good" to "{source} राम्रो · शुद्धता लगभग ±{accuracy} मिटर", "gps_source_medium" to "{source} मध्यम · शुद्धता लगभग ±{accuracy} मिटर", "gps_source_weak" to "{source} कमजोर · शुद्धता लगभग ±{accuracy} मिटर", "clock_design" to "घडीको डिजाइन र फोटो", "clock_studio_title" to "3D घडी स्टुडियो", "theme_gold" to "गोल्ड", "theme_silver" to "सिल्भर", "theme_neon" to "नियोन", "theme_classic" to "क्लासिक", "theme_midnight" to "मिडनाइट", "theme_sport" to "स्पोर्ट", "clock_design_note" to "फोटो, घडीको प्रकार र थिम सँगै सेभ गर्नुहोस्।", "photo_edit_lock" to "फोटो सम्पादन पूरा · लक गर्नुहोस्", "photo_edit_unlock" to "फोटोको स्थान / जुम बदल्नुहोस्", "photo_edit_active" to "सम्पादन मोड चालु छ: फोटो सार्नुहोस् वा दुई औँलाले जुम गर्नुहोस्। सकिएपछि लक गर्नुहोस्।", "photo_locked" to "फोटो लक गरिएको छ। सामान्य प्रयोगमा यो सर्दैन।", "reset_photo" to "फोटोको जुम / स्थान रिसेट गर्नुहोस्", "no_photo" to "अहिलेसम्म फोटो छानिएको छैन", "pick_photo" to "ग्यालरीबाट फोटो छानेर सेभ गर्नुहोस्", "change_photo" to "फोटो बदल्नुहोस् र सेभ गर्नुहोस्", "delete_photo" to "फोटो हटाउनुहोस्", "photo_saved" to "फोटो SmartTools मा सेभ भयो।", "photo_save_failed" to "फोटो सेभ भएन। अर्को फोटो प्रयास गर्नुहोस्।", "photo_deleted" to "सेभ गरिएको फोटो हटाइयो।", "apply_wallpaper" to "छानिएको 3D घडीलाई Live Wallpaper बनाउनुहोस्", "check_wallpaper" to "वालपेपरको अवस्था", "disable_wallpaper" to "लागू गरिएको घडी वालपेपर बन्द गर्नुहोस्", "wallpaper_active" to "अवस्था: SmartTools घडी वालपेपर सक्रिय छ।", "wallpaper_inactive" to "अवस्था: SmartTools घडी वालपेपर सक्रिय छैन।", "wallpaper_disabled" to "Live Wallpaper बन्द गरियो।", "wallpaper_disable_failed" to "वालपेपर बन्द भएन। Android Wallpaper सेटिङमा Default wallpaper छान्नुहोस्।", "current_time_speak" to "अहिलेको समय बोल्नुहोस्", "chime_off" to "हरेक घण्टा समय सुनाउने विकल्प बन्द छ।", "chime_permission" to "हरेक घण्टा समय सुनाउन अर्को स्क्रिनमा सही अलार्म अनुमति दिनुहोस्।", "chime_enabled" to "हरेक घण्टा समय सुनाउने सुविधा चालु छ।", "chime_disabled" to "हरेक घण्टा समय सुनाउने विकल्प बन्द छ।", "wallpaper_open_failed" to "यो उपकरणमा Live Wallpaper सेटिङ खुल्न सकेन।", "wallpaper_check_active" to "SmartTools घडी वालपेपर सक्रिय छ।", "wallpaper_check_inactive" to "SmartTools घडी वालपेपर सक्रिय छैन।", "analog" to "एनालग", "digital" to "डिजिटल", "hourly_announce" to "हरेक घण्टा समय सुनाउनुहोस्", "photo_dial_note" to "तपाईंले छानेको फोटो 3D घडीको पछाडि पूरै वालपेपरमा देखिन्छ।", "photo_gesture_note" to "दुई औँलाले जुम गर्नुहोस् र एक औँलाले फोटो सार्नुहोस् · ", "clock_face_note" to "हरेक थिममा १–१२ अंक, तीन सुई, डिजिटल समय र मिति देखिन्छ।", "live_wallpaper_note" to "Live Wallpaper होम स्क्रिनमा चल्छ। फोन पूर्ण बन्द हुँदा घडी चल्दैन; लक स्क्रिनमा देखिनु उपकरणको समर्थनमा निर्भर हुन्छ।", "scientific_note" to "वैज्ञानिक क्याल्कुलेटर: जोड, घटाउ, गुणा, भाग, घात, कोष्ठक, प्रतिशत, वर्गमूल, sin, cos र tan (डिग्री)। इतिहास यही उपकरणमा सुरक्षित हुन्छ।", "conversation_title" to "प्रत्यक्ष कुराकानी", "conversation_subtitle" to "आफ्नो भाषामा बोल्नुहोस् · अर्को भाषामा अनुवाद सुन्नुहोस्", "conversation_mode" to "कुराकानी", "single_mode" to "एकल अनुवाद", "swap" to "भाषा साट्नुहोस्", "translation_direction" to "अनुवाद दिशा", "translate_send" to "अनुवाद गरेर पठाउनुहोस्", "offline_translation_note" to "मोडेल डाउनलोड भएपछि समर्थित भाषा जोडी अफलाइन अनुवाद हुन सक्छन्। Speech recognition र आवाज उपकरणमा निर्भर हुन्छ। Nepali ML Kit सूचीमा छैन।", "translation_other_side" to "अनुवाद · अर्को भाषा"),
         "bn" to mapOf("ui_back" to "ফিরে যান", "ui_choose_language" to "অ্যাপের ভাষা বেছে নিন", "ui_search_languages" to "ভাষা খুঁজুন", "ui_close" to "বন্ধ করুন", "calendar_system" to "ক্যালেন্ডার পদ্ধতি", "ui_copy" to "কপি", "ui_listen" to "শুনুন", "person_a" to "ব্যক্তি A", "person_b" to "ব্যক্তি B", "type_or_speak" to "এখানে লিখুন বা মাইকে চাপ দিয়ে বলুন…", "calendar" to "ক্যালেন্ডার", "today" to "আজ", "search_country" to "দেশ খুঁজুন", "selected_date" to "নির্বাচিত তারিখ", "hour" to "ঘণ্টা", "minute" to "মিনিট", "second" to "সেকেন্ড", "speak_time" to "বর্তমান সময় বলুন", "hourly_chime" to "প্রতি ঘণ্টায় সময় জানান", "photo_clock" to "আপনার ছবির ঘড়ি", "choose_theme" to "আপনার 3D ঘড়ির থিম বেছে নিন", "speak" to "বলুন", "translation" to "অনুবাদ", "from_iso" to "থেকে (ISO কোড)", "to_iso" to "প্রতি (ISO কোড)", "search_language" to "ভাষা খুঁজুন", "text_to_translate" to "অনুবাদের জন্য লেখা", "regional_calendar_description" to "বিশ্ব ছুটির ডিরেক্টরিতে থাকা ২০০টিরও বেশি দেশ থেকে বেছে নিন। উপলব্ধ জাতীয় ও আঞ্চলিক ছুটি দেখানো হয়।", "calculator" to "ক্যালকুলেটর", "clock" to "স্মার্ট ঘড়ি", "tools" to "টুলস", "settings" to "সেটিংস ও গোপনীয়তা", "app_language" to "অ্যাপের ভাষা", "text_size" to "লেখার আকার", "privacy" to "গোপনীয়তা", "about" to "SmartTools সম্পর্কে", "done" to "সম্পন্ন", "your_tools" to "আপনার দৈনন্দিন টুলস,\\nএক জায়গায়", "features" to "ক্যালেন্ডার • ঘড়ি • ক্যালকুলেটর • কম্পাস • অনুবাদক", "fast_simple" to "দ্রুত • সহজ • অফলাইন প্রস্তুত", "history" to "গণনার ইতিহাস", "clear" to "মুছুন", "currency" to "মুদ্রা রূপান্তরক", "amount" to "পরিমাণ", "convert" to "রূপান্তর", "translator" to "অনুবাদক", "regional_calendar" to "আঞ্চলিক ক্যালেন্ডার", "world" to "বিশ্ব ঘড়ি", "world_sub" to "বিশ্বের শহরগুলোর স্থানীয় সময়", "show_less" to "কম শহর দেখান", "show_all" to "সব শহর দেখান", "world_note" to "ফোনের ঘড়ি ও টাইমজোন ব্যবহার করে; অফলাইনেও চলে।", "direction" to "দিক নির্দেশক", "direction_sub" to "গন্তব্য বেছে নিন · দিক ও দূরত্ব দেখুন", "saved_places" to "ফোনে সংরক্ষিত স্থান", "location_permission" to "বর্তমান অবস্থান, দিক ও দূরত্বের জন্য লোকেশন অনুমতি দিন।", "stop_gps" to "GPS বন্ধ", "start_gps" to "GPS শুরু", "refresh" to "রিফ্রেশ", "destination_hint" to "কোথায় যাবেন? শহর / স্থান খুঁজুন", "offline_places" to "অফলাইনে উপলভ্য স্থান", "selected" to "নির্বাচিত", "save_place" to "এই স্থান ফোনে সংরক্ষণ করুন", "waiting_direction" to "দিকের অপেক্ষায়…", "need_gps" to "দূরত্বের জন্য GPS অবস্থান প্রয়োজন", "waiting_signal" to "কম্পাস / GPS সংকেতের অপেক্ষায়", "compass_note" to "এটি সরলরেখার দূরত্ব ও কম্পাসের দিক, রাস্তার পথ নয়। ফোন সমতল রাখুন ও কম্পাস ক্যালিব্রেট করুন।", "open_map" to "ম্যাপে পথ খুলুন", "no_sensor" to "এই ফোনে কম্পাস সেন্সর নেই; GPS দিক ও দূরত্ব দেখাতে পারে।", "calculator_lab" to "প্রফেশনাল ক্যালকুলেটর ল্যাব", "calculator_sub" to "বিজ্ঞান • ইঞ্জিনিয়ারিং • পরিসংখ্যান • তারিখ ও জন্মদিন", "scientific" to "উন্নত বৈজ্ঞানিক এক্সপ্রেশন", "expression" to "এক্সপ্রেশন", "calculate" to "হিসাব করুন", "unit_converter" to "ইঞ্জিনিয়ারিং একক রূপান্তর", "value" to "মান", "convert_units" to "একক রূপান্তর", "statistics" to "পরিসংখ্যান ও ডেটা বিশ্লেষণ", "numbers_hint" to "কমা বা স্পেস দিয়ে আলাদা সংখ্যা", "analyze" to "বিশ্লেষণ", "birthday_calc" to "তারিখ, বয়স ও জন্মদিনের বার", "birth_date" to "জন্মতারিখ", "calculate_age" to "বয়স ও জন্মদিন হিসাব", "calendar_reminders" to "ক্যালেন্ডার রিমাইন্ডার", "reminder_hint" to "নির্বাচিত তারিখে ফোনে রিমাইন্ডার দিন। ইন্টারনেট লাগে না।", "reminder_name" to "রিমাইন্ডারের নাম", "reminder_time" to "সময় (24-hour HH:mm)", "save_reminder" to "রিমাইন্ডার সংরক্ষণ", "saved_reminders" to "সংরক্ষিত রিমাইন্ডার", "birthday_events" to "জন্মদিন ও ব্যক্তিগত অনুষ্ঠান", "birthday_sub" to "এই ডিভাইসে জন্মদিন সংরক্ষণ করুন এবং পরের তারিখ দেখুন।", "person_name" to "ব্যক্তির নাম", "birth_date_format" to "জন্মতারিখ (YYYY-MM-DD)", "save_birthday" to "জন্মদিন সংরক্ষণ", "no_birthdays" to "এখনও কোনো জন্মদিন সংরক্ষিত নেই।", "birthday_today" to "আজ জন্মদিন!", "person_name" to "ব্যক্তির নাম", "bearing_note" to "গন্তব্যের কোণ: {bearing}° · ফোন ঘোরালে তীর বদলাবে", "engineering_tab" to "ইঞ্জিনিয়ারিং", "statistics_tab" to "পরিসংখ্যান", "date_tab" to "তারিখ", "category" to "বিভাগ", "from" to "থেকে", "to" to "পর্যন্ত", "functions_note" to "বৈজ্ঞানিক ফাংশন; ত্রিকোণমিতি ডিগ্রিতে।", "birth_format_note" to "জন্মতারিখ YYYY-MM-DD বিন্যাসে লিখুন।", "calendar_language" to "ক্যালেন্ডারের ভাষা", "calendar_language_note" to "ক্যালেন্ডারের লেবেল বদলাতে Calendar ট্যাবের উপরে ভাষা নির্বাচন করুন।", "daily_rates" to "দৈনিক রেফারেন্স রেট · ২৪ ঘণ্টা ক্যাশ", "regional_description" to "উৎসে থাকা সরকারি, ব্যাংক, স্কুল ও আঞ্চলিক ছুটি দেখানো হয়।", "reminder_date_label" to "তারিখ:", "reminder_permission_note" to "রিমাইন্ডার সংরক্ষিত হয়েছে, তবে নোটিফিকেশন অনুমতি বন্ধ। সেটিংসে অনুমতি দিন।", "reminder_saved_status" to "রিমাইন্ডার এই ফোনে সংরক্ষিত ও নির্ধারিত হয়েছে।", "reminder_failed_status" to "সময় পেরিয়ে গেছে অথবা রিমাইন্ডার সংরক্ষণ করা যায়নি।", "reminder_name_required" to "রিমাইন্ডারের নাম লিখুন।", "reminder_time_format" to "সময় HH:mm বিন্যাসে লিখুন, যেমন 09:30।", "reminder_future_required" to "ভবিষ্যতের তারিখ ও সময় নির্বাচন করুন।", "reminder_deleted_status" to "রিমাইন্ডার মুছে ফেলা হয়েছে।", "reminder_delete_action" to "রিমাইন্ডার মুছুন", "reminder_device_note" to "রিমাইন্ডার ফোনে স্থানীয়ভাবে সংরক্ষিত হয়। ফোন বন্ধ থাকলে অ্যালার্ম বাজবে না; চালু হলে বাকি রিমাইন্ডার আবার নির্ধারিত হবে।", "birthday_name_required" to "একটি নাম লিখুন।", "birthday_date_invalid" to "YYYY-MM-DD বিন্যাসে সঠিক অতীতের তারিখ লিখুন।", "birthday_duplicate" to "এই জন্মদিন আগে থেকেই সংরক্ষিত।", "birthday_born" to "জন্ম:", "birthday_next" to "পরবর্তী:", "birthday_in_days" to "{days} দিনের মধ্যে", "birthday_delete" to "জন্মদিন মুছুন", "birthday_device_note" to "জন্মদিনের তথ্য এই ডিভাইসেই থাকে। আসন্ন তারিখ অ্যাপে দেখা যায়; সিস্টেম নোটিফিকেশন চালু নয়।", "listen" to "শুনুন", "online" to "অনলাইন", "offline" to "অফলাইন", "location_wait" to "অবস্থানের অপেক্ষা…", "offline_search_hint" to "অফলাইন শহরের তালিকা থেকে স্থান বাছুন বা অনলাইনে খুঁজুন।", "location_granted" to "অবস্থানের অনুমতি পাওয়া গেছে। GPS শুরু হচ্ছে।", "location_denied" to "দিক ও দূরত্বের জন্য অবস্থানের অনুমতি প্রয়োজন।", "location_permission_missing" to "অবস্থানের অনুমতি পাওয়া যায়নি।", "location_service_missing" to "এই ডিভাইসে অবস্থান পরিষেবা নেই।", "location_enable_phone" to "ফোনের Location চালু করুন; নির্ভুল GPS-এর জন্য Precise Location দিন।", "last_location" to "শেষ অবস্থান পাওয়া গেছে · নতুন GPS Fix-এর অপেক্ষা…", "gps_fix" to "GPS Fix খোঁজা হচ্ছে… ভালো সংকেতের জন্য খোলা আকাশের নিচে যান।", "gps_disabled" to "GPS বন্ধ · ব্যাটারি বাঁচাতে অবস্থান আপডেট থামানো হয়েছে।", "gps_stale" to "৩০ সেকেন্ড GPS আপডেট নেই · দেখানো অবস্থান পুরোনো হতে পারে।", "searching_location" to "নতুন GPS অবস্থান খোঁজা হচ্ছে…", "saved_place_selected" to "এই ফোনে সংরক্ষিত স্থান নির্বাচন করা হয়েছে।", "destination_selected" to "গন্তব্য নির্বাচন: {place}", "destination_compass" to "গন্তব্য নির্বাচন হয়েছে · কম্পাস এখন সেই দিক দেখাবে।", "place_not_found" to "স্থান পাওয়া যায়নি। নাম পরীক্ষা করুন বা ইন্টারনেট চালু করুন।", "online_search_unavailable" to "অনলাইন অনুসন্ধান নেই। ইন্টারনেট পরীক্ষা করুন অথবা অফলাইন স্থান বাছুন।", "offline_place_selected" to "অফলাইন স্থান নির্বাচন: {place}", "place_saved" to "স্থানটি ফোনে সংরক্ষিত হয়েছে।", "place_save_failed" to "স্থান সংরক্ষণ করা যায়নি।", "destination_label" to "গন্তব্য:", "gps_source_good" to "{source} ভালো · নির্ভুলতা প্রায় ±{accuracy} মিটার", "gps_source_medium" to "{source} মাঝারি · নির্ভুলতা প্রায় ±{accuracy} মিটার", "gps_source_weak" to "{source} দুর্বল · নির্ভুলতা প্রায় ±{accuracy} মিটার", "clock_design" to "ঘড়ির ডিজাইন ও ছবি", "clock_studio_title" to "3D ঘড়ি স্টুডিও", "theme_gold" to "গোল্ড", "theme_silver" to "সিলভার", "theme_neon" to "নিয়ন", "theme_classic" to "ক্লাসিক", "theme_midnight" to "মিডনাইট", "theme_sport" to "স্পোর্ট", "clock_design_note" to "ছবি, ঘড়ির ধরন ও থিম একসঙ্গে সংরক্ষণ করুন।", "photo_edit_lock" to "ছবি সম্পাদনা শেষ · লক করুন", "photo_edit_unlock" to "ছবির অবস্থান / জুম বদলান", "photo_edit_active" to "এডিট মোড চালু: ছবি সরান বা দুই আঙুলে জুম করুন। শেষ হলে লক করুন।", "photo_locked" to "ছবি লক করা আছে। স্বাভাবিক ব্যবহারে এটি নড়বে না।", "reset_photo" to "ছবির জুম / অবস্থান রিসেট করুন", "no_photo" to "এখনও কোনো ছবি বাছাই করা হয়নি", "pick_photo" to "গ্যালারি থেকে ছবি বেছে সংরক্ষণ করুন", "change_photo" to "ছবি বদলে সংরক্ষণ করুন", "delete_photo" to "ছবি মুছুন", "photo_saved" to "ছবি SmartTools-এ সংরক্ষিত হয়েছে।", "photo_save_failed" to "ছবি সংরক্ষণ করা যায়নি। অন্য ছবি চেষ্টা করুন।", "photo_deleted" to "সংরক্ষিত ছবি মুছে ফেলা হয়েছে।", "apply_wallpaper" to "নির্বাচিত 3D ঘড়ি Live Wallpaper করুন", "check_wallpaper" to "ওয়ালপেপারের অবস্থা দেখুন", "disable_wallpaper" to "চালু ঘড়ির ওয়ালপেপার বন্ধ করুন", "wallpaper_active" to "অবস্থা: SmartTools ঘড়ির ওয়ালপেপার চালু আছে।", "wallpaper_inactive" to "অবস্থা: SmartTools ঘড়ির ওয়ালপেপার চালু নেই।", "wallpaper_disabled" to "Live Wallpaper বন্ধ করা হয়েছে।", "wallpaper_disable_failed" to "ওয়ালপেপার বন্ধ হয়নি। Android Wallpaper সেটিংসে Default wallpaper বেছে নিন।", "current_time_speak" to "এখনকার সময় বলুন", "chime_off" to "প্রতি ঘণ্টায় সময় বলার বিকল্প বন্ধ আছে।", "chime_permission" to "প্রতি ঘণ্টায় সময় ঘোষণার জন্য পরের স্ক্রিনে সঠিক অ্যালার্মের অনুমতি দিন।", "chime_enabled" to "প্রতি ঘণ্টায় সময় ঘোষণার সুবিধা চালু আছে।", "chime_disabled" to "প্রতি ঘণ্টায় সময় ঘোষণার বিকল্প বন্ধ আছে।", "wallpaper_open_failed" to "এই ডিভাইসে Live Wallpaper সেটিংস খোলা যায়নি।", "wallpaper_check_active" to "SmartTools ঘড়ির ওয়ালপেপার চালু আছে।", "wallpaper_check_inactive" to "SmartTools ঘড়ির ওয়ালপেপার চালু নেই।", "analog" to "অ্যানালগ", "digital" to "ডিজিটাল", "hourly_announce" to "প্রতি ঘণ্টায় সময় ঘোষণা করুন", "photo_dial_note" to "আপনার বেছে নেওয়া ছবি 3D ঘড়ির পেছনে পুরো ওয়ালপেপার জুড়ে দেখা যাবে।", "photo_gesture_note" to "দুই আঙুলে জুম করুন এবং এক আঙুলে ছবি সরান · ", "clock_face_note" to "প্রতিটি থিমে ১–১২ সংখ্যা, তিনটি কাঁটা, ডিজিটাল সময় ও তারিখ থাকবে।", "live_wallpaper_note" to "Live Wallpaper হোম স্ক্রিনে চলে। ফোন পুরো বন্ধ থাকলে ঘড়ি চলে না; লক স্ক্রিনে দেখানো ডিভাইসের সমর্থনের ওপর নির্ভর করে।", "scientific_note" to "বৈজ্ঞানিক ক্যালকুলেটর: যোগ, বিয়োগ, গুণ, ভাগ, ঘাত, বন্ধনী, শতাংশ, বর্গমূল, sin, cos ও tan (ডিগ্রি)। হিস্ট্রি এই ডিভাইসে সংরক্ষিত হয়।", "conversation_title" to "লাইভ কথোপকথন", "conversation_subtitle" to "নিজের ভাষায় বলুন · অন্য ভাষায় অনুবাদ শুনুন", "conversation_mode" to "কথোপকথন", "single_mode" to "একক অনুবাদ", "swap" to "ভাষা অদলবদল", "translation_direction" to "অনুবাদের দিক", "translate_send" to "অনুবাদ করে পাঠান", "offline_translation_note" to "মডেল ডাউনলোডের পরে সমর্থিত ভাষার জোড়া অফলাইনে অনুবাদ করতে পারে। Speech recognition ও কণ্ঠস্বর ডিভাইসের ওপর নির্ভর করে। Nepali এই ML Kit তালিকায় নেই।", "translation_other_side" to "অনুবাদ · অন্য ভাষা"),
         "ur" to mapOf("ui_back" to "واپس", "ui_choose_language" to "ایپ کی زبان منتخب کریں", "ui_search_languages" to "زبانیں تلاش کریں", "ui_close" to "بند کریں", "calendar_system" to "کیلنڈر نظام", "ui_copy" to "کاپی", "ui_listen" to "سنیں", "person_a" to "شخص A", "person_b" to "شخص B", "type_or_speak" to "یہاں لکھیں یا مائیک دبا کر بولیں…", "calendar" to "کیلنڈر", "today" to "آج", "search_country" to "ملک تلاش کریں", "selected_date" to "منتخب تاریخ", "hour" to "گھنٹہ", "minute" to "منٹ", "second" to "سیکنڈ", "speak_time" to "موجودہ وقت بولیں", "hourly_chime" to "ہر گھنٹے وقت سنائیں", "photo_clock" to "آپ کی تصویر والی گھڑی", "choose_theme" to "اپنی 3D گھڑی کی تھیم منتخب کریں", "speak" to "بولیں", "translation" to "ترجمہ", "from_iso" to "سے (ISO کوڈ)", "to_iso" to "تک (ISO کوڈ)", "search_language" to "زبان تلاش کریں", "text_to_translate" to "ترجمے کے لیے متن", "regional_calendar_description" to "عالمی تعطیلات کی ڈائریکٹری میں دستیاب 200 سے زیادہ ممالک میں سے منتخب کریں۔ دستیاب قومی اور علاقائی تعطیلات دکھائی جاتی ہیں۔", "calculator" to "کیلکولیٹر", "clock" to "اسمارٹ گھڑی", "tools" to "ٹولز", "settings" to "ترتیبات اور رازداری", "app_language" to "ایپ کی زبان", "text_size" to "متن کا سائز", "privacy" to "رازداری", "about" to "SmartTools کے بارے میں", "done" to "مکمل", "your_tools" to "آپ کے روزمرہ ٹولز،\\nایک ہی جگہ", "features" to "کیلنڈر • گھڑی • کیلکولیٹر • کمپاس • مترجم", "fast_simple" to "تیز • آسان • آف لائن تیار", "history" to "حساب کی سرگزشت", "clear" to "صاف کریں", "currency" to "کرنسی کنورٹر", "amount" to "رقم", "convert" to "تبدیل کریں", "translator" to "مترجم", "regional_calendar" to "علاقائی کیلنڈر", "world" to "عالمی گھڑی", "world_sub" to "دنیا کے شہروں کا مقامی وقت", "show_less" to "کم شہر دکھائیں", "show_all" to "تمام شہر دکھائیں", "world_note" to "فون کی گھڑی اور ٹائم زون استعمال کرتی ہے؛ آف لائن بھی چلتی ہے۔", "direction" to "سمت تلاش کنندہ", "direction_sub" to "منزل منتخب کریں · سمت اور فاصلہ دیکھیں", "saved_places" to "فون میں محفوظ مقامات", "location_permission" to "موجودہ مقام، سمت اور فاصلے کے لیے لوکیشن کی اجازت دیں۔", "stop_gps" to "GPS بند کریں", "start_gps" to "GPS شروع کریں", "refresh" to "تازہ کریں", "destination_hint" to "کہاں جانا ہے؟ شہر / جگہ تلاش کریں", "offline_places" to "آف لائن دستیاب مقامات", "selected" to "منتخب", "save_place" to "یہ جگہ فون میں محفوظ کریں", "waiting_direction" to "سمت کا انتظار…", "need_gps" to "فاصلے کے لیے GPS مقام درکار ہے", "waiting_signal" to "کمپاس / GPS سگنل کا انتظار", "compass_note" to "یہ سیدھا فاصلہ اور کمپاس کی سمت ہے، سڑک کا راستہ نہیں۔ فون سیدھا رکھیں اور کمپاس کیلیبریٹ کریں۔", "open_map" to "نقشے میں راستہ کھولیں", "no_sensor" to "اس فون میں کمپاس سینسر دستیاب نہیں؛ GPS سمت اور فاصلہ دکھا سکتا ہے۔", "calculator_lab" to "پروفیشنل کیلکولیٹر لیب", "calculator_sub" to "سائنسی • انجینئرنگ • شماریات • تاریخ اور سالگرہ", "scientific" to "اعلیٰ سائنسی اظہار", "expression" to "اظہار", "calculate" to "حساب کریں", "unit_converter" to "انجینئرنگ یونٹ کنورٹر", "value" to "قدر", "convert_units" to "اکائیاں تبدیل کریں", "statistics" to "شماریات اور ڈیٹا تجزیہ", "numbers_hint" to "کوما یا خالی جگہ سے الگ اعداد", "analyze" to "تجزیہ کریں", "birthday_calc" to "تاریخ، عمر اور سالگرہ کا دن", "birth_date" to "تاریخ پیدائش", "calculate_age" to "عمر اور سالگرہ معلوم کریں", "calendar_reminders" to "کیلنڈر یاددہانیاں", "reminder_hint" to "منتخب تاریخ کے لیے فون میں یاددہانی لگائیں۔ انٹرنیٹ کی ضرورت نہیں۔", "reminder_name" to "یاددہانی کا نام", "reminder_time" to "وقت (24-hour HH:mm)", "save_reminder" to "یاددہانی محفوظ کریں", "saved_reminders" to "محفوظ یاددہانیاں", "birthday_events" to "سالگرہ اور ذاتی تقریبات", "birthday_sub" to "اس ڈیوائس پر سالگرہ محفوظ کریں اور اگلی تاریخ دیکھیں۔", "person_name" to "شخص کا نام", "birth_date_format" to "تاریخ پیدائش (YYYY-MM-DD)", "save_birthday" to "سالگرہ محفوظ کریں", "no_birthdays" to "ابھی کوئی سالگرہ محفوظ نہیں۔", "birthday_today" to "آج سالگرہ ہے!", "person_name" to "شخص کا نام", "bearing_note" to "منزل کا زاویہ: {bearing}° · فون گھمانے پر تیر بدلے گا", "engineering_tab" to "انجینئرنگ", "statistics_tab" to "شماریات", "date_tab" to "تاریخ", "category" to "قسم", "from" to "سے", "to" to "تک", "functions_note" to "سائنسی فنکشنز؛ مثلثیات ڈگری میں ہے۔", "birth_format_note" to "تاریخ پیدائش YYYY-MM-DD فارمیٹ میں درج کریں۔", "calendar_language" to "کیلنڈر کی زبان", "calendar_language_note" to "کیلنڈر کے لیبل بدلنے کے لیے Calendar ٹیب کے اوپر زبان منتخب کریں۔", "daily_rates" to "روزانہ حوالہ نرخ · 24 گھنٹے کیش", "regional_description" to "ماخذ میں دستیاب سرکاری، بینک، اسکول اور علاقائی تعطیلات دکھائی جاتی ہیں۔", "reminder_date_label" to "تاریخ:", "reminder_permission_note" to "یاددہانی محفوظ ہو گئی، لیکن نوٹیفکیشن اجازت بند ہے۔ سیٹنگز میں اجازت دیں۔", "reminder_saved_status" to "یاددہانی اس فون میں محفوظ اور شیڈول ہو گئی۔", "reminder_failed_status" to "وقت گزر چکا ہے یا یاددہانی محفوظ نہیں ہو سکی۔", "reminder_name_required" to "یاددہانی کا نام درج کریں۔", "reminder_time_format" to "وقت HH:mm فارمیٹ میں درج کریں، مثلاً 09:30۔", "reminder_future_required" to "مستقبل کی تاریخ اور وقت منتخب کریں۔", "reminder_deleted_status" to "یاددہانی حذف کر دی گئی۔", "reminder_delete_action" to "یاددہانی حذف کریں", "reminder_device_note" to "یاددہانیاں فون میں مقامی طور پر محفوظ ہوتی ہیں۔ فون بند ہونے پر الارم نہیں بجے گا؛ دوبارہ آن ہونے پر باقی یاددہانیاں شیڈول ہوں گی۔", "birthday_name_required" to "نام درج کریں۔", "birthday_date_invalid" to "YYYY-MM-DD فارمیٹ میں درست پچھلی تاریخ درج کریں۔", "birthday_duplicate" to "یہ سالگرہ پہلے ہی محفوظ ہے۔", "birthday_born" to "پیدائش:", "birthday_next" to "اگلی:", "birthday_in_days" to "{days} دن میں", "birthday_delete" to "سالگرہ حذف کریں", "birthday_device_note" to "سالگرہ کا ڈیٹا اسی ڈیوائس پر رہتا ہے۔ آنے والی تاریخیں ایپ میں نظر آتی ہیں؛ سسٹم نوٹیفکیشن فعال نہیں۔", "listen" to "سنیں", "online" to "آن لائن", "offline" to "آف لائن", "location_wait" to "مقام کا انتظار…", "offline_search_hint" to "آف لائن شہروں کی فہرست سے جگہ منتخب کریں یا آن لائن تلاش کریں۔", "location_granted" to "مقام کی اجازت مل گئی۔ GPS شروع ہو رہا ہے۔", "location_denied" to "سمت اور فاصلے کے لیے مقام کی اجازت ضروری ہے۔", "location_permission_missing" to "مقام کی اجازت نہیں ملی۔", "location_service_missing" to "اس ڈیوائس پر مقام کی سروس دستیاب نہیں۔", "location_enable_phone" to "فون کی Location آن کریں؛ درست GPS کے لیے Precise Location دیں۔", "last_location" to "پچھلا مقام مل گیا · نئے GPS Fix کا انتظار…", "gps_fix" to "GPS Fix تلاش ہو رہا ہے… بہتر سگنل کے لیے کھلے آسمان تلے جائیں۔", "gps_disabled" to "GPS بند ہے · بیٹری بچانے کے لیے مقام کی اپ ڈیٹس رکی ہیں۔", "gps_stale" to "30 سیکنڈ سے GPS اپ ڈیٹ نہیں · دکھایا گیا مقام پرانا ہو سکتا ہے۔", "searching_location" to "نیا GPS مقام تلاش ہو رہا ہے…", "saved_place_selected" to "فون میں محفوظ جگہ منتخب کی گئی۔", "destination_selected" to "منزل منتخب: {place}", "destination_compass" to "منزل منتخب ہو گئی · کمپاس اب اسی سمت اشارہ کرے گا۔", "place_not_found" to "جگہ نہیں ملی۔ نام چیک کریں یا انٹرنیٹ آن کریں۔", "online_search_unavailable" to "آن لائن تلاش دستیاب نہیں۔ انٹرنیٹ چیک کریں یا آف لائن جگہ منتخب کریں۔", "offline_place_selected" to "آف لائن جگہ منتخب: {place}", "place_saved" to "جگہ اس فون میں محفوظ ہو گئی۔", "place_save_failed" to "جگہ محفوظ نہیں ہو سکی۔", "destination_label" to "منزل:", "gps_source_good" to "{source} اچھا · درستگی تقریباً ±{accuracy} میٹر", "gps_source_medium" to "{source} درمیانہ · درستگی تقریباً ±{accuracy} میٹر", "gps_source_weak" to "{source} کمزور · درستگی تقریباً ±{accuracy} میٹر", "clock_design" to "گھڑی کا ڈیزائن اور تصویر", "clock_studio_title" to "3D گھڑی اسٹوڈیو", "theme_gold" to "گولڈ", "theme_silver" to "سلور", "theme_neon" to "نیون", "theme_classic" to "کلاسک", "theme_midnight" to "مڈنائٹ", "theme_sport" to "اسپورٹ", "clock_design_note" to "تصویر، گھڑی کی قسم اور تھیم ایک ساتھ محفوظ کریں۔", "photo_edit_lock" to "تصویر کی تدوین مکمل · لاک کریں", "photo_edit_unlock" to "تصویر کی جگہ / زوم بدلیں", "photo_edit_active" to "ایڈٹ موڈ فعال ہے: تصویر کو کھسکائیں یا دو انگلیوں سے زوم کریں۔ مکمل ہونے پر لاک کریں۔", "photo_locked" to "تصویر لاک ہے۔ عام استعمال میں یہ حرکت نہیں کرے گی۔", "reset_photo" to "تصویر کا زوم / جگہ ری سیٹ کریں", "no_photo" to "ابھی کوئی تصویر منتخب نہیں کی گئی", "pick_photo" to "گیلری سے تصویر منتخب کرکے محفوظ کریں", "change_photo" to "تصویر بدلیں اور محفوظ کریں", "delete_photo" to "تصویر حذف کریں", "photo_saved" to "تصویر SmartTools میں محفوظ ہوگئی۔", "photo_save_failed" to "تصویر محفوظ نہیں ہوسکی۔ دوسری تصویر آزمائیں۔", "photo_deleted" to "محفوظ تصویر حذف کردی گئی۔", "apply_wallpaper" to "منتخب 3D گھڑی کو Live Wallpaper بنائیں", "check_wallpaper" to "وال پیپر کی حالت دیکھیں", "disable_wallpaper" to "فعال گھڑی کا وال پیپر بند کریں", "wallpaper_active" to "حالت: SmartTools گھڑی کا وال پیپر فعال ہے۔", "wallpaper_inactive" to "حالت: SmartTools گھڑی کا وال پیپر فعال نہیں ہے۔", "wallpaper_disabled" to "Live Wallpaper بند کردیا گیا۔", "wallpaper_disable_failed" to "وال پیپر بند نہیں ہوا۔ Android Wallpaper ترتیبات میں Default wallpaper منتخب کریں۔", "current_time_speak" to "موجودہ وقت سنائیں", "chime_off" to "ہر گھنٹے وقت سنانے کا اختیار بند ہے۔", "chime_permission" to "ہر گھنٹے وقت سنانے کے لیے اگلی اسکرین پر درست الارم کی اجازت دیں۔", "chime_enabled" to "ہر گھنٹے وقت سنانے کی سہولت فعال ہے۔", "chime_disabled" to "ہر گھنٹے وقت سنانے کا اختیار بند ہے۔", "wallpaper_open_failed" to "اس ڈیوائس پر Live Wallpaper ترتیبات نہیں کھل سکیں۔", "wallpaper_check_active" to "SmartTools گھڑی کا وال پیپر فعال ہے۔", "wallpaper_check_inactive" to "SmartTools گھڑی کا وال پیپر فعال نہیں ہے۔", "analog" to "اینالاگ", "digital" to "ڈیجیٹل", "hourly_announce" to "ہر گھنٹے وقت سنائیں", "photo_dial_note" to "آپ کی منتخب تصویر 3D گھڑی کے پیچھے پورے وال پیپر پر نظر آئے گی۔", "photo_gesture_note" to "دو انگلیوں سے زوم کریں اور ایک انگلی سے تصویر سرکائیں · ", "clock_face_note" to "ہر تھیم میں 1–12 ہندسے، تین سوئیاں، ڈیجیٹل وقت اور تاریخ دکھائی دے گی۔", "live_wallpaper_note" to "Live Wallpaper ہوم اسکرین پر چلتا ہے۔ فون مکمل بند ہونے پر گھڑی نہیں چلتی؛ لاک اسکرین پر دکھائی دینا ڈیوائس کی معاونت پر منحصر ہے۔", "scientific_note" to "سائنسی کیلکولیٹر: جمع، تفریق، ضرب، تقسیم، پاور، بریکٹس، فیصد، مربع جذر، sin، cos اور tan (ڈگری)۔ ہسٹری اسی ڈیوائس پر محفوظ ہوتی ہے۔", "conversation_title" to "براہ راست گفتگو", "conversation_subtitle" to "اپنی زبان میں بولیں · دوسری زبان میں ترجمہ سنیں", "conversation_mode" to "گفتگو", "single_mode" to "صرف ترجمہ", "swap" to "زبانیں تبدیل کریں", "translation_direction" to "ترجمے کی سمت", "translate_send" to "ترجمہ کرکے بھیجیں", "offline_translation_note" to "ماڈل ڈاؤن لوڈ ہونے کے بعد معاون زبانوں کے جوڑے آف لائن ترجمہ کر سکتے ہیں۔ Speech recognition اور آواز ڈیوائس پر منحصر ہیں۔ Nepali اس ML Kit فہرست میں شامل نہیں۔", "translation_other_side" to "ترجمہ · دوسری زبان")
     )
@@ -551,17 +555,7 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
                         onOpenCompass = { toolsSelection = 0; navigateToTab(4) },
                         onOpenTranslator = { toolsSelection = 2; navigateToTab(4) }
                     )
-                    1 -> CalendarScreen(appLanguage, selectedCountryCode, selectedTimeZoneId, onCountryChange = { code ->
-                        selectedCountryCode = code
-                        selectedTimeZoneId = countryTimeZoneId(code)
-                        val nextLanguage = countryDefaultLanguage(code)
-                        appLanguage = nextLanguage
-                        context.getSharedPreferences("smarttools_settings", android.content.Context.MODE_PRIVATE)
-                            .edit().putString("selected_country", code).putString("selected_timezone", countryTimeZoneId(code)).putString("app_language", nextLanguage)
-                            .putString("calendar_language", nextLanguage).putString("calendar_country", code).apply()
-                        Locale.setDefault(Locale.forLanguageTag(nextLanguage))
-                        ensureHourlyChimeScheduled(context)
-                    })
+                    1 -> CalendarScreen(appLanguage, selectedCountryCode, selectedTimeZoneId)
                     2 -> CalculatorScreen(appLanguage)
                     3 -> ClockScreen(onSpeak, appLanguage, selectedCountryCode, selectedTimeZoneId, onTimeZoneChange = { zone ->
                         selectedTimeZoneId = zone
@@ -591,7 +585,9 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
                     appLanguage = nextLanguage
                     context.getSharedPreferences("smarttools_settings", android.content.Context.MODE_PRIVATE)
                         .edit().putString("selected_country", code).putString("selected_timezone", countryTimeZoneId(code)).putString("app_language", nextLanguage)
-                        .putString("calendar_language", nextLanguage).putString("calendar_country", code).apply()
+                        .putString("calendar_language", nextLanguage).apply()
+                    context.getSharedPreferences("smarttools_settings", android.content.Context.MODE_PRIVATE)
+                        .edit().putString("calendar_system", countryDefaultCalendarSystem(code)).apply()
                     Locale.setDefault(Locale.forLanguageTag(nextLanguage))
                     ensureHourlyChimeScheduled(context)
                 },
@@ -1368,16 +1364,21 @@ private suspend fun fetchAvailableHolidayCountries(): List<HolidayCountry> = wit
     } finally { connection.disconnect() }
 }
 
+private class HolidayDataUnavailableException : Exception("Holiday data is not available for this country or year")
+
 private suspend fun fetchCountryHolidays(
     year: Int,
     countryCode: String,
+    language: String,
     preferences: android.content.SharedPreferences
 ): Map<String, List<String>> = withContext(Dispatchers.IO) {
-    val cacheKey = countryCode + "-" + year
+    val normalizedCountry = countryCode.lowercase(Locale.ROOT)
+    val normalizedLanguage = language.lowercase(Locale.ROOT)
+    val cacheKey = normalizedCountry + "-" + year + "-" + normalizedLanguage
     val memoryCache = synchronized(countryHolidayCache) { countryHolidayCache[cacheKey] }
     if (memoryCache != null) return@withContext memoryCache
 
-    val preferenceKey = "holiday_cache_" + cacheKey
+    val preferenceKey = "holiday_cache_v2_" + cacheKey
     val savedCache = runCatching {
         val raw = preferences.getString(preferenceKey, null) ?: return@runCatching emptyMap()
         val json = org.json.JSONObject(raw)
@@ -1392,32 +1393,55 @@ private suspend fun fetchCountryHolidays(
     }.getOrDefault(emptyMap())
 
     try {
-        val connection = URL("https://date.nager.at/api/v3/PublicHolidays/" + countryCode + "/" + year).openConnection() as HttpURLConnection
+        val connection = URL("https://holiday.omikuji.dev/api/v1/country/" + normalizedCountry + ".json")
+            .openConnection() as HttpURLConnection
         val result = try {
             connection.requestMethod = "GET"
-            connection.connectTimeout = 10000
-            connection.readTimeout = 10000
+            connection.connectTimeout = 12000
+            connection.readTimeout = 15000
+            connection.setRequestProperty("Accept", "application/json")
+            if (connection.responseCode == 404) throw HolidayDataUnavailableException()
             if (connection.responseCode !in 200..299) throw IllegalStateException("Holiday service unavailable")
-            val array = org.json.JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
-            val holidays = mutableMapOf<String, MutableList<String>>()
-            for (index in 0 until array.length()) {
-                val item = array.getJSONObject(index)
-                val date = item.optString("date")
-                val name = item.optString("localName").ifBlank { item.optString("name") }
-                val types = item.optJSONArray("types")
-                val typeLabel = if (types != null && types.length() > 0) {
-                    (0 until types.length()).joinToString(", ") { types.optString(it) }
-                } else "Holiday"
-                val global = item.optBoolean("global", false)
-                val counties = item.optJSONArray("counties")
-                val scope = if (global) "National" else if (counties != null && counties.length() > 0) {
-                    (0 until counties.length()).joinToString(", ") { counties.optString(it) }
-                } else "Regional / scope not specified"
-                if (date.isNotBlank() && name.isNotBlank()) {
-                    holidays.getOrPut(date) { mutableListOf() }.add("$name · $typeLabel · $scope")
-                }
+            val payload = org.json.JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+            val years = payload.optJSONArray("years") ?: org.json.JSONArray()
+            if ((0 until years.length()).none { years.optInt(it) == year }) {
+                throw HolidayDataUnavailableException()
             }
-            holidays.mapValues { it.value.toList() }
+            val holidayArray = payload.optJSONArray("holidays") ?: org.json.JSONArray()
+            val holidays = mutableMapOf<String, MutableList<String>>()
+            val localizedKeys = when (normalizedLanguage) {
+                "zh" -> listOf("zh-cn", "zh-tw")
+                "iw" -> listOf("he")
+                "in" -> listOf("id")
+                else -> listOf(normalizedLanguage)
+            }
+            for (index in 0 until holidayArray.length()) {
+                val item = holidayArray.optJSONObject(index) ?: continue
+                val date = item.optString("date")
+                if (!date.startsWith("$year-")) continue
+                val names = item.optJSONObject("name")
+                val localizedName = localizedKeys.firstNotNullOfOrNull { key ->
+                    names?.optString(key)?.takeIf { it.isNotBlank() && it != "null" }
+                }
+                val localName = item.optString("local").takeIf {
+                    it.isNotBlank() && it != "null"
+                }
+                val name = localizedName ?: localName ?: names?.optString("en")?.takeIf(String::isNotBlank)
+                if (date.isBlank() || name.isNullOrBlank()) continue
+                val regions = item.optJSONArray("regions")
+                val scope = if (regions != null && regions.length() > 0) {
+                    "Regional: " + (0 until regions.length()).joinToString(", ") { regions.optString(it) }
+                } else {
+                    val governmentOnly = item.optString("scope") == "government"
+                    if (governmentOnly) "Government" else "National"
+                }
+                val status = item.optString("status").takeIf(String::isNotBlank)
+                val observed = if (item.optBoolean("observed", false)) " · Observed" else ""
+                val details = listOfNotNull(scope, status, observed.takeIf(String::isNotBlank))
+                    .joinToString(" · ")
+                holidays.getOrPut(date) { mutableListOf() }.add("$name · $details")
+            }
+            holidays.mapValues { it.value.distinct() }
         } finally {
             connection.disconnect()
         }
@@ -1428,12 +1452,59 @@ private suspend fun fetchCountryHolidays(
         synchronized(countryHolidayCache) { countryHolidayCache[cacheKey] = result }
         result
     } catch (error: Exception) {
-        if (savedCache.isNotEmpty()) {
-            synchronized(countryHolidayCache) { countryHolidayCache[cacheKey] = savedCache }
-            savedCache
-        } else {
-            throw error
+        // Secondary feed broadens coverage if the worldwide feed has no entry
+        // for a territory or has not published the requested year yet.
+        val secondaryFeed = runCatching {
+            val fallbackConnection = URL(
+                "https://nagerholidays.com/api/v4/Holidays/" + countryCode.uppercase(Locale.ROOT) + "/" + year
+            ).openConnection() as HttpURLConnection
+            try {
+                fallbackConnection.requestMethod = "GET"
+                fallbackConnection.connectTimeout = 10000
+                fallbackConnection.readTimeout = 12000
+                if (fallbackConnection.responseCode !in 200..299) {
+                    throw HolidayDataUnavailableException()
+                }
+                val array = org.json.JSONArray(
+                    fallbackConnection.inputStream.bufferedReader().use { it.readText() }
+                )
+                val holidays = mutableMapOf<String, MutableList<String>>()
+                for (index in 0 until array.length()) {
+                    val item = array.optJSONObject(index) ?: continue
+                    val date = item.optString("date")
+                    val englishName = item.optString("name")
+                    val localName = item.optString("localName")
+                    val name = if (normalizedLanguage == "en") englishName
+                        else localName.ifBlank { englishName }
+                    if (!date.startsWith("$year-") || name.isBlank()) continue
+                    val types = item.optJSONArray("holidayTypes") ?: item.optJSONArray("types")
+                    val typeLabel = if (types != null && types.length() > 0) {
+                        (0 until types.length()).joinToString(", ") { types.optString(it) }
+                    } else "Public holiday"
+                    val national = item.optBoolean("nationalHoliday", item.optBoolean("global", false))
+                    val regions = item.optJSONArray("subdivisionCodes") ?: item.optJSONArray("counties")
+                    val scope = if (national) "National" else if (regions != null && regions.length() > 0) {
+                        "Regional: " + (0 until regions.length()).joinToString(", ") { regions.optString(it) }
+                    } else "Regional"
+                    holidays.getOrPut(date) { mutableListOf() }.add("$name · $typeLabel · $scope")
+                }
+                holidays.mapValues { it.value.distinct() }
+            } finally {
+                fallbackConnection.disconnect()
+            }
+        }.getOrNull()
+
+        val finalResult = when {
+            secondaryFeed != null -> secondaryFeed
+            savedCache.isNotEmpty() -> savedCache
+            else -> throw error
         }
+        val encoded = org.json.JSONObject().apply {
+            finalResult.forEach { (date, names) -> put(date, org.json.JSONArray(names)) }
+        }
+        preferences.edit().putString(preferenceKey, encoded.toString()).apply()
+        synchronized(countryHolidayCache) { countryHolidayCache[cacheKey] = finalResult }
+        finalResult
     }
 }
 
@@ -1450,7 +1521,7 @@ private fun calendarStatusText(key: String, language: String, country: String = 
 }
 
 @Composable
-private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, selectedTimeZoneId: String, onCountryChange: (String) -> Unit) {
+private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, selectedTimeZoneId: String) {
     val context = LocalContext.current
     val calendarPreferences = remember(context) {
         context.getSharedPreferences("smarttools_settings", android.content.Context.MODE_PRIVATE)
@@ -1459,21 +1530,12 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
     val countryZone = remember(selectedCountryCode, selectedTimeZoneId) { java.time.ZoneId.of(selectedTimeZoneId) }
     val today = java.time.ZonedDateTime.now(countryZone).toLocalDate()
     var selectedDate by remember { mutableStateOf(today) }
-    var countryCode by remember {
-        mutableStateOf(
-            calendarPreferences.getString(
-                "calendar_country",
-                selectedCountryCode
-            ) ?: "NP"
-        )
-    }
+    val countryCode = selectedCountryCode
     LaunchedEffect(selectedTimeZoneId) {
         // Keep the hourly chime aligned with the app-selected regional time zone.
         ensureHourlyChimeScheduled(context)
     }
     LaunchedEffect(selectedCountryCode) {
-        countryCode = selectedCountryCode
-        calendarPreferences.edit().putString("calendar_country", selectedCountryCode).apply()
         monthAnchorDate = java.time.ZonedDateTime.now(countryZone).toLocalDate()
         selectedDate = java.time.ZonedDateTime.now(countryZone).toLocalDate()
     }
@@ -1482,10 +1544,11 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
             Locale.Builder().setLocale(Locale.forLanguageTag(appLanguage)).setRegion(countryCode).build()
         }.getOrDefault(Locale.forLanguageTag(appLanguage))
     }
-    var countryMenu by remember { mutableStateOf(false) }
-    var countrySearch by remember { mutableStateOf("") }
     var calendarSystem by remember {
-        mutableStateOf(calendarPreferences.getString("calendar_system", "auto") ?: "auto")
+        mutableStateOf(
+            calendarPreferences.getString("calendar_system", countryDefaultCalendarSystem(countryCode))
+                ?: countryDefaultCalendarSystem(countryCode)
+        )
     }
     DisposableEffect(calendarPreferences) {
         val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
@@ -1515,12 +1578,9 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
         }.sortedBy { it.name }
     }
     LaunchedEffect(Unit) {
-        runCatching { fetchAvailableHolidayCountries() }.onSuccess { available ->
-            supportedHolidayCountries = available.map { it.code }.toSet()
-            calendarPreferences.edit().putStringSet("supported_holiday_countries", supportedHolidayCountries).apply()
-        }.onFailure {
-            supportedHolidayCountries = calendarPreferences.getStringSet("supported_holiday_countries", emptySet())?.toSet().orEmpty()
-        }
+        // Country selection is based on ISO 3166, not on the holiday provider's
+        // country directory. The selected country's feed is requested directly.
+        supportedHolidayCountries = Locale.getISOCountries().toSet()
         holidayDirectoryReady = true
     }
     val firstDayPreference = calendarPreferences.getString("calendar_first_day", "auto") ?: "auto"
@@ -1548,49 +1608,27 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
         }
         holidayStatus = calendarStatusText("loading_country", appLanguage, countries.firstOrNull { it.code == countryCode }?.name ?: countryCode)
         try {
-            if (countryCode in supportedHolidayCountries) {
-                val combined = linkedMapOf<String, List<String>>()
-                calendarMonth.dates.map { it.year }.distinct().forEach { year ->
-                    combined.putAll(fetchCountryHolidays(year, countryCode, calendarPreferences))
-                }
-                publicHolidays = combined
-                holidayStatus = calendarStatusText("saved", appLanguage)
-            } else {
-                publicHolidays = emptyMap()
-                holidayStatus = calendarStatusText("unsupported", appLanguage)
+            // Try the selected country's holiday endpoint directly. The provider's
+            // directory can lag behind newly supported countries, so it must not
+            // prevent a country such as India from being queried.
+            val combined = linkedMapOf<String, List<String>>()
+            calendarMonth.dates.map { it.year }.distinct().forEach { year ->
+                combined.putAll(fetchCountryHolidays(year, countryCode, appLanguage, calendarPreferences))
             }
-        } catch (_: Exception) {
+            publicHolidays = combined
+            holidayStatus = if (combined.isEmpty()) calendarStatusText("none", appLanguage)
+                else calendarStatusText("saved", appLanguage)
+        } catch (error: Exception) {
             publicHolidays = emptyMap()
-            holidayStatus = calendarStatusText("offline", appLanguage)
+            holidayStatus = if (error is HolidayDataUnavailableException)
+                calendarStatusText("unsupported", appLanguage)
+            else calendarStatusText("offline", appLanguage)
         }
     }
     val showAlternateDates = calendarPreferences.getBoolean("calendar_show_alternate", true)
     val showHolidayMarkers = calendarPreferences.getBoolean("calendar_show_holiday_markers", true)
     Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(24.dp)) {
         Column(Modifier.padding(16.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
-                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                    TextButton(onClick = { countryMenu = true }, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)) {
-                        Text((countries.firstOrNull { it.code == countryCode }?.name ?: countryCode) + if (countryCode in supportedHolidayCountries) " ✓" else " ·", color = Accent, maxLines = 1, softWrap = false)
-                    }
-                    DropdownMenu(expanded = countryMenu, onDismissRequest = { countryMenu = false }) {
-                        Column(Modifier.widthIn(min = 220.dp, max = 300.dp).heightIn(max = 420.dp).verticalScroll(rememberScrollState()).padding(8.dp)) {
-                            OutlinedTextField(value = countrySearch, onValueChange = { countrySearch = it }, label = { Text(appText("search_country", appLanguage)) }, modifier = Modifier.fillMaxWidth().inputDepth(), textStyle = smartInputTextStyle, colors = smartInputColors(), singleLine = true)
-                            countries.filter { it.name.contains(countrySearch, ignoreCase = true) || it.code.contains(countrySearch, ignoreCase = true) }
-                                .take(240).forEach { country ->
-                                    DropdownMenuItem(
-                                        text = { Text(country.name + " · " + calendarStatusText(if (country.code in supportedHolidayCountries) "holidays" else "no_feed", appLanguage)) },
-                                        onClick = {
-                                            onCountryChange(country.code)
-                                            countryMenu = false
-                                            countrySearch = ""
-                                        }
-                                    )
-                                }
-                        }
-                    }
-                }
-            }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(appText("calendar_system", appLanguage), color = Muted, fontSize = 11.sp, modifier = Modifier.weight(1f))
                 Box {
@@ -2017,6 +2055,7 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
     }
     // Photo positioning is locked during normal app use; gestures work only after explicit edit activation.
     var photoEditMode by remember { mutableStateOf(false) }
+    var gestureTarget by remember { mutableStateOf("CLOCK") }
     var clockPhotoUri by remember {
         mutableStateOf(
             context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE)
@@ -2148,10 +2187,40 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
             }
             Text(appText("clock_studio_title", appLanguage), color = Accent, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 3.sp)
             if (selectedClockMode == "ANALOG") {
-                MechanicalClock3DPreview(
-                    spec = ClockModelCatalog.models.firstOrNull { it.id == selectedWallpaperStyle } ?: ClockModelCatalog.models.first(),
-                    modifier = Modifier.fillMaxWidth().aspectRatio(1f).padding(8.dp)
-                )
+                if (clockPhotoUri != null) {
+                    InteractiveClockWallpaperPreview(
+                        photoUri = clockPhotoUri,
+                        style = selectedWallpaperStyle,
+                        now = now,
+                        clockX = wallpaperClockX,
+                        clockY = wallpaperClockY,
+                        clockScale = wallpaperClockScale,
+                        photoEditMode = photoEditMode,
+                        gestureTarget = gestureTarget,
+                        photoZoom = photoZoom,
+                        photoPanX = photoPanX,
+                        photoPanY = photoPanY,
+                        onPhotoTransform = { zoom, panX, panY ->
+                            photoZoom = zoom
+                            photoPanX = panX
+                            photoPanY = panY
+                        },
+                        onLongPressToEdit = { photoEditMode = true },
+                        onTransform = { x, y, scale ->
+                            wallpaperClockX = x
+                            wallpaperClockY = y
+                            wallpaperClockScale = scale
+                            draftClockX = x
+                            draftClockY = y
+                            draftClockScale = scale
+                        }
+                    )
+                } else {
+                    MechanicalClock3DPreview(
+                        spec = ClockModelCatalog.models.firstOrNull { it.id == selectedWallpaperStyle } ?: ClockModelCatalog.models.first(),
+                        modifier = Modifier.fillMaxWidth().aspectRatio(1f).padding(8.dp)
+                    )
+                }
                 Text(now.format(formatter), color = Color(0xFFFFD778), fontSize = 27.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, maxLines = 1, softWrap = false)
                 Text(
                     Locale("", selectedCountryCode).getDisplayCountry(clockLocale) + " · " + clockZone.id,
@@ -2176,6 +2245,46 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
                         Text(now.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, dd MMM yyyy", clockLocale)),
                             color = Color.White, fontSize = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                     }
+                }
+            }
+            OutlinedButton(
+                onClick = {
+                    photoPicker.launch(
+                        androidx.activity.result.PickVisualMediaRequest(
+                            ActivityResultContracts.PickVisualMedia.ImageOnly
+                        )
+                    )
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(Icons.Default.AddPhotoAlternate, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    if (clockPhotoUri != null) {
+                        if (appLanguage == "hi") "फोटो बदलें / दूसरी फोटो चुनें" else "Change background photo"
+                    } else {
+                        if (appLanguage == "hi") "गैलरी से बैकग्राउंड फोटो चुनें" else "Choose background photo from Gallery"
+                    }
+                )
+            }
+            if (clockPhotoUri != null) {
+                OutlinedButton(
+                    onClick = {
+                        val prefs = context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE)
+                        val savedPath = prefs.getString("clock_photo_file", null)
+                        prefs.edit().remove("clock_photo_file").remove("clock_photo_uri").apply()
+                        savedPath?.let { path -> runCatching { java.io.File(path).delete() } }
+                        runCatching { java.io.File(context.filesDir, "smarttools_clock_face.jpg").delete() }
+                        clockPhotoUri = null
+                        showPhotoEditor = false
+                        photoEditMode = false
+                        photoStatus = if (appLanguage == "hi") "फोटो हट गई। अब बिना फोटो के घड़ी लगा सकते हैं।" else "Photo removed. You can now use the clock without a photo."
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Default.DeleteOutline, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(if (appLanguage == "hi") "फोटो हटाएँ — बिना फोटो की घड़ी" else "Remove photo — use clock without photo")
                 }
             }
             if (selectedClockMode == "ANALOG") {
@@ -2231,68 +2340,35 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        wallpaperStyles.forEach { (key, _) ->
+                        wallpaperStyles.forEach { (key, label) ->
                             val active = selectedWallpaperStyle == key
-                            Box(
-                                Modifier.size(42.dp)
-                                    .clip(CircleShape)
-                                    .background(if (active) Accent.copy(alpha = .22f) else Color(0xFF18243A))
-                                    .border(if (active) 2.dp else 1.dp, if (active) Accent else Color(0xFF52627D), CircleShape)
-                                    .clickable {
-                                        selectedWallpaperStyle = key
-                                        context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE)
-                                            .edit().putString("wallpaper_style", key).apply()
-                                    },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(Icons.Default.AccessTime, contentDescription = null,
-                                    tint = if (active) Accent else Color.White, modifier = Modifier.size(21.dp))
-                            }
-                        }
-                        Box(
-                            Modifier.size(42.dp).clip(CircleShape)
-                                .background(Accent).clickable {
-                                    photoPicker.launch(
-                                        androidx.activity.result.PickVisualMediaRequest(
-                                            ActivityResultContracts.PickVisualMedia.ImageOnly
-                                        )
-                                    )
+                            val model = ClockModelCatalog.models.firstOrNull { it.id == key }
+                                ?: ClockModelCatalog.models.first()
+                            Column(
+                                Modifier.width(58.dp).clickable {
+                                    selectedWallpaperStyle = key
+                                    context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE)
+                                        .edit().putString("wallpaper_style", key).apply()
                                 },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(Icons.Default.Add, contentDescription = "Choose photo",
-                                tint = Color(0xFF101827), modifier = Modifier.size(25.dp))
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Box(
+                                    Modifier.size(48.dp)
+                                        .clip(CircleShape)
+                                        .background(if (active) Accent.copy(alpha = .22f) else Color(0xFF18243A))
+                                        .border(if (active) 2.dp else 1.dp, if (active) Accent else Color(0xFF52627D), CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    ClockStyleThumbnail(model)
+                                }
+                                Text(label.substringAfter("·").substringBefore("—").trim(),
+                                    color = if (active) Accent else Muted, fontSize = 8.sp, maxLines = 1,
+                                    softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            }
                         }
                     }
-                    OutlinedButton(
-                        onClick = {
-                            photoPicker.launch(
-                                androidx.activity.result.PickVisualMediaRequest(
-                                    ActivityResultContracts.PickVisualMedia.ImageOnly
-                                )
-                            )
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(Icons.Default.AddPhotoAlternate, contentDescription = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            if (clockPhotoUri != null) {
-                                if (appLanguage == "hi") "फोटो बदलें / दूसरी फोटो चुनें" else "Change background photo"
-                            } else {
-                                if (appLanguage == "hi") "गैलरी से बैकग्राउंड फोटो चुनें" else "Choose background photo from Gallery"
-                            }
-                        )
-                    }
-                    if (clockPhotoUri != null) {
-                        Text(
-                            if (appLanguage == "hi") "फोटो केवल घड़ी के गोल डायल के अंदर दिखेगी। नीचे प्रीव्यू में घड़ी को उँगली से खिसकाएँ और दो उँगलियों से छोटा-बड़ा करें।" else "Your photo appears only inside the circular watch dial. Drag the clock in the preview and pinch with two fingers to resize it.",
-                            color = Muted,
-                            fontSize = 11.sp
-                        )
-                    }
-                    if (showPhotoEditor && clockPhotoUri != null) {
-                        Column(
+                    Column(
                             Modifier.fillMaxWidth().background(Color(0xFF101827), RoundedCornerShape(18.dp)).padding(12.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
@@ -2303,19 +2379,52 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
                                 clockX = draftClockX,
                                 clockY = draftClockY,
                                 clockScale = draftClockScale,
+                                photoEditMode = photoEditMode,
+                                gestureTarget = gestureTarget,
+                                photoZoom = photoZoom,
+                                photoPanX = photoPanX,
+                                photoPanY = photoPanY,
+                                onPhotoTransform = { zoom, panX, panY ->
+                                    photoZoom = zoom
+                                    photoPanX = panX
+                                    photoPanY = panY
+                                },
+                                onLongPressToEdit = { photoEditMode = true },
                                 onTransform = { x, y, scale ->
                                     draftClockX = x
                                     draftClockY = y
                                     draftClockScale = scale
                                 }
                             )
-                            Text(if (appLanguage == "hi") "घड़ी का आकार" else "Clock size",
-                                color = Color.White, fontWeight = FontWeight.SemiBold)
-                            Slider(
-                                value = draftClockScale,
-                                onValueChange = { draftClockScale = it },
-                                valueRange = 0.45f..1.35f
-                            )
+                            if (photoEditMode) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    FilterChip(
+                                        selected = gestureTarget == "CLOCK",
+                                        onClick = { gestureTarget = "CLOCK" },
+                                        label = { Text(if (appLanguage == "hi") "घड़ी सेट करें" else "Edit clock") }
+                                    )
+                                    if (clockPhotoUri != null) {
+                                        FilterChip(
+                                            selected = gestureTarget == "PHOTO",
+                                            onClick = { gestureTarget = "PHOTO" },
+                                            label = { Text(if (appLanguage == "hi") "फोटो सेट करें" else "Edit photo") }
+                                        )
+                                    }
+                                    Spacer(Modifier.weight(1f))
+                                    TextButton(onClick = { photoEditMode = false }) {
+                                        Text(if (appLanguage == "hi") "लॉक करें" else "Lock")
+                                    }
+                                }
+                                Text(
+                                    if (appLanguage == "hi") "दो उंगलियों से ज़ूम करें और एक उंगली से खिसकाएँ।" else "Pinch to zoom and drag with one finger.",
+                                    color = Muted,
+                                    fontSize = 11.sp
+                                )
+                            } else {
+                                TextButton(onClick = { photoEditMode = true }) {
+                                    Text(if (appLanguage == "hi") "घड़ी / फोटो अनलॉक करके एडिट करें" else "Unlock clock / photo to edit")
+                                }
+                            }
                             Text(if (appLanguage == "hi") "वॉलपेपर कहाँ लगाना है?" else "Choose wallpaper destination",
                                 color = Color.White, fontWeight = FontWeight.SemiBold)
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -2346,8 +2455,12 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
                                         .putFloat("wallpaper_clock_scale", draftClockScale)
                                         .putFloat("wallpaper_clock_x", draftClockX)
                                         .putFloat("wallpaper_clock_y", draftClockY)
+                                        .putFloat("photo_zoom", photoZoom)
+                                        .putFloat("photo_pan_x", photoPanX)
+                                        .putFloat("photo_pan_y", photoPanY)
                                         .putString("wallpaper_style", selectedWallpaperStyle)
                                         .apply()
+                                    photoEditMode = false
                                     val intent = Intent(android.app.WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).apply {
                                         putExtra(android.app.WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT,
                                             android.content.ComponentName(context, Native3DClockWallpaperService::class.java))
@@ -2359,10 +2472,9 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
                             ) {
                                 Icon(Icons.Default.Wallpaper, null)
                                 Spacer(Modifier.width(8.dp))
-                                Text(if (appLanguage == "hi") "Set Wallpaper" else "Set Wallpaper")
+                                Text(appText("apply_wallpaper", appLanguage))
                             }
                         }
-                    }
             }
             }
             OutlinedButton(
@@ -2396,39 +2508,132 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
 }
 
 
+// Live worldwide exchange-rate model used by the searchable currency selectors.
+// Country labels and live automatic conversion are rendered by ToolsScreen.
 private data class FxQuote(val rate: Double, val date: String)
+private data class FxCurrencyOption(
+    val countryCode: String,
+    val countryName: String,
+    val code: String
+) {
+    fun displayName(): String = "$countryName · $code"
+}
 private data class CachedFxRates(val fetchedAt: Long, val json: JSONObject)
-private val fxRatesCache = mutableMapOf<String, CachedFxRates>()
 
-private suspend fun fetchFxQuote(from: String, to: String): FxQuote = withContext(Dispatchers.IO) {
-    val base = from.uppercase(Locale.ROOT)
-    val target = to.uppercase(Locale.ROOT)
+private fun buildFxCurrencyOptions(codes: List<String>, language: String): List<FxCurrencyOption> {
+    val available = codes.toSet()
+    val displayLocale = Locale.forLanguageTag(language.ifBlank { "en" })
+    return Locale.getISOCountries().mapNotNull { countryCode ->
+        runCatching {
+            val currencyCode = Currency.getInstance(Locale("", countryCode)).currencyCode
+            if (currencyCode !in available) return@runCatching null
+            val countryName = Locale("", countryCode).getDisplayCountry(displayLocale)
+            if (countryName.isBlank()) null else FxCurrencyOption(countryCode, countryName, currencyCode)
+        }.getOrNull()
+    }.sortedBy { it.countryName.lowercase(displayLocale) }
+}
+private val fxRatesCache = mutableMapOf<String, CachedFxRates>()
+private val fxPopularCodes = listOf("NPR", "USD", "INR", "MYR", "EUR", "GBP", "AED", "SAR", "QAR", "KWD", "CNY", "JPY", "AUD", "CAD", "SGD")
+
+private suspend fun fetchFxRates(baseCode: String, forceRefresh: Boolean = false): JSONObject = withContext(Dispatchers.IO) {
+    val base = baseCode.uppercase(Locale.ROOT)
     val now = System.currentTimeMillis()
-    val cached = synchronized(fxRatesCache) { fxRatesCache[base]?.takeIf { now - it.fetchedAt < 24L * 60L * 60L * 1000L } }
-    val json = cached?.json ?: run {
-        val connection = URL("https://open.er-api.com/v6/latest/$base")
-            .openConnection() as HttpURLConnection
+    val cached = synchronized(fxRatesCache) {
+        fxRatesCache[base]?.takeIf { !forceRefresh && now - it.fetchedAt < 60L * 60L * 1000L }
+    }
+    cached?.json ?: run {
+        val connection = URL("https://open.er-api.com/v6/latest/$base").openConnection() as HttpURLConnection
         try {
             connection.requestMethod = "GET"
-            connection.connectTimeout = 10000
-            connection.readTimeout = 10000
+            connection.connectTimeout = 12000
+            connection.readTimeout = 12000
+            connection.setRequestProperty("Accept", "application/json")
             val status = connection.responseCode
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
             val body = stream.bufferedReader().use { it.readText() }
-            if (status !in 200..299) throw IllegalStateException("Rate provider returned HTTP $status")
+            if (status !in 200..299) throw IllegalStateException("Exchange-rate service returned HTTP $status")
             val response = JSONObject(body)
-            if (response.optString("result") != "success") throw IllegalStateException("Unsupported base currency")
+            if (response.optString("result") != "success" || !response.has("rates")) {
+                throw IllegalStateException("Exchange-rate service did not return rates")
+            }
             synchronized(fxRatesCache) { fxRatesCache[base] = CachedFxRates(now, response) }
             response
         } finally {
             connection.disconnect()
         }
     }
-    val rates = json.getJSONObject("rates")
-    if (!rates.has(target)) throw IllegalArgumentException("Unsupported target currency")
-    FxQuote(rates.getDouble(target), json.optString("time_last_update_utc", "Latest available"))
 }
 
+private suspend fun fetchFxQuote(from: String, to: String, forceRefresh: Boolean = false): FxQuote {
+    val json = fetchFxRates(from, forceRefresh)
+    val rates = json.getJSONObject("rates")
+    if (!rates.has(to)) throw IllegalArgumentException("Currency $to is not available from the rate provider")
+    return FxQuote(rates.getDouble(to), json.optString("time_last_update_utc", "Latest available"))
+}
+
+private suspend fun fetchFxCurrencyCodes(): List<String> {
+    val json = fetchFxRates("USD")
+    val rates = json.getJSONObject("rates")
+    val available = rates.keys().asSequence().map { it.uppercase(Locale.ROOT) }
+        .filter { it.matches(Regex("[A-Z]{3}")) }.toSet()
+    val popular = fxPopularCodes.filter { it in available }
+    return popular + (available - popular.toSet()).sorted()
+}
+
+@Composable
+private fun FxCurrencyPicker(
+    label: String,
+    value: String,
+    options: List<FxCurrencyOption>,
+    enabled: Boolean,
+    onSelected: (String) -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    val selected = options.firstOrNull { it.countryCode == value }
+    val filtered = remember(options, query) {
+        if (query.isBlank()) options else options.filter { option ->
+            option.countryName.contains(query.trim(), true) ||
+                option.countryCode.contains(query.trim(), true) ||
+                option.code.contains(query.trim(), true)
+        }
+    }
+    Box(Modifier.fillMaxWidth()) {
+        OutlinedTextField(
+            value = selected?.displayName() ?: value,
+            onValueChange = {},
+            readOnly = true,
+            enabled = enabled,
+            label = { Text(label) },
+            trailingIcon = { Icon(Icons.Default.ArrowDropDown, contentDescription = "Choose country and currency") },
+            modifier = Modifier.fillMaxWidth(),
+            textStyle = smartInputTextStyle,
+            colors = smartInputColors(),
+            singleLine = true
+        )
+        Box(Modifier.matchParentSize().clickable(enabled = enabled) { expanded = true })
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }, modifier = Modifier.heightIn(max = 360.dp).background(Panel)) {
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                placeholder = { Text("Search country or currency code") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                textStyle = smartInputTextStyle,
+                colors = smartInputColors()
+            )
+            filtered.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(option.displayName(), color = Color.White) },
+                    onClick = { onSelected(option.code); expanded = false; query = "" }
+                )
+            }
+            if (filtered.isEmpty()) {
+                DropdownMenuItem(text = { Text("No matching country or currency", color = Muted) }, onClick = { expanded = false })
+            }
+        }
+    }
+}
 
 private data class TranslationLanguage(val name: String, val code: String)
 private val translationLanguages = listOf(
@@ -2838,13 +3043,78 @@ private fun ToolsScreen(language: String, initialTool: Int = 0, selectedCountryC
     val context = LocalContext.current
     var selectedTool by rememberSaveable(initialTool) { mutableIntStateOf(initialTool.coerceIn(0, 2)) }
     var amount by remember { mutableStateOf("1") }
-    var from by remember { mutableStateOf("USD") }
-    var to by remember(selectedCountryCode) { mutableStateOf(countryDefaultCurrency(selectedCountryCode)) }
+    // Keep the selected country independent from its currency code. Multiple countries
+    // can share a currency, but each picker must still show the exact chosen country.
+    var fromCountry by remember { mutableStateOf("US") }
+    var toCountry by remember(selectedCountryCode) { mutableStateOf(selectedCountryCode.uppercase(Locale.ROOT)) }
+    var currencies by remember { mutableStateOf<List<String>>(emptyList()) }
+    val currencyOptions = remember(currencies, language) { buildFxCurrencyOptions(currencies, language) }
+    val fromOption = currencyOptions.firstOrNull { it.countryCode == fromCountry }
+    val toOption = currencyOptions.firstOrNull { it.countryCode == toCountry }
+    val from = fromOption?.code.orEmpty()
+    val to = toOption?.code.orEmpty()
+    var loadingCurrencies by remember { mutableStateOf(true) }
+    var currencyLoadError by remember { mutableStateOf<String?>(null) }
     var result by remember { mutableStateOf<String?>(null) }
+    var convertedAmount by remember { mutableStateOf("") }
     var rateDate by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    LaunchedEffect(Unit) {
+        loadingCurrencies = true
+        currencyLoadError = null
+        try {
+            val loadedCurrencies = fetchFxCurrencyCodes()
+            currencies = loadedCurrencies
+            val loadedOptions = buildFxCurrencyOptions(loadedCurrencies, language)
+            if (loadedOptions.none { it.countryCode == fromCountry }) {
+                fromCountry = loadedOptions.firstOrNull { it.code == "USD" }?.countryCode
+                    ?: loadedOptions.firstOrNull()?.countryCode.orEmpty()
+            }
+            if (loadedOptions.none { it.countryCode == toCountry }) {
+                val preferredCurrency = countryDefaultCurrency(selectedCountryCode)
+                toCountry = loadedOptions.firstOrNull {
+                    it.countryCode == selectedCountryCode.uppercase(Locale.ROOT)
+                }?.countryCode ?: loadedOptions.firstOrNull { it.code == preferredCurrency }?.countryCode
+                    ?: loadedOptions.firstOrNull { it.code == "NPR" }?.countryCode
+                    ?: loadedOptions.firstOrNull()?.countryCode.orEmpty()
+            }
+        } catch (e: Exception) {
+            currencyLoadError = e.message ?: "Could not load worldwide currency codes. Check internet and tap refresh by reopening this screen."
+        } finally {
+            loadingCurrencies = false
+        }
+    }
+    // Convert automatically while the user types; the rate cache avoids a request per keystroke.
+    LaunchedEffect(amount, from, to, currencies) {
+        val parsedAmount = amount.trim().replace(",", "").toDoubleOrNull()
+        if (parsedAmount == null || !parsedAmount.isFinite() || parsedAmount < 0.0 ||
+            from !in currencies || to !in currencies) {
+            result = null
+            convertedAmount = ""
+            rateDate = ""
+            return@LaunchedEffect
+        }
+        delay(350)
+        loading = true
+        error = null
+        try {
+            val quote = fetchFxQuote(from, to)
+            val converted = parsedAmount * quote.rate
+            val fromLabel = fromOption?.displayName() ?: from
+            val toLabel = toOption?.displayName() ?: to
+            convertedAmount = "%.2f".format(Locale.US, converted)
+            result = "${"%.2f".format(Locale.US, parsedAmount)} $fromLabel = ${"%.2f".format(Locale.US, converted)} $toLabel"
+            rateDate = "1 $from = ${"%.6f".format(Locale.US, quote.rate)} $to · ${quote.date}"
+        } catch (e: Exception) {
+            error = e.message ?: "Could not load exchange rates. Check your internet connection."
+            result = null
+            convertedAmount = ""
+        } finally {
+            loading = false
+        }
+    }
     val toolLabels = listOf(
         appText("direction", language),
         appText("currency", language),
@@ -2880,74 +3150,102 @@ private fun ToolsScreen(language: String, initialTool: Int = 0, selectedCountryC
                 shape = RoundedCornerShape(20.dp)
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("WORLD CURRENCY CHECKER", color = Accent, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     OutlinedTextField(
                         value = amount,
-                        onValueChange = { amount = it; result = null; error = null },
-                        label = { Text(appText("amount", language)) },
+                        onValueChange = { amount = it; error = null },
+                        label = { Text("Amount · ${fromOption?.displayName() ?: from.ifBlank { "…" }}") },
                         modifier = Modifier.fillMaxWidth().inputDepth(),
                         textStyle = smartInputTextStyle,
                         colors = smartInputColors(),
                         singleLine = true
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedTextField(
-                            value = from,
-                            onValueChange = { from = it.uppercase().take(3); result = null },
-                            label = { Text(appText("from", language)) },
-                            modifier = Modifier.weight(1f).inputDepth(),
-                            textStyle = smartInputTextStyle,
-                            colors = smartInputColors(),
-                            singleLine = true
-                        )
-                        IconButton(onClick = { val old = from; from = to; to = old; result = null }) {
-                            Icon(Icons.Default.SwapHoriz, contentDescription = appText("swap", language), tint = Accent)
+                    OutlinedTextField(
+                        value = convertedAmount,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Converted amount · ${toOption?.displayName() ?: to.ifBlank { "…" }}") },
+                        placeholder = { Text(if (loading) "Converting…" else "Converted amount appears here") },
+                        modifier = Modifier.fillMaxWidth(),
+                        textStyle = smartInputTextStyle,
+                        colors = smartInputColors(),
+                        singleLine = true
+                    )
+                    if (currencies.isEmpty() && loadingCurrencies) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                            Text("Loading worldwide currency list…", color = Muted, fontSize = 12.sp)
                         }
-                        OutlinedTextField(
-                            value = to,
-                            onValueChange = { to = it.uppercase().take(3); result = null },
-                            label = { Text(appText("to", language)) },
-                            modifier = Modifier.weight(1f).inputDepth(),
-                            textStyle = smartInputTextStyle,
-                            colors = smartInputColors(),
-                            singleLine = true
-                        )
                     }
-                    Button(
-                        onClick = {
-                            val parsedAmount = amount.toDoubleOrNull()
-                            if (parsedAmount == null || parsedAmount < 0.0 || from.length != 3 || to.length != 3) {
-                                error = "Enter a valid amount and 3-letter currency codes."
-                                result = null
-                            } else {
-                                loading = true
-                                error = null
-                                result = null
-                                scope.launch {
-                                    try {
-                                        val quote = fetchFxQuote(from, to)
-                                        result = "%.2f %s = %.2f %s".format(Locale.US, parsedAmount, from, parsedAmount * quote.rate, to)
-                                        rateDate = "Rate date: ${quote.date} · 1 ${from} = ${quote.rate} ${to}"
-                                    } catch (_: Exception) {
-                                        error = "Could not load this currency pair. Check internet and currency codes."
-                                    } finally {
-                                        loading = false
-                                    }
-                                }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f)) {
+                            FxCurrencyPicker(appText("from", language), fromCountry, currencyOptions, currencyOptions.isNotEmpty()) {
+                                fromCountry = it; result = null; error = null
                             }
-                        },
-                        enabled = !loading,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        if (loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                        else Icon(Icons.Default.Calculate, contentDescription = null)
+                        }
+                        IconButton(
+                            onClick = { val previous = fromCountry; fromCountry = toCountry; toCountry = previous; result = null; error = null },
+                            enabled = currencies.isNotEmpty()
+                        ) { Icon(Icons.Default.SwapHoriz, contentDescription = appText("swap", language), tint = Accent) }
+                        Box(Modifier.weight(1f)) {
+                            FxCurrencyPicker(appText("to", language), toCountry, currencyOptions, currencyOptions.isNotEmpty()) {
+                                toCountry = it; result = null; error = null
+                            }
+                        }
+                    }
+                    Text(
+                        if (loading) "Getting latest exchange rate…" else "Converted amount updates automatically as you type.",
+                        color = Muted,
+                        fontSize = 11.sp
+                    )
+                    if (currencies.isNotEmpty()) {
+                        Text("${currencies.size} currencies available · Popular first, then A–Z", color = Muted, fontSize = 11.sp)
                     }
                     result?.let { Text(it, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold) }
                     if (rateDate.isNotBlank() && result != null) Text(rateDate, color = Muted, fontSize = 11.sp)
+                    if (loadingCurrencies) Text("Connecting to live exchange-rate service…", color = Muted, fontSize = 11.sp)
+                    currencyLoadError?.let { Text(it, color = Color(0xFFFF8A80), fontSize = 12.sp) }
                     error?.let { Text(it, color = Color(0xFFFF8A80), fontSize = 12.sp) }
                 }
             }
             else -> TranslatorCard(language)
         }
+    }
+}
+
+@Composable
+private fun ClockStyleThumbnail(spec: ClockModelSpec) {
+    val accent = Color.hsv((spec.layoutCode * 47f) % 360f, .68f, .98f)
+    Canvas(Modifier.size(40.dp)) {
+        val center = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height / 2f)
+        val radius = size.minDimension * .43f
+        drawCircle(Color(0xFF080D17), radius, center)
+        drawCircle(accent.copy(alpha = .85f), radius, center,
+            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()))
+        val rings = spec.ringCount.coerceIn(2, 6)
+        for (i in 0 until rings) {
+            drawCircle(accent.copy(alpha = .22f + (i % 2) * .12f), radius * (.82f - i * .09f), center,
+                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.dp.toPx()))
+        }
+        val teeth = spec.gearCount.coerceIn(6, 24)
+        for (i in 0 until teeth) {
+            val a = Math.PI * 2.0 * i / teeth
+            val r1 = radius * .84f
+            val r2 = radius * .96f
+            drawLine(accent, center + androidx.compose.ui.geometry.Offset(kotlin.math.cos(a).toFloat() * r1, kotlin.math.sin(a).toFloat() * r1),
+                center + androidx.compose.ui.geometry.Offset(kotlin.math.cos(a).toFloat() * r2, kotlin.math.sin(a).toFloat() * r2),
+                strokeWidth = 1.dp.toPx())
+        }
+        val orbits = spec.orbitCount.coerceIn(1, 7)
+        for (i in 0 until orbits) {
+            val a = Math.PI * 2.0 * i / orbits + spec.motionProfile * .1
+            val p = center + androidx.compose.ui.geometry.Offset(kotlin.math.cos(a).toFloat() * radius * .48f,
+                kotlin.math.sin(a).toFloat() * radius * .48f)
+            drawCircle(if (i % 2 == 0) accent else Color.White, radius * .045f, p)
+        }
+        drawLine(Color.White, center, center + androidx.compose.ui.geometry.Offset(0f, -radius * .48f), 1.4.dp.toPx())
+        drawLine(accent, center, center + androidx.compose.ui.geometry.Offset(radius * .34f, radius * .18f), 1.2.dp.toPx())
+        drawCircle(Color.White, radius * .07f, center)
     }
 }
 
@@ -2959,43 +3257,70 @@ private fun InteractiveClockWallpaperPreview(
     clockX: Float,
     clockY: Float,
     clockScale: Float,
+    photoEditMode: Boolean,
+    gestureTarget: String,
+    photoZoom: Float,
+    photoPanX: Float,
+    photoPanY: Float,
+    onPhotoTransform: (Float, Float, Float) -> Unit,
+    onLongPressToEdit: () -> Unit,
     onTransform: (Float, Float, Float) -> Unit
 ) {
     val latestX by rememberUpdatedState(clockX)
     val latestY by rememberUpdatedState(clockY)
     val latestScale by rememberUpdatedState(clockScale)
+    val latestGestureTarget by rememberUpdatedState(gestureTarget)
+    val latestPhotoZoom by rememberUpdatedState(photoZoom)
+    val latestPhotoPanX by rememberUpdatedState(photoPanX)
+    val latestPhotoPanY by rememberUpdatedState(photoPanY)
+    val latestPhotoTransform by rememberUpdatedState(onPhotoTransform)
     val latestTransform by rememberUpdatedState(onTransform)
-    val silver = style in setOf("SILVER", "PLATINUM", "ICE", "ARCTIC", "PEARL") ||
-        style.startsWith("ICEBLUE") || style.startsWith("GRAPHITE")
-    val rose = style in setOf("ROSE", "COPPER", "BRONZE") || style.startsWith("CORAL")
+    val latestLongPress by rememberUpdatedState(onLongPressToEdit)
+    val modelSpec = remember(style) {
+        ClockModelCatalog.models.firstOrNull { it.id == style } ?: ClockModelCatalog.models.first()
+    }
+    var previewSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+    val styleIndex = modelSpec.layoutCode
+    val silver = style in setOf("SILVER", "PLATINUM", "ICE", "ARCTIC", "PEARL")
+    val rose = style in setOf("ROSE", "COPPER", "BRONZE")
     val metal = when {
         silver -> Color(0xFFDCE8F2)
         rose -> Color(0xFFE9A28F)
         style.startsWith("CRIMSON") || style == "RUBY" -> Color(0xFFFF7188)
         style.startsWith("JADE") || style.startsWith("MINT") || style == "EMERALD" -> Color(0xFF83E6B2)
         style.startsWith("VIOLET") || style == "AMETHYST" -> Color(0xFFC49AFF)
-        else -> Color(0xFFFFD778)
+        else -> Color.hsv((styleIndex * 47f) % 360f, .62f, .96f)
     }
     Box(
         Modifier.fillMaxWidth().height(420.dp)
+            .onSizeChanged { previewSize = it }
             .clip(RoundedCornerShape(22.dp))
             .background(Brush.linearGradient(listOf(Color(0xFF101A2B), Color(0xFF050811))))
-            .pointerInput(Unit) {
-                detectTransformGestures { _, pan, zoom, _ ->
-                    val nextScale = (latestScale * zoom).coerceIn(0.45f, 1.35f)
-                    // Keep the complete clock face inside the preview while dragging.
-                    // Use the preview's real aspect ratio so portrait and landscape
-                    // layouts get the same visual edge clearance.
-                    val minDimension = minOf(size.width, size.height).toFloat()
-                    val edgeX = (0.235f * 1.08f * nextScale * minDimension /
-                        size.width.coerceAtLeast(1) + 0.015f).coerceAtMost(0.48f)
-                    val edgeY = (0.235f * 1.08f * nextScale * minDimension /
-                        size.height.coerceAtLeast(1) + 0.015f).coerceAtMost(0.48f)
-                    latestTransform(
-                        (latestX + pan.x / size.width.coerceAtLeast(1)).coerceIn(edgeX, 1f - edgeX),
-                        (latestY + pan.y / size.height.coerceAtLeast(1)).coerceIn(edgeY, 1f - edgeY),
-                        nextScale
-                    )
+            .pointerInput(photoEditMode) {
+                if (photoEditMode) {
+                    detectTransformGestures { _, pan, zoom, _ ->
+                        if (latestGestureTarget == "PHOTO" && photoUri != null) {
+                            latestPhotoTransform(
+                                (latestPhotoZoom * zoom).coerceIn(1f, 4f),
+                                (latestPhotoPanX + pan.x / size.width.coerceAtLeast(1)).coerceIn(-1.5f, 1.5f),
+                                (latestPhotoPanY + pan.y / size.height.coerceAtLeast(1)).coerceIn(-1.5f, 1.5f)
+                            )
+                        } else {
+                            val nextScale = (latestScale * zoom).coerceIn(0.45f, 1.35f)
+                            val minDimension = minOf(size.width, size.height).toFloat()
+                            val edgeX = (0.235f * 1.08f * nextScale * minDimension /
+                                size.width.coerceAtLeast(1) + 0.015f).coerceAtMost(0.48f)
+                            val edgeY = (0.235f * 1.08f * nextScale * minDimension /
+                                size.height.coerceAtLeast(1) + 0.015f).coerceAtMost(0.48f)
+                            latestTransform(
+                                (latestX + pan.x / size.width.coerceAtLeast(1)).coerceIn(edgeX, 1f - edgeX),
+                                (latestY + pan.y / size.height.coerceAtLeast(1)).coerceIn(edgeY, 1f - edgeY),
+                                nextScale
+                            )
+                        }
+                    }
+                } else {
+                    detectTapGestures(onLongPress = { latestLongPress() })
                 }
             }
     ) {
@@ -3003,7 +3328,12 @@ private fun InteractiveClockWallpaperPreview(
             AsyncImage(
                 model = photoUri,
                 contentDescription = "Wallpaper photo preview",
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().graphicsLayer {
+                    scaleX = photoZoom
+                    scaleY = photoZoom
+                    translationX = photoPanX * previewSize.width
+                    translationY = photoPanY * previewSize.height
+                },
                 contentScale = ContentScale.Crop
             )
             Box(Modifier.fillMaxSize().background(Color(0x66040A15)))
@@ -3034,6 +3364,41 @@ private fun InteractiveClockWallpaperPreview(
             for (ring in listOf(.99f, .94f, .88f, .82f)) {
                 drawCircle(metal.copy(alpha = if (ring == .94f) .8f else .36f), radius * ring, center,
                     style = androidx.compose.ui.graphics.drawscope.Stroke(width = if (ring == .94f) 2.2.dp.toPx() else 1.dp.toPx()))
+            }
+            // The wallpaper editor uses the same catalogue ID as the 3D renderer.
+            // These model-specific bezels, orbits and gear teeth make all 200
+            // selected photo-overlay clocks visibly different in the editor too.
+            for (ringIndex in 0 until modelSpec.ringCount.coerceIn(2, 6)) {
+                val ringRadius = .97f - ringIndex * .052f
+                drawCircle(
+                    metal.copy(alpha = .18f + (ringIndex % 2) * .12f),
+                    radius * ringRadius, center,
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(
+                        width = (1.1f + (modelSpec.layoutCode + ringIndex) % 3).dp.toPx()
+                    )
+                )
+            }
+            val orbitCount = modelSpec.orbitCount.coerceIn(1, 7)
+            for (i in 0 until orbitCount) {
+                val angle = Math.PI * 2.0 * i / orbitCount + modelSpec.motionProfile * .11
+                val orbitRadius = radius * (.36f + (i % 3) * .055f)
+                val point = androidx.compose.ui.geometry.Offset(
+                    cx + kotlin.math.cos(angle).toFloat() * orbitRadius,
+                    cy + kotlin.math.sin(angle).toFloat() * orbitRadius
+                )
+                drawCircle(metal.copy(alpha = .8f), radius * (.018f + (modelSpec.layoutCode % 4) * .002f), point)
+            }
+            val toothCount = modelSpec.gearCount.coerceIn(6, 24)
+            for (tooth in 0 until toothCount) {
+                val angle = Math.PI * 2.0 * tooth / toothCount
+                val inner = radius * (.88f - (modelSpec.layoutCode % 3) * .012f)
+                val outer = radius * .94f
+                drawLine(
+                    metal.copy(alpha = .82f),
+                    androidx.compose.ui.geometry.Offset(cx + kotlin.math.cos(angle).toFloat() * inner, cy + kotlin.math.sin(angle).toFloat() * inner),
+                    androidx.compose.ui.geometry.Offset(cx + kotlin.math.cos(angle).toFloat() * outer, cy + kotlin.math.sin(angle).toFloat() * outer),
+                    strokeWidth = (1.0f + (modelSpec.layoutCode % 3) * .45f).dp.toPx()
+                )
             }
             for (i in 0 until 96) {
                 val a = Math.PI * i / 48.0 - Math.PI / 2.0
@@ -3108,11 +3473,5 @@ private fun InteractiveClockWallpaperPreview(
                     androidx.compose.ui.geometry.Offset(x, y))
             }
         }
-        Text(
-            if (clockScale < .72f) "SMALL" else if (clockScale > 1.18f) "LARGE" else "DRAG  •  PINCH TO RESIZE",
-            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp)
-                .background(Color(0x99050A14), RoundedCornerShape(50)).padding(horizontal = 14.dp, vertical = 7.dp),
-            color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp
-        )
     }
 }

@@ -35,3 +35,9 @@ gradle --no-daemon :app:assembleDebug
 ```
 
 The APK output is `app/build/outputs/apk/debug/app-debug.apk`.
+
+## Offline place database
+
+Android CI downloads the GeoNames `allCountries` extract and packages records in the populated-place feature class (`P`), including many towns and villages, as separate compressed country indexes. The app loads and caches only the selected country's index, so country changes do not require scanning the entire global dataset and offline results stay within that country. Coverage depends on GeoNames data and does not guarantee every village or locality; online country-scoped search remains available for additional matches. Local builds without the generated asset fall back to the bundled city indexes.
+
+GeoNames Gazetteer data is licensed under Creative Commons Attribution 4.0 (CC BY 4.0): https://creativecommons.org/licenses/by/4.0/

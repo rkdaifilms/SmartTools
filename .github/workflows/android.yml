@@ -1,16 +1,19 @@
 name: Android Debug APK
 on:
   push:
+    branches: [ main, fix/smarttools-country-clock-designs ]
+  pull_request:
     branches: [ main ]
   workflow_dispatch:
 concurrency:
-  group: smarttools-android-build
-  cancel-in-progress: true
+  group: smarttools-android-build-${{ github.ref }}
+  cancel-in-progress: false
 permissions:
   contents: read
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -19,9 +22,16 @@ jobs:
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.9'
+          gradle-version: '8.13'
       - name: Accept Android SDK licenses
         run: yes | sdkmanager --licenses || true
+      - name: Download and package worldwide populated-place index
+        run: |
+          mkdir -p app/src/main/assets/geonames_places /tmp/geonames_places
+          curl --fail --location --retry 3 --retry-delay 2 https://download.geonames.org/export/dump/allCountries.zip -o /tmp/allCountries.zip
+          unzip -p /tmp/allCountries.zip allCountries.txt | awk -F '\t' '$7 == "P" && $2 != "" && $9 != "" && $18 != "" { print $2 "\t" $3 "\t" $5 "\t" $6 "\t" $4 "\t" $9 "\t" $18 > ("/tmp/geonames_places/" $9 ".tsv") }'
+          for file in /tmp/geonames_places/*.tsv; do country=$(basename "$file" .tsv); gzip -1 -c "$file" > "app/src/main/assets/geonames_places/$country.tsv.gz"; done
+          echo "Offline country indexes packaged: $(find app/src/main/assets/geonames_places -name '*.tsv.gz' | wc -l)"
       - name: Run Android unit tests
         run: gradle --no-daemon :app:testDebugUnitTest
       - name: Build debug APK

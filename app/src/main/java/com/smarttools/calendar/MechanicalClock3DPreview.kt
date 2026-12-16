@@ -133,6 +133,9 @@ internal class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) 
     @Volatile var exportScale: Float = 1f
     @Volatile var exportOffsetX: Float = 0f
     @Volatile var exportOffsetY: Float = 0f
+    @Volatile var backgroundPhotoZoom: Float = 1f
+    @Volatile var backgroundPhotoPanX: Float = 0f
+    @Volatile var backgroundPhotoPanY: Float = 0f
     private data class Mesh(val buffer: FloatBuffer, val count: Int, val mode: Int = GLES20.GL_TRIANGLES)
     private val meshes = mutableMapOf<String, Mesh>()
     private var program = 0
@@ -351,6 +354,21 @@ internal class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) 
             vTop = (1f - visible) / 2f
             vBottom = 1f - vTop
         }
+        val baseU0 = u0
+        val baseU1 = u1
+        val baseVTop = vTop
+        val baseVBottom = vBottom
+        val zoom = backgroundPhotoZoom.coerceIn(1f, 4f)
+        val halfU = (baseU1 - baseU0) / (2f * zoom)
+        val halfV = (baseVBottom - baseVTop) / (2f * zoom)
+        val centerU = ((baseU0 + baseU1) * 0.5f - backgroundPhotoPanX.coerceIn(-1.5f, 1.5f) * (baseU1 - baseU0) * 0.5f)
+            .coerceIn(baseU0 + halfU, baseU1 - halfU)
+        val centerV = ((baseVTop + baseVBottom) * 0.5f - backgroundPhotoPanY.coerceIn(-1.5f, 1.5f) * (baseVBottom - baseVTop) * 0.5f)
+            .coerceIn(baseVTop + halfV, baseVBottom - halfV)
+        u0 = centerU - halfU
+        u1 = centerU + halfU
+        vTop = centerV - halfV
+        vBottom = centerV + halfV
         photoVerticesBuffer.clear()
         photoVerticesBuffer.put(-1f).put(-1f).put(u0).put(vBottom)
         photoVerticesBuffer.put(1f).put(-1f).put(u1).put(vBottom)
@@ -394,6 +412,7 @@ internal class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) 
             style.contains("CRIMSON", true) || style.contains("RUBY", true) -> floatArrayOf(.94f,.25f,.34f,1f)
             style.contains("SILVER", true) || style.contains("PLATINUM", true) -> floatArrayOf(.72f,.82f,.91f,1f)
             style.contains("COPPER", true) -> floatArrayOf(.83f,.43f,.22f,1f)
+            style.contains("VIOLET", true) -> floatArrayOf(.62f,.40f,.92f,1f)
             else -> floatArrayOf(.96f,.68f,.28f,1f)
         }
         if (spec.id != lastStyle) {
@@ -436,6 +455,9 @@ internal class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) 
         // Draw the gallery photo only inside the circular dial, beneath all dial details.
         drawDialPhoto()
         draw("dialEngraving", 0f, 0f, 0f, 0f, 1f)
+        // Raised, individually seeded labyrinth walls make every catalogue model
+        // visibly different beyond its outer case and decorative gear arrangement.
+        draw("mazeLabyrinth", 0f, 0f, 0f, 0f, 1f)
         // Each design gets a family-specific gear arrangement and a model-specific
         // tooth train. Adjacent gears counter-rotate with ratios derived from tooth counts.
         val gearPositions = gearTrainPositions(spec)
@@ -545,6 +567,7 @@ internal class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) 
         }
         meshes["innerDial"] = disc(.615f, .088f, floatArrayOf(.055f,.068f,.085f,1f))
         meshes["dialEngraving"] = dialEngraving(spec.layoutCode)
+        meshes["mazeLabyrinth"] = mazeLabyrinth(spec)
         meshes["digitalPanel"] = digitalPanel()
         lastDigitalSecond = -1L
         meshes["guilloche"] = guillocheEngraving(spec.mazeTopology, spec.layoutCode)
@@ -1070,6 +1093,83 @@ internal class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) 
             vertex(v, x2-px,y2-py,.145f,tint)
         }
         return mesh(v)
+    }
+
+    /**
+     * Raised 3D labyrinth made from broken concentric walls and radial passages.
+     * Every one of the 200 catalogue entries has a unique deterministic topology.
+     */
+    private fun mazeLabyrinth(spec: ClockModelSpec): Mesh {
+        val vertices = ArrayList<Float>()
+        val tracks = 4 + (spec.layoutCode % 3)
+        val segments = 180
+        val outerBase = .505f
+        val trackGap = .047f
+        val wallWidth = .008f
+        val z = .139f
+        val wallColor = floatArrayOf(.66f, .48f, .27f, 1f)
+        val gateColor = floatArrayOf(.96f, .78f, .46f, 1f)
+
+        fun addQuad(
+            x0: Float, y0: Float, x1: Float, y1: Float,
+            x2: Float, y2: Float, x3: Float, y3: Float,
+            color: FloatArray
+        ) {
+            vertex(vertices, x0, y0, z, color)
+            vertex(vertices, x1, y1, z, color)
+            vertex(vertices, x2, y2, z, color)
+            vertex(vertices, x0, y0, z, color)
+            vertex(vertices, x2, y2, z, color)
+            vertex(vertices, x3, y3, z, color)
+        }
+
+        // Build maze walls as short raised arc segments, leaving model-specific gates.
+        for (track in 0 until tracks) {
+            val outer = outerBase - track * trackGap
+            val inner = outer - wallWidth
+            val seed = (spec.mazeTopology * 37 + track * 61 + spec.layoutCode * 13) % 360
+            val gateCount = 1 + ((spec.mazeTopology + track * 3) % 4)
+            val gateCenters = (0 until gateCount).map { gate ->
+                (seed + gate * (360 / gateCount) + (spec.layoutCode % 17)) % 360
+            }
+            for (segment in 0 until segments) {
+                val angleDegrees = segment * 360f / segments
+                val blocked = gateCenters.any { center ->
+                    val delta = kotlin.math.abs(((angleDegrees - center + 540f) % 360f) - 180f)
+                    delta < (5f + (spec.layoutCode % 5))
+                }
+                if (blocked) continue
+                val a0 = Math.toRadians(angleDegrees.toDouble())
+                val a1 = Math.toRadians((angleDegrees + 360f / segments).toDouble())
+                val ox0 = cos(a0).toFloat() * outer
+                val oy0 = sin(a0).toFloat() * outer
+                val ix0 = cos(a0).toFloat() * inner
+                val iy0 = sin(a0).toFloat() * inner
+                val ox1 = cos(a1).toFloat() * outer
+                val oy1 = sin(a1).toFloat() * outer
+                val ix1 = cos(a1).toFloat() * inner
+                val iy1 = sin(a1).toFloat() * inner
+                addQuad(ox0, oy0, ix0, iy0, ix1, iy1, ox1, oy1,
+                    if ((segment + track + spec.layoutCode) % 9 == 0) gateColor else wallColor)
+            }
+        }
+
+        // Radial bridges connect selected rings and create a navigable-looking puzzle.
+        for (track in 0 until tracks - 1) {
+            val angle = Math.toRadians(((spec.mazeTopology * 29 + track * 83 + spec.layoutCode * 7) % 360).toDouble())
+            val outer = outerBase - track * trackGap - wallWidth * .5f
+            val inner = outerBase - (track + 1) * trackGap + wallWidth * .5f
+            val halfWidth = .0045f + (spec.layoutCode % 4) * .0008f
+            val dx = cos(angle).toFloat()
+            val dy = sin(angle).toFloat()
+            val px = -dy * halfWidth
+            val py = dx * halfWidth
+            addQuad(dx * outer - px, dy * outer - py,
+                dx * outer + px, dy * outer + py,
+                dx * inner + px, dy * inner + py,
+                dx * inner - px, dy * inner - py, gateColor)
+        }
+        return mesh(vertices)
     }
 
     /** Fine radial guilloche engraving inspired by traditional luxury watch dials. */

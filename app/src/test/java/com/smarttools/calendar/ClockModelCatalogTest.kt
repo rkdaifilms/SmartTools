@@ -10,6 +10,7 @@ class ClockModelCatalogTest {
         assertEquals(200, ClockModelCatalog.models.size)
         assertEquals(200, ClockModelCatalog.models.map { it.id }.toSet().size)
         assertEquals(200, ClockModelCatalog.models.map { it.layoutCode }.toSet().size)
+        assertEquals(200, ClockModelCatalog.models.map { it.mazeTopology }.toSet().size)
     }
 
     @Test
