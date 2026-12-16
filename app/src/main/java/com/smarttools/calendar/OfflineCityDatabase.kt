@@ -20,43 +20,38 @@ data class OfflineCity(
 }
 
 object OfflineCityDatabase {
-    @Volatile private var cached: List<OfflineCity>? = null
+    private val cachedByCountry = mutableMapOf<String, List<OfflineCity>>()
 
-    fun load(context: Context): List<OfflineCity> {
-        cached?.let { return it }
-        synchronized(this) {
-            cached?.let { return it }
-            // CI packages the expanded 185k-place GeoNames cities500 index.
-            // Keep the checked-in 15k city index as a safe fallback for local builds
-            // where the generated cities500 asset has not been downloaded.
-            val cityStream = runCatching {
-                context.applicationContext.assets.open("geonames_cities500.tsv")
+    fun load(context: Context, countryCode: String): List<OfflineCity> {
+        val normalizedCountry = countryCode.uppercase(Locale.ROOT)
+        synchronized(cachedByCountry) {
+            cachedByCountry[normalizedCountry]?.let { return it }
+            // CI packages every GeoNames populated-place record (feature class P),
+            // including villages and smaller settlements, in a compressed worldwide index.
+            // Older/local builds fall back to the previous city-only indexes.
+            val input = runCatching {
+                java.util.zip.GZIPInputStream(
+                    context.applicationContext.assets.open("geonames_populated_places.tsv.gz")
+                )
             }.getOrElse {
-                context.applicationContext.assets.open("geonames_cities15000.tsv")
+                runCatching { context.applicationContext.assets.open("geonames_cities500.tsv") }
+                    .getOrElse { context.applicationContext.assets.open("geonames_cities15000.tsv") }
             }
-            val loaded = cityStream
-                .bufferedReader(Charsets.UTF_8)
-                .useLines { lines ->
-                    lines.mapNotNull { line ->
-                        val fields = line.split('\t')
-                        if (fields.size < 6) return@mapNotNull null
-                        val latitude = fields[2].toDoubleOrNull() ?: return@mapNotNull null
-                        val longitude = fields[3].toDoubleOrNull() ?: return@mapNotNull null
-                        val name = fields[0].trim()
-                        val country = fields[4].trim()
-                        val zone = fields[5].trim()
-                        if (name.isBlank() || country.isBlank() || zone.isBlank()) return@mapNotNull null
-                        OfflineCity(
-                            name = name,
-                            asciiName = fields[1].trim(),
-                            latitude = latitude,
-                            longitude = longitude,
-                            countryCode = country,
-                            timeZoneId = zone
-                        )
-                    }.toList()
-                }
-            cached = loaded
+            val loaded = input.bufferedReader(Charsets.UTF_8).useLines { lines ->
+                lines.mapNotNull { line ->
+                    val fields = line.split('\t')
+                    if (fields.size < 6) return@mapNotNull null
+                    val name = fields[0].trim()
+                    val country = fields[4].trim()
+                    if (!country.equals(normalizedCountry, ignoreCase = true) || name.isBlank()) return@mapNotNull null
+                    val latitude = fields[2].toDoubleOrNull() ?: return@mapNotNull null
+                    val longitude = fields[3].toDoubleOrNull() ?: return@mapNotNull null
+                    val zone = fields[5].trim()
+                    if (zone.isBlank()) return@mapNotNull null
+                    OfflineCity(name, fields[1].trim(), latitude, longitude, country, zone)
+                }.toList()
+            }
+            cachedByCountry[normalizedCountry] = loaded
             return loaded
         }
     }
