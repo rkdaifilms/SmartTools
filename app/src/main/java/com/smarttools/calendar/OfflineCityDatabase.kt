@@ -6,6 +6,7 @@ import java.util.Locale
 data class OfflineCity(
     val name: String,
     val asciiName: String,
+    val alternateNames: String,
     val latitude: Double,
     val longitude: Double,
     val countryCode: String,
@@ -40,15 +41,15 @@ object OfflineCityDatabase {
             val loaded = input.bufferedReader(Charsets.UTF_8).useLines { lines ->
                 lines.mapNotNull { line ->
                     val fields = line.split('\t')
-                    if (fields.size < 6) return@mapNotNull null
+                    if (fields.size < 7) return@mapNotNull null
                     val name = fields[0].trim()
                     val country = fields[4].trim()
                     if (!country.equals(normalizedCountry, ignoreCase = true) || name.isBlank()) return@mapNotNull null
                     val latitude = fields[2].toDoubleOrNull() ?: return@mapNotNull null
                     val longitude = fields[3].toDoubleOrNull() ?: return@mapNotNull null
-                    val zone = fields[5].trim()
+                    val zone = fields[6].trim()
                     if (zone.isBlank()) return@mapNotNull null
-                    OfflineCity(name, fields[1].trim(), latitude, longitude, country, zone)
+                    OfflineCity(name, fields[1].trim(), fields[5].trim(), latitude, longitude, country, zone)
                 }.toList()
             }
             cachedByCountry[normalizedCountry] = loaded
