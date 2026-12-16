@@ -2417,6 +2417,10 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
                                     color = Muted,
                                     fontSize = 11.sp
                                 )
+                            } else {
+                                TextButton(onClick = { photoEditMode = true }) {
+                                    Text(if (appLanguage == "hi") "घड़ी / फोटो अनलॉक करके एडिट करें" else "Unlock clock / photo to edit")
+                                }
                             }
                             Text(if (appLanguage == "hi") "वॉलपेपर कहाँ लगाना है?" else "Choose wallpaper destination",
                                 color = Color.White, fontWeight = FontWeight.SemiBold)
@@ -2453,6 +2457,7 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
                                         .putFloat("photo_pan_y", photoPanY)
                                         .putString("wallpaper_style", selectedWallpaperStyle)
                                         .apply()
+                                    photoEditMode = false
                                     val intent = Intent(android.app.WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).apply {
                                         putExtra(android.app.WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT,
                                             android.content.ComponentName(context, Native3DClockWallpaperService::class.java))
