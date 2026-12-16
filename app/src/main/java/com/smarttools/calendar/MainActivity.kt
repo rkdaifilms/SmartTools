@@ -2509,36 +2509,107 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
 private data class FxQuote(val rate: Double, val date: String)
 private data class CachedFxRates(val fetchedAt: Long, val json: JSONObject)
 private val fxRatesCache = mutableMapOf<String, CachedFxRates>()
+private val fxPopularCodes = listOf("NPR", "USD", "INR", "MYR", "EUR", "GBP", "AED", "SAR", "QAR", "KWD", "CNY", "JPY", "AUD", "CAD", "SGD")
 
-private suspend fun fetchFxQuote(from: String, to: String): FxQuote = withContext(Dispatchers.IO) {
-    val base = from.uppercase(Locale.ROOT)
-    val target = to.uppercase(Locale.ROOT)
+private suspend fun fetchFxRates(baseCode: String, forceRefresh: Boolean = false): JSONObject = withContext(Dispatchers.IO) {
+    val base = baseCode.uppercase(Locale.ROOT)
     val now = System.currentTimeMillis()
-    val cached = synchronized(fxRatesCache) { fxRatesCache[base]?.takeIf { now - it.fetchedAt < 24L * 60L * 60L * 1000L } }
-    val json = cached?.json ?: run {
-        val connection = URL("https://open.er-api.com/v6/latest/$base")
-            .openConnection() as HttpURLConnection
+    val cached = synchronized(fxRatesCache) {
+        fxRatesCache[base]?.takeIf { !forceRefresh && now - it.fetchedAt < 60L * 60L * 1000L }
+    }
+    cached?.json ?: run {
+        val connection = URL("https://open.er-api.com/v6/latest/$base").openConnection() as HttpURLConnection
         try {
             connection.requestMethod = "GET"
-            connection.connectTimeout = 10000
-            connection.readTimeout = 10000
+            connection.connectTimeout = 12000
+            connection.readTimeout = 12000
+            connection.setRequestProperty("Accept", "application/json")
             val status = connection.responseCode
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
             val body = stream.bufferedReader().use { it.readText() }
-            if (status !in 200..299) throw IllegalStateException("Rate provider returned HTTP $status")
+            if (status !in 200..299) throw IllegalStateException("Exchange-rate service returned HTTP $status")
             val response = JSONObject(body)
-            if (response.optString("result") != "success") throw IllegalStateException("Unsupported base currency")
+            if (response.optString("result") != "success" || !response.has("rates")) {
+                throw IllegalStateException("Exchange-rate service did not return rates")
+            }
             synchronized(fxRatesCache) { fxRatesCache[base] = CachedFxRates(now, response) }
             response
         } finally {
             connection.disconnect()
         }
     }
-    val rates = json.getJSONObject("rates")
-    if (!rates.has(target)) throw IllegalArgumentException("Unsupported target currency")
-    FxQuote(rates.getDouble(target), json.optString("time_last_update_utc", "Latest available"))
 }
 
+private suspend fun fetchFxQuote(from: String, to: String, forceRefresh: Boolean = false): FxQuote {
+    val json = fetchFxRates(from, forceRefresh)
+    val rates = json.getJSONObject("rates")
+    if (!rates.has(to)) throw IllegalArgumentException("Currency $to is not available from the rate provider")
+    return FxQuote(rates.getDouble(to), json.optString("time_last_update_utc", "Latest available"))
+}
+
+private suspend fun fetchFxCurrencyCodes(): List<String> {
+    val json = fetchFxRates("USD")
+    val rates = json.getJSONObject("rates")
+    val available = rates.keys().asSequence().map { it.uppercase(Locale.ROOT) }
+        .filter { it.matches(Regex("[A-Z]{3}")) }.toSet()
+    val popular = fxPopularCodes.filter { it in available }
+    return popular + (available - popular.toSet()).sorted()
+}
+
+@Composable
+private fun FxCurrencyPicker(
+    label: String,
+    value: String,
+    currencies: List<String>,
+    enabled: Boolean,
+    onSelected: (String) -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    val filtered = remember(currencies, query) {
+        if (query.isBlank()) currencies else currencies.filter { it.contains(query.trim(), ignoreCase = true) }
+    }
+    Box(Modifier.fillMaxWidth()) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = {},
+            readOnly = true,
+            enabled = enabled,
+            label = { Text(label) },
+            trailingIcon = { Icon(Icons.Default.ArrowDropDown, contentDescription = "Choose currency") },
+            modifier = Modifier.fillMaxWidth().clickable(enabled = enabled) { expanded = true },
+            textStyle = smartInputTextStyle,
+            colors = smartInputColors(),
+            singleLine = true
+        )
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }, modifier = Modifier.heightIn(max = 360.dp).background(Panel)) {
+            DropdownMenuItem(
+                text = {
+                    OutlinedTextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        placeholder = { Text("Search currency code") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                        textStyle = smartInputTextStyle,
+                        colors = smartInputColors()
+                    )
+                },
+                onClick = {},
+                enabled = false
+            )
+            filtered.forEach { code ->
+                DropdownMenuItem(
+                    text = { Text(code, color = Color.White) },
+                    onClick = { onSelected(code); expanded = false; query = "" }
+                )
+            }
+            if (filtered.isEmpty()) {
+                DropdownMenuItem(text = { Text("No matching currency", color = Muted) }, onClick = { expanded = false })
+            }
+        }
+    }
+}
 
 private data class TranslationLanguage(val name: String, val code: String)
 private val translationLanguages = listOf(
@@ -2948,13 +3019,29 @@ private fun ToolsScreen(language: String, initialTool: Int = 0, selectedCountryC
     val context = LocalContext.current
     var selectedTool by rememberSaveable(initialTool) { mutableIntStateOf(initialTool.coerceIn(0, 2)) }
     var amount by remember { mutableStateOf("1") }
-    var from by remember { mutableStateOf("USD") }
+    var from by remember { mutableStateOf("NPR") }
     var to by remember(selectedCountryCode) { mutableStateOf(countryDefaultCurrency(selectedCountryCode)) }
+    var currencies by remember { mutableStateOf<List<String>>(emptyList()) }
+    var loadingCurrencies by remember { mutableStateOf(true) }
+    var currencyLoadError by remember { mutableStateOf<String?>(null) }
     var result by remember { mutableStateOf<String?>(null) }
     var rateDate by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    LaunchedEffect(Unit) {
+        loadingCurrencies = true
+        currencyLoadError = null
+        try {
+            currencies = fetchFxCurrencyCodes()
+            if (from !in currencies) from = currencies.firstOrNull() ?: "USD"
+            if (to !in currencies) to = currencies.firstOrNull { it == "USD" } ?: currencies.firstOrNull() ?: "USD"
+        } catch (e: Exception) {
+            currencyLoadError = e.message ?: "Could not load worldwide currency codes. Check internet and tap refresh by reopening this screen."
+        } finally {
+            loadingCurrencies = false
+        }
+    }
     val toolLabels = listOf(
         appText("direction", language),
         appText("currency", language),
@@ -2990,6 +3077,7 @@ private fun ToolsScreen(language: String, initialTool: Int = 0, selectedCountryC
                 shape = RoundedCornerShape(20.dp)
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("WORLD CURRENCY CHECKER", color = Accent, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     OutlinedTextField(
                         value = amount,
                         onValueChange = { amount = it; result = null; error = null },
@@ -2999,34 +3087,36 @@ private fun ToolsScreen(language: String, initialTool: Int = 0, selectedCountryC
                         colors = smartInputColors(),
                         singleLine = true
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedTextField(
-                            value = from,
-                            onValueChange = { from = it.uppercase().take(3); result = null },
-                            label = { Text(appText("from", language)) },
-                            modifier = Modifier.weight(1f).inputDepth(),
-                            textStyle = smartInputTextStyle,
-                            colors = smartInputColors(),
-                            singleLine = true
-                        )
-                        IconButton(onClick = { val old = from; from = to; to = old; result = null }) {
-                            Icon(Icons.Default.SwapHoriz, contentDescription = appText("swap", language), tint = Accent)
+                    if (currencies.isEmpty() && loadingCurrencies) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                            Text("Loading worldwide currency list…", color = Muted, fontSize = 12.sp)
                         }
-                        OutlinedTextField(
-                            value = to,
-                            onValueChange = { to = it.uppercase().take(3); result = null },
-                            label = { Text(appText("to", language)) },
-                            modifier = Modifier.weight(1f).inputDepth(),
-                            textStyle = smartInputTextStyle,
-                            colors = smartInputColors(),
-                            singleLine = true
-                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f)) {
+                            FxCurrencyPicker(appText("from", language), from, currencies, currencies.isNotEmpty()) {
+                                from = it; result = null; error = null
+                            }
+                        }
+                        IconButton(
+                            onClick = { val previous = from; from = to; to = previous; result = null; error = null },
+                            enabled = currencies.isNotEmpty()
+                        ) { Icon(Icons.Default.SwapHoriz, contentDescription = appText("swap", language), tint = Accent) }
+                        Box(Modifier.weight(1f)) {
+                            FxCurrencyPicker(appText("to", language), to, currencies, currencies.isNotEmpty()) {
+                                to = it; result = null; error = null
+                            }
+                        }
                     }
                     Button(
                         onClick = {
-                            val parsedAmount = amount.toDoubleOrNull()
-                            if (parsedAmount == null || parsedAmount < 0.0 || from.length != 3 || to.length != 3) {
-                                error = "Enter a valid amount and 3-letter currency codes."
+                            val parsedAmount = amount.trim().replace(",", "").toDoubleOrNull()
+                            if (parsedAmount == null || !parsedAmount.isFinite() || parsedAmount < 0.0) {
+                                error = "Enter a valid amount."
+                                result = null
+                            } else if (from !in currencies || to !in currencies) {
+                                error = "Choose currencies from the loaded worldwide list."
                                 result = null
                             } else {
                                 loading = true
@@ -3034,25 +3124,32 @@ private fun ToolsScreen(language: String, initialTool: Int = 0, selectedCountryC
                                 result = null
                                 scope.launch {
                                     try {
-                                        val quote = fetchFxQuote(from, to)
-                                        result = "%.2f %s = %.2f %s".format(Locale.US, parsedAmount, from, parsedAmount * quote.rate, to)
-                                        rateDate = "Rate date: ${quote.date} · 1 ${from} = ${quote.rate} ${to}"
-                                    } catch (_: Exception) {
-                                        error = "Could not load this currency pair. Check internet and currency codes."
+                                        val quote = fetchFxQuote(from, to, forceRefresh = true)
+                                        result = "%.4f %s = %.4f %s".format(Locale.US, parsedAmount, from, parsedAmount * quote.rate, to)
+                                        rateDate = "Last updated: ${quote.date}\n1 $from = ${"%.6f".format(Locale.US, quote.rate)} $to"
+                                    } catch (e: Exception) {
+                                        error = e.message ?: "Could not load exchange rates. Check your internet connection."
                                     } finally {
                                         loading = false
                                     }
                                 }
                             }
                         },
-                        enabled = !loading,
+                        enabled = !loading && currencies.isNotEmpty(),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         if (loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                         else Icon(Icons.Default.Calculate, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text(if (loading) "Loading live rates…" else appText("convert", language))
+                    }
+                    if (currencies.isNotEmpty()) {
+                        Text("${currencies.size} currencies available · Popular first, then A–Z", color = Muted, fontSize = 11.sp)
                     }
                     result?.let { Text(it, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold) }
                     if (rateDate.isNotBlank() && result != null) Text(rateDate, color = Muted, fontSize = 11.sp)
+                    if (loadingCurrencies) Text("Connecting to live exchange-rate service…", color = Muted, fontSize = 11.sp)
+                    currencyLoadError?.let { Text(it, color = Color(0xFFFF8A80), fontSize = 12.sp) }
                     error?.let { Text(it, color = Color(0xFFFF8A80), fontSize = 12.sp) }
                 }
             }
