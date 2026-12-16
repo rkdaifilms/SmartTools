@@ -3173,12 +3173,12 @@ private fun InteractiveClockWallpaperPreview(
             AsyncImage(
                 model = photoUri,
                 contentDescription = "Wallpaper photo preview",
-                modifier = Modifier.fillMaxSize().graphicsLayer(
-                    scaleX = photoZoom,
-                    scaleY = photoZoom,
-                    translationX = photoPanX * size.width,
+                modifier = Modifier.fillMaxSize().graphicsLayer {
+                    scaleX = photoZoom
+                    scaleY = photoZoom
+                    translationX = photoPanX * size.width
                     translationY = photoPanY * size.height
-                ),
+                },
                 contentScale = ContentScale.Crop
             )
             Box(Modifier.fillMaxSize().background(Color(0x66040A15)))
