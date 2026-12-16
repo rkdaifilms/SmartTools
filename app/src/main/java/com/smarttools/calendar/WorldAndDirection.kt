@@ -417,6 +417,7 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
                     term.isBlank() ||
                         city.name.contains(term, true) ||
                         city.asciiName.contains(term, true) ||
+                        city.alternateNames.contains(term, true) ||
                         city.countryCode.contains(term, true) ||
                         city.countryName(language).contains(term, true)
                 }
