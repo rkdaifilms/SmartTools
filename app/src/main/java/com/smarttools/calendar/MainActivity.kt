@@ -2052,6 +2052,7 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
     }
     // Photo positioning is locked during normal app use; gestures work only after explicit edit activation.
     var photoEditMode by remember { mutableStateOf(false) }
+    var gestureTarget by remember { mutableStateOf("CLOCK") }
     var clockPhotoUri by remember {
         mutableStateOf(
             context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE)
@@ -2192,6 +2193,15 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
                         clockY = wallpaperClockY,
                         clockScale = wallpaperClockScale,
                         photoEditMode = photoEditMode,
+                        gestureTarget = gestureTarget,
+                        photoZoom = photoZoom,
+                        photoPanX = photoPanX,
+                        photoPanY = photoPanY,
+                        onPhotoTransform = { zoom, panX, panY ->
+                            photoZoom = zoom
+                            photoPanX = panX
+                            photoPanY = panY
+                        },
                         onLongPressToEdit = { photoEditMode = true },
                         onTransform = { x, y, scale ->
                             wallpaperClockX = x
@@ -2367,6 +2377,15 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
                                 clockY = draftClockY,
                                 clockScale = draftClockScale,
                                 photoEditMode = photoEditMode,
+                                gestureTarget = gestureTarget,
+                                photoZoom = photoZoom,
+                                photoPanX = photoPanX,
+                                photoPanY = photoPanY,
+                                onPhotoTransform = { zoom, panX, panY ->
+                                    photoZoom = zoom
+                                    photoPanX = panX
+                                    photoPanY = panY
+                                },
                                 onLongPressToEdit = { photoEditMode = true },
                                 onTransform = { x, y, scale ->
                                     draftClockX = x
@@ -2374,18 +2393,31 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
                                     draftClockScale = scale
                                 }
                             )
-                            if (photoEditMode && clockPhotoUri != null) {
-                                TextButton(onClick = { photoEditMode = false }) {
-                                    Text(if (appLanguage == "hi") "घड़ी लॉक करें" else "Lock clock")
+                            if (photoEditMode) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    FilterChip(
+                                        selected = gestureTarget == "CLOCK",
+                                        onClick = { gestureTarget = "CLOCK" },
+                                        label = { Text(if (appLanguage == "hi") "घड़ी सेट करें" else "Edit clock") }
+                                    )
+                                    if (clockPhotoUri != null) {
+                                        FilterChip(
+                                            selected = gestureTarget == "PHOTO",
+                                            onClick = { gestureTarget = "PHOTO" },
+                                            label = { Text(if (appLanguage == "hi") "फोटो सेट करें" else "Edit photo") }
+                                        )
+                                    }
+                                    Spacer(Modifier.weight(1f))
+                                    TextButton(onClick = { photoEditMode = false }) {
+                                        Text(if (appLanguage == "hi") "लॉक करें" else "Lock")
+                                    }
                                 }
+                                Text(
+                                    if (appLanguage == "hi") "दो उंगलियों से ज़ूम करें और एक उंगली से खिसकाएँ।" else "Pinch to zoom and drag with one finger.",
+                                    color = Muted,
+                                    fontSize = 11.sp
+                                )
                             }
-                            Text(if (appLanguage == "hi") "घड़ी का आकार" else "Clock size",
-                                color = Color.White, fontWeight = FontWeight.SemiBold)
-                            Slider(
-                                value = draftClockScale,
-                                onValueChange = { draftClockScale = it },
-                                valueRange = 0.45f..1.35f
-                            )
                             Text(if (appLanguage == "hi") "वॉलपेपर कहाँ लगाना है?" else "Choose wallpaper destination",
                                 color = Color.White, fontWeight = FontWeight.SemiBold)
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -2416,6 +2448,9 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
                                         .putFloat("wallpaper_clock_scale", draftClockScale)
                                         .putFloat("wallpaper_clock_x", draftClockX)
                                         .putFloat("wallpaper_clock_y", draftClockY)
+                                        .putFloat("photo_zoom", photoZoom)
+                                        .putFloat("photo_pan_x", photoPanX)
+                                        .putFloat("photo_pan_y", photoPanY)
                                         .putString("wallpaper_style", selectedWallpaperStyle)
                                         .apply()
                                     val intent = Intent(android.app.WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).apply {
@@ -3065,12 +3100,22 @@ private fun InteractiveClockWallpaperPreview(
     clockY: Float,
     clockScale: Float,
     photoEditMode: Boolean,
+    gestureTarget: String,
+    photoZoom: Float,
+    photoPanX: Float,
+    photoPanY: Float,
+    onPhotoTransform: (Float, Float, Float) -> Unit,
     onLongPressToEdit: () -> Unit,
     onTransform: (Float, Float, Float) -> Unit
 ) {
     val latestX by rememberUpdatedState(clockX)
     val latestY by rememberUpdatedState(clockY)
     val latestScale by rememberUpdatedState(clockScale)
+    val latestGestureTarget by rememberUpdatedState(gestureTarget)
+    val latestPhotoZoom by rememberUpdatedState(photoZoom)
+    val latestPhotoPanX by rememberUpdatedState(photoPanX)
+    val latestPhotoPanY by rememberUpdatedState(photoPanY)
+    val latestPhotoTransform by rememberUpdatedState(onPhotoTransform)
     val latestTransform by rememberUpdatedState(onTransform)
     val latestLongPress by rememberUpdatedState(onLongPressToEdit)
     val modelSpec = remember(style) {
@@ -3094,18 +3139,25 @@ private fun InteractiveClockWallpaperPreview(
             .pointerInput(photoEditMode) {
                 if (photoEditMode) {
                     detectTransformGestures { _, pan, zoom, _ ->
-                        val nextScale = (latestScale * zoom).coerceIn(0.45f, 1.35f)
-                        // Keep the complete clock face inside the preview while dragging.
-                        val minDimension = minOf(size.width, size.height).toFloat()
-                        val edgeX = (0.235f * 1.08f * nextScale * minDimension /
-                            size.width.coerceAtLeast(1) + 0.015f).coerceAtMost(0.48f)
-                        val edgeY = (0.235f * 1.08f * nextScale * minDimension /
-                            size.height.coerceAtLeast(1) + 0.015f).coerceAtMost(0.48f)
-                        latestTransform(
-                            (latestX + pan.x / size.width.coerceAtLeast(1)).coerceIn(edgeX, 1f - edgeX),
-                            (latestY + pan.y / size.height.coerceAtLeast(1)).coerceIn(edgeY, 1f - edgeY),
-                            nextScale
-                        )
+                        if (latestGestureTarget == "PHOTO" && photoUri != null) {
+                            latestPhotoTransform(
+                                (latestPhotoZoom * zoom).coerceIn(1f, 4f),
+                                (latestPhotoPanX + pan.x / size.width.coerceAtLeast(1)).coerceIn(-1.5f, 1.5f),
+                                (latestPhotoPanY + pan.y / size.height.coerceAtLeast(1)).coerceIn(-1.5f, 1.5f)
+                            )
+                        } else {
+                            val nextScale = (latestScale * zoom).coerceIn(0.45f, 1.35f)
+                            val minDimension = minOf(size.width, size.height).toFloat()
+                            val edgeX = (0.235f * 1.08f * nextScale * minDimension /
+                                size.width.coerceAtLeast(1) + 0.015f).coerceAtMost(0.48f)
+                            val edgeY = (0.235f * 1.08f * nextScale * minDimension /
+                                size.height.coerceAtLeast(1) + 0.015f).coerceAtMost(0.48f)
+                            latestTransform(
+                                (latestX + pan.x / size.width.coerceAtLeast(1)).coerceIn(edgeX, 1f - edgeX),
+                                (latestY + pan.y / size.height.coerceAtLeast(1)).coerceIn(edgeY, 1f - edgeY),
+                                nextScale
+                            )
+                        }
                     }
                 } else {
                     detectTapGestures(onLongPress = { latestLongPress() })
@@ -3116,7 +3168,12 @@ private fun InteractiveClockWallpaperPreview(
             AsyncImage(
                 model = photoUri,
                 contentDescription = "Wallpaper photo preview",
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().graphicsLayer(
+                    scaleX = photoZoom,
+                    scaleY = photoZoom,
+                    translationX = photoPanX * size.width,
+                    translationY = photoPanY * size.height
+                ),
                 contentScale = ContentScale.Crop
             )
             Box(Modifier.fillMaxSize().background(Color(0x66040A15)))
