@@ -38,6 +38,6 @@ The APK output is `app/build/outputs/apk/debug/app-debug.apk`.
 
 ## Offline place database
 
-Android CI downloads the GeoNames `cities500` extract and packages its approximately 185,000 populated places and administrative seats into the APK. The app filters these offline results by the single country selected in Settings. Local builds without the generated asset fall back to the bundled 15,000-city index.
+Android CI downloads the GeoNames `allCountries` extract and packages records in the populated-place feature class (`P`), including many towns and villages, as a compressed worldwide asset. The app loads and caches only the country selected in Settings, so offline results stay within that country. Coverage depends on GeoNames data and does not guarantee every village or locality; online country-scoped search remains available for additional matches. Local builds without the generated asset fall back to the bundled city indexes.
 
 GeoNames Gazetteer data is licensed under Creative Commons Attribution 4.0 (CC BY 4.0): https://creativecommons.org/licenses/by/4.0/
