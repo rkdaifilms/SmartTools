@@ -18,6 +18,8 @@ import android.view.WindowManager
 import android.os.SystemClock
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -538,6 +540,11 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
     val northReference = if (hasTrueNorthReference) "True North" else "Magnetic North"
     // Cardinal abbreviations are language-neutral and avoid showing Hindi labels in other locales.
     val directionName = bearing?.let { compassPoint(it) }
+    val animatedCompassRotation by animateFloatAsState(
+        targetValue = if (bearing != null) relativeArrow else -displayedHeading,
+        animationSpec = tween(durationMillis = 110),
+        label = "compass-needle"
+    )
 
     Card(colors = CardDefaults.cardColors(containerColor = WorldPanel), shape = RoundedCornerShape(22.dp)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -704,7 +711,7 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
                         Icons.Default.Navigation,
                         contentDescription = "Direction to selected place",
                         tint = alignmentColor,
-                        modifier = Modifier.size(58.dp).graphicsLayer(rotationZ = if (bearing != null) relativeArrow else -displayedHeading)
+                        modifier = Modifier.size(58.dp).graphicsLayer(rotationZ = animatedCompassRotation)
                     )
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
