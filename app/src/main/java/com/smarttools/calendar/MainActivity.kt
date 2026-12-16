@@ -2847,7 +2847,8 @@ private fun ToolsScreen(language: String, initialTool: Int = 0, selectedCountryC
     val scope = rememberCoroutineScope()
 
     // Refresh the quote automatically after the user edits the amount or either currency.
-    LaunchedEffect(amount, from, to) {
+    LaunchedEffect(selectedTool, amount, from, to) {
+        if (selectedTool != 1) return@LaunchedEffect
         val parsedAmount = amount.toDoubleOrNull()
         if (parsedAmount == null || parsedAmount < 0.0 || from.length != 3 || to.length != 3) {
             result = null
