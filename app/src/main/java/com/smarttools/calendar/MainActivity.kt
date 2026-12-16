@@ -3056,6 +3056,7 @@ private fun ToolsScreen(language: String, initialTool: Int = 0, selectedCountryC
     var loadingCurrencies by remember { mutableStateOf(true) }
     var currencyLoadError by remember { mutableStateOf<String?>(null) }
     var result by remember { mutableStateOf<String?>(null) }
+    var convertedAmount by remember { mutableStateOf("") }
     var rateDate by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
@@ -3091,6 +3092,7 @@ private fun ToolsScreen(language: String, initialTool: Int = 0, selectedCountryC
         if (parsedAmount == null || !parsedAmount.isFinite() || parsedAmount < 0.0 ||
             from !in currencies || to !in currencies) {
             result = null
+            convertedAmount = ""
             rateDate = ""
             return@LaunchedEffect
         }
@@ -3102,11 +3104,13 @@ private fun ToolsScreen(language: String, initialTool: Int = 0, selectedCountryC
             val converted = parsedAmount * quote.rate
             val fromLabel = fromOption?.displayName() ?: from
             val toLabel = toOption?.displayName() ?: to
+            convertedAmount = "%.2f".format(Locale.US, converted)
             result = "${"%.2f".format(Locale.US, parsedAmount)} $fromLabel = ${"%.2f".format(Locale.US, converted)} $toLabel"
             rateDate = "1 $from = ${"%.6f".format(Locale.US, quote.rate)} $to · ${quote.date}"
         } catch (e: Exception) {
             error = e.message ?: "Could not load exchange rates. Check your internet connection."
             result = null
+            convertedAmount = ""
         } finally {
             loading = false
         }
@@ -3150,8 +3154,19 @@ private fun ToolsScreen(language: String, initialTool: Int = 0, selectedCountryC
                     OutlinedTextField(
                         value = amount,
                         onValueChange = { amount = it; error = null },
-                        label = { Text(appText("amount", language)) },
+                        label = { Text("Amount · ${fromOption?.displayName() ?: from.ifBlank { "…" }}") },
                         modifier = Modifier.fillMaxWidth().inputDepth(),
+                        textStyle = smartInputTextStyle,
+                        colors = smartInputColors(),
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = convertedAmount,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Converted amount · ${toOption?.displayName() ?: to.ifBlank { "…" }}") },
+                        placeholder = { Text(if (loading) "Converting…" else "Converted amount appears here") },
+                        modifier = Modifier.fillMaxWidth(),
                         textStyle = smartInputTextStyle,
                         colors = smartInputColors(),
                         singleLine = true
