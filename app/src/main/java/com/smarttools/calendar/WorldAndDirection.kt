@@ -205,48 +205,66 @@ private object GlobalPlaceSearchPolicy {
         }
     }
 
-    suspend fun awaitRequestSlot() {
-        requestMutex.withLock {
-            val elapsed = SystemClock.elapsedRealtime() - lastRequestAt
-            if (lastRequestAt != 0L && elapsed < MIN_REQUEST_GAP_MS) delay(MIN_REQUEST_GAP_MS - elapsed)
-            lastRequestAt = SystemClock.elapsedRealtime()
+    suspend fun <T> withRequestSlot(block: suspend () -> T): T = requestMutex.withLock {
+        val elapsed = SystemClock.elapsedRealtime() - lastRequestAt
+        if (lastRequestAt != 0L && elapsed < MIN_REQUEST_GAP_MS) {
+            delay(MIN_REQUEST_GAP_MS - elapsed)
         }
+        lastRequestAt = SystemClock.elapsedRealtime()
+        // Keep the mutex for the complete HTTP request, not only until it starts.
+        // This prevents simultaneous searches from violating the public geocoder limit.
+        block()
     }
 }
 
 private suspend fun searchWorldwidePlaces(query: String, language: String): List<PlacePoint> = withContext(Dispatchers.IO) {
-    val cacheKey = query.trim().lowercase(Locale.ROOT) + "|" + language.lowercase(Locale.ROOT)
+    val normalizedQuery = query.trim().replace(Regex("\\s+"), " ")
+    if (normalizedQuery.isBlank()) return@withContext emptyList()
+    val cacheKey = normalizedQuery.lowercase(Locale.ROOT) + "|" + language.lowercase(Locale.ROOT)
     GlobalPlaceSearchPolicy.getCached(cacheKey)?.let { return@withContext it }
-    GlobalPlaceSearchPolicy.awaitRequestSlot()
-    val q = URLEncoder.encode(query, "UTF-8")
-    val lang = URLEncoder.encode(language.ifBlank { "en" }, "UTF-8")
-    val connection = (URL("https://nominatim.openstreetmap.org/search?q=" + q + "&format=jsonv2&addressdetails=1&limit=20&accept-language=" + lang).openConnection() as HttpURLConnection)
-    connection.requestMethod = "GET"
-    connection.connectTimeout = 10000
-    connection.readTimeout = 12000
-    connection.setRequestProperty("User-Agent", "SmartTools-Android/1.0")
-    connection.setRequestProperty("Accept", "application/json")
-    try {
-        if (connection.responseCode !in 200..299) return@withContext emptyList()
-        val array = JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
-        buildList {
-            for (i in 0 until array.length()) {
-                val item = array.optJSONObject(i) ?: continue
-                val lat = item.optString("lat").toDoubleOrNull() ?: continue
-                val lon = item.optString("lon").toDoubleOrNull() ?: continue
-                val address = item.optJSONObject("address")
-                val displayAddress = item.optString("display_name").takeIf { it.isNotBlank() && it != "null" }.orEmpty()
-                val name = item.optString("name").takeIf { it.isNotBlank() && it != "null" }
-                    ?: displayAddress.substringBefore(",").takeIf { it.isNotBlank() }
-                    ?: query
-                val country = address?.optString("country")?.takeIf { it.isNotBlank() && it != "null" } ?: "Unknown country"
-                add(PlacePoint(name, country, lat, lon, displayAddress))
+    GlobalPlaceSearchPolicy.withRequestSlot {
+        GlobalPlaceSearchPolicy.getCached(cacheKey)?.let { return@withRequestSlot it }
+        val q = URLEncoder.encode(normalizedQuery, "UTF-8")
+        val lang = URLEncoder.encode(language.ifBlank { "en" }, "UTF-8")
+        val url = URL("https://nominatim.openstreetmap.org/search?q=" + q +
+            "&format=jsonv2&addressdetails=1&namedetails=1&limit=20&dedupe=1&accept-language=" + lang)
+        val connection = (url.openConnection() as HttpURLConnection)
+        connection.requestMethod = "GET"
+        connection.connectTimeout = 7000
+        connection.readTimeout = 9000
+        connection.instanceFollowRedirects = true
+        connection.setRequestProperty("User-Agent", "SmartTools-Android/1.1 (place search)")
+        connection.setRequestProperty("Accept", "application/json")
+        connection.setRequestProperty("Accept-Language", language.ifBlank { "en" })
+        try {
+            val responseCode = connection.responseCode
+            if (responseCode !in 200..299) {
+                connection.errorStream?.close()
+                return@withRequestSlot emptyList()
             }
-        }.distinctBy { it.lat to it.lon }.also { places ->
-            GlobalPlaceSearchPolicy.putCached(cacheKey, places)
+            val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            val array = JSONArray(body)
+            buildList {
+                for (i in 0 until array.length()) {
+                    val item = array.optJSONObject(i) ?: continue
+                    val lat = item.optString("lat").toDoubleOrNull() ?: continue
+                    val lon = item.optString("lon").toDoubleOrNull() ?: continue
+                    if (lat !in -90.0..90.0 || lon !in -180.0..180.0) continue
+                    val address = item.optJSONObject("address")
+                    val displayAddress = item.optString("display_name").takeIf { it.isNotBlank() && it != "null" }.orEmpty()
+                    val name = item.optString("name").takeIf { it.isNotBlank() && it != "null" }
+                        ?: item.optJSONObject("namedetails")?.optString("name")?.takeIf { it.isNotBlank() && it != "null" }
+                        ?: displayAddress.substringBefore(",").takeIf { it.isNotBlank() }
+                        ?: normalizedQuery
+                    val country = address?.optString("country")?.takeIf { it.isNotBlank() && it != "null" } ?: "Unknown country"
+                    add(PlacePoint(name, country, lat, lon, displayAddress))
+                }
+            }.distinctBy { (it.lat to it.lon) }.also { places ->
+                GlobalPlaceSearchPolicy.putCached(cacheKey, places)
+            }
+        } finally {
+            connection.disconnect()
         }
-    } finally {
-        connection.disconnect()
     }
 }
 
@@ -643,40 +661,69 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
                 }
             }
             Text(locationStatus, color = if (locationFix == null || !trackingEnabled) WorldGold else Color(0xFF75D69A), fontSize = 12.sp, softWrap = true)
+            var searchRequestId by remember { mutableIntStateOf(0) }
+            var placeSearchJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
             fun searchDestination(searchText: String = query) {
-                val searchTerm = searchText.trim()
-                if (searchTerm.isBlank() || searching) return
+                val searchTerm = searchText.trim().replace(Regex("\\s+"), " ")
+                if (searchTerm.isBlank()) return
+                placeSearchJob?.cancel()
+                val requestId = ++searchRequestId
                 searching = true
+                onlineResults = emptyList()
+                destination = null
                 searchStatus = when (language) {
                     "hi" -> "पूरी दुनिया में जगह खोजी जा रही है…"
                     "ne" -> "विश्वभर ठाउँ खोजिँदैछ…"
                     else -> "Searching places worldwide…"
                 }
-                scope.launch {
+                placeSearchJob = scope.launch {
                     try {
-                        val results = try { searchWorldwidePlaces(searchTerm, language) } catch (_: Exception) { emptyList() }
+                        val results = try {
+                            searchWorldwidePlaces(searchTerm, language)
+                        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            emptyList()
+                        }
                         val resolved = if (results.isNotEmpty()) results else withContext(Dispatchers.IO) {
                             if (!Geocoder.isPresent()) emptyList() else {
                                 @Suppress("DEPRECATION")
-                                Geocoder(context, Locale.forLanguageTag(language)).getFromLocationName(searchTerm, 20).orEmpty()
-                                    .map { address ->
-                                        PlacePoint(address.featureName?.takeIf { it.isNotBlank() } ?: searchTerm,
-                                            address.countryName ?: "Unknown country", address.latitude, address.longitude)
-                                    }
+                                runCatching {
+                                    Geocoder(context, Locale.forLanguageTag(language)).getFromLocationName(searchTerm, 20).orEmpty()
+                                        .filter { it.latitude.isFinite() && it.longitude.isFinite() }
+                                        .map { address ->
+                                            PlacePoint(address.featureName?.takeIf { it.isNotBlank() } ?: searchTerm,
+                                                address.countryName ?: "Unknown country", address.latitude, address.longitude,
+                                                listOfNotNull(address.subLocality, address.locality, address.adminArea, address.countryName)
+                                                    .filter { it.isNotBlank() }.distinct().joinToString(", "))
+                                        }
+                                }.getOrDefault(emptyList())
                             }
-                        }
-                        if (query.trim() == searchTerm) {
+                        }.distinctBy { it.lat to it.lon }.take(20)
+                        if (requestId == searchRequestId && query.trim().replace(Regex("\\s+"), " ") == searchTerm) {
                             onlineResults = resolved
                             destination = if (resolved.size == 1) resolved.first() else null
                             searchStatus = when {
-                                resolved.isEmpty() -> if (language == "hi") "जगह नहीं मिली। शहर/देश का नाम जोड़कर खोजें।" else "No match found. Add a city or country and search again."
+                                resolved.isEmpty() -> when (language) {
+                                    "hi" -> "जगह नहीं मिली। शहर के साथ राज्य या देश का नाम भी लिखकर खोजें।"
+                                    "ne" -> "स्थान भेटिएन। सहरसँगै प्रदेश वा देशको नाम पनि लेखेर खोज्नुहोस्।"
+                                    else -> "No place found. Try adding the state, region, or country."
+                                }
                                 resolved.size == 1 -> appText("destination_compass", language)
-                                else -> if (language == "hi") "कई जगहें मिलीं—सही जगह चुनें।" else "Several matches found—select the correct place."
+                                else -> when (language) {
+                                    "hi" -> "कई जगहें मिलीं—सूची से सही जगह चुनें।"
+                                    "ne" -> "धेरै स्थान भेटिए—सूचीबाट सही स्थान छान्नुहोस्।"
+                                    else -> "Multiple places found — choose the correct result."
+                                }
                             }
                         }
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                        throw cancelled
                     } catch (_: Exception) {
-                        if (query.trim() == searchTerm) searchStatus = appText("online_search_unavailable", language)
-                    } finally { searching = false }
+                        if (requestId == searchRequestId) searchStatus = appText("online_search_unavailable", language)
+                    } finally {
+                        if (requestId == searchRequestId) searching = false
+                    }
                 }
             }
             OutlinedTextField(
