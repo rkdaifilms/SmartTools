@@ -2577,11 +2577,13 @@ private fun FxCurrencyPicker(
             enabled = enabled,
             label = { Text(label) },
             trailingIcon = { Icon(Icons.Default.ArrowDropDown, contentDescription = "Choose currency") },
-            modifier = Modifier.fillMaxWidth().clickable(enabled = enabled) { expanded = true },
+            modifier = Modifier.fillMaxWidth(),
             textStyle = smartInputTextStyle,
             colors = smartInputColors(),
             singleLine = true
         )
+        // Transparent hit target makes the entire read-only selector open reliably.
+        Box(Modifier.matchParentSize().clickable(enabled = enabled) { expanded = true })
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }, modifier = Modifier.heightIn(max = 360.dp).background(Panel)) {
             OutlinedTextField(
                 value = query,
@@ -3013,7 +3015,8 @@ private fun ToolsScreen(language: String, initialTool: Int = 0, selectedCountryC
     val context = LocalContext.current
     var selectedTool by rememberSaveable(initialTool) { mutableIntStateOf(initialTool.coerceIn(0, 2)) }
     var amount by remember { mutableStateOf("1") }
-    var from by remember { mutableStateOf("NPR") }
+    // Start with distinct currencies; destination defaults to the selected country.
+    var from by remember { mutableStateOf("USD") }
     var to by remember(selectedCountryCode) { mutableStateOf(countryDefaultCurrency(selectedCountryCode)) }
     var currencies by remember { mutableStateOf<List<String>>(emptyList()) }
     var loadingCurrencies by remember { mutableStateOf(true) }
@@ -3028,8 +3031,10 @@ private fun ToolsScreen(language: String, initialTool: Int = 0, selectedCountryC
         currencyLoadError = null
         try {
             currencies = fetchFxCurrencyCodes()
-            if (from !in currencies) from = currencies.firstOrNull() ?: "USD"
-            if (to !in currencies) to = currencies.firstOrNull { it == "USD" } ?: currencies.firstOrNull() ?: "USD"
+            if (from !in currencies) from = currencies.firstOrNull { it == "USD" } ?: currencies.firstOrNull() ?: "USD"
+            if (to !in currencies) to = currencies.firstOrNull { it == countryDefaultCurrency(selectedCountryCode) }
+                ?: currencies.firstOrNull { it == "NPR" }
+                ?: currencies.firstOrNull() ?: "USD"
         } catch (e: Exception) {
             currencyLoadError = e.message ?: "Could not load worldwide currency codes. Check internet and tap refresh by reopening this screen."
         } finally {
