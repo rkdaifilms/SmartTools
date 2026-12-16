@@ -2403,7 +2403,8 @@ private data class CurrencyCountry(
     val countryCode: String,
     val countryName: String,
     val currencyCode: String,
-    val currencyName: String
+    val currencyName: String,
+    val rateSupported: Boolean
 )
 private val fxRatesCache = mutableMapOf<String, CachedFxRates>()
 
@@ -2446,12 +2447,12 @@ private fun buildCurrencyCountryDirectory(supported: Set<String>, language: Stri
         val currency = runCatching { java.util.Currency.getInstance(countryLocale) }.getOrNull()
             ?: return@mapNotNull null
         val currencyCode = currency.currencyCode
-        if (currencyCode !in supported) return@mapNotNull null
         CurrencyCountry(
             countryCode = countryCode,
             countryName = countryLocale.getDisplayCountry(displayLocale).ifBlank { countryCode },
             currencyCode = currencyCode,
-            currencyName = currency.getDisplayName(displayLocale)
+            currencyName = currency.getDisplayName(displayLocale),
+            rateSupported = currencyCode in supported
         )
     }.distinctBy { it.countryCode }.sortedBy { it.countryName.lowercase(displayLocale) }
 }
@@ -2916,15 +2917,15 @@ private fun ToolsScreen(language: String, initialTool: Int = 0, selectedCountryC
         try {
             val supported = fetchSupportedFxCurrencies()
             currencyCountries = buildCurrencyCountryDirectory(supported, language)
-            val sourceCountry = currencyCountries.firstOrNull { it.countryCode == fromCountryCode }
-                ?: currencyCountries.firstOrNull { it.currencyCode == "USD" }
+            val sourceCountry = currencyCountries.firstOrNull { it.countryCode == fromCountryCode && it.rateSupported }
+                ?: currencyCountries.firstOrNull { it.currencyCode == "USD" && it.rateSupported }
             sourceCountry?.let {
                 fromCountryCode = it.countryCode
                 from = it.currencyCode
             }
-            val targetCountry = currencyCountries.firstOrNull { it.countryCode == selectedCountryCode }
-                ?: currencyCountries.firstOrNull { it.currencyCode == to }
-                ?: currencyCountries.firstOrNull()
+            val targetCountry = currencyCountries.firstOrNull { it.countryCode == selectedCountryCode && it.rateSupported }
+                ?: currencyCountries.firstOrNull { it.currencyCode == to && it.rateSupported }
+                ?: currencyCountries.firstOrNull { it.rateSupported }
             targetCountry?.let {
                 toCountryCode = it.countryCode
                 to = it.currencyCode
@@ -3059,11 +3060,11 @@ private fun ToolsScreen(language: String, initialTool: Int = 0, selectedCountryC
                                 try {
                                     val supported = fetchSupportedFxCurrencies()
                                     currencyCountries = buildCurrencyCountryDirectory(supported, language)
-                                    val target = currencyCountries.firstOrNull { it.countryCode == selectedCountryCode }
-                                        ?: currencyCountries.firstOrNull { it.currencyCode == to }
+                                    val target = currencyCountries.firstOrNull { it.countryCode == selectedCountryCode && it.rateSupported }
+                                        ?: currencyCountries.firstOrNull { it.currencyCode == to && it.rateSupported }
                                     target?.let { toCountryCode = it.countryCode; to = it.currencyCode }
-                                    val source = currencyCountries.firstOrNull { it.countryCode == fromCountryCode }
-                                        ?: currencyCountries.firstOrNull { it.currencyCode == "USD" }
+                                    val source = currencyCountries.firstOrNull { it.countryCode == fromCountryCode && it.rateSupported }
+                                        ?: currencyCountries.firstOrNull { it.currencyCode == "USD" && it.rateSupported }
                                     source?.let { fromCountryCode = it.countryCode; from = it.currencyCode }
                                     if (currencyCountries.isEmpty()) directoryError = "No supported countries were returned by the exchange-rate provider."
                                 } catch (_: Exception) {
@@ -3157,6 +3158,7 @@ private fun ToolsScreen(language: String, initialTool: Int = 0, selectedCountryC
                         ) {
                             filteredCountries.forEach { country ->
                                 TextButton(
+                                    enabled = country.rateSupported,
                                     onClick = {
                                         if (countryPickerSide == "from") {
                                             fromCountryCode = country.countryCode
@@ -3173,7 +3175,12 @@ private fun ToolsScreen(language: String, initialTool: Int = 0, selectedCountryC
                                 ) {
                                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.Start) {
                                         Text(country.countryName, color = Color.White, fontWeight = FontWeight.SemiBold)
-                                        Text("${country.currencyName} · ${country.currencyCode}", color = Muted, fontSize = 11.sp)
+                                        Text(
+                                            "${country.currencyName} · ${country.currencyCode}" +
+                                                if (country.rateSupported) "" else " · Rate unavailable",
+                                            color = if (country.rateSupported) Muted else Color(0xFFFF8A80),
+                                            fontSize = 11.sp
+                                        )
                                     }
                                     if ((countryPickerSide == "from" && country.countryCode == fromCountryCode) ||
                                         (countryPickerSide == "to" && country.countryCode == toCountryCode)
