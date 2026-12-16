@@ -22,13 +22,13 @@ jobs:
           gradle-version: '8.13'
       - name: Accept Android SDK licenses
         run: yes | sdkmanager --licenses || true
-      - name: Download worldwide offline city index
+      - name: Download worldwide offline populated-place index
         run: |
           mkdir -p app/src/main/assets
-          curl --fail --location --retry 3 --retry-delay 2 https://download.geonames.org/export/dump/cities500.zip -o /tmp/cities500.zip
-          unzip -p /tmp/cities500.zip cities500.txt | awk -F '\t' 'NF >= 18 && $2 != "" && $9 != "" && $18 != "" { print $2 "\t" $3 "\t" $5 "\t" $6 "\t" $9 "\t" $18 }' > app/src/main/assets/geonames_cities500.tsv
-          test -s app/src/main/assets/geonames_cities500.tsv
-          echo "Offline places indexed: $(wc -l < app/src/main/assets/geonames_cities500.tsv)"
+          curl --fail --location --retry 3 --retry-delay 2 https://download.geonames.org/export/dump/allCountries.zip -o /tmp/allCountries.zip
+          unzip -p /tmp/allCountries.zip allCountries.txt | awk -F '\t' 'NF >= 18 && $7 == "P" && $2 != "" && $9 != "" && $18 != "" { print $2 "\t" $3 "\t" $5 "\t" $6 "\t" $9 "\t" $18 }' | gzip -1 > app/src/main/assets/geonames_populated_places.tsv.gz
+          test -s app/src/main/assets/geonames_populated_places.tsv.gz
+          echo "Offline populated places indexed: $(gzip -cd app/src/main/assets/geonames_populated_places.tsv.gz | wc -l)"
       - name: Run Android unit tests
         run: gradle --no-daemon :app:testDebugUnitTest
       - name: Build debug APK
