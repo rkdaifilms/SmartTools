@@ -133,6 +133,9 @@ internal class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) 
     @Volatile var exportScale: Float = 1f
     @Volatile var exportOffsetX: Float = 0f
     @Volatile var exportOffsetY: Float = 0f
+    @Volatile var backgroundPhotoZoom: Float = 1f
+    @Volatile var backgroundPhotoPanX: Float = 0f
+    @Volatile var backgroundPhotoPanY: Float = 0f
     private data class Mesh(val buffer: FloatBuffer, val count: Int, val mode: Int = GLES20.GL_TRIANGLES)
     private val meshes = mutableMapOf<String, Mesh>()
     private var program = 0
@@ -351,6 +354,21 @@ internal class Clock3DRenderer(private val modelProvider: () -> ClockModelSpec) 
             vTop = (1f - visible) / 2f
             vBottom = 1f - vTop
         }
+        val baseU0 = u0
+        val baseU1 = u1
+        val baseVTop = vTop
+        val baseVBottom = vBottom
+        val zoom = backgroundPhotoZoom.coerceIn(1f, 4f)
+        val halfU = (baseU1 - baseU0) / (2f * zoom)
+        val halfV = (baseVBottom - baseVTop) / (2f * zoom)
+        val centerU = ((baseU0 + baseU1) * 0.5f - backgroundPhotoPanX.coerceIn(-1.5f, 1.5f) * (baseU1 - baseU0) * 0.5f)
+            .coerceIn(baseU0 + halfU, baseU1 - halfU)
+        val centerV = ((baseVTop + baseVBottom) * 0.5f - backgroundPhotoPanY.coerceIn(-1.5f, 1.5f) * (baseVBottom - baseVTop) * 0.5f)
+            .coerceIn(baseVTop + halfV, baseVBottom - halfV)
+        u0 = centerU - halfU
+        u1 = centerU + halfU
+        vTop = centerV - halfV
+        vBottom = centerV + halfV
         photoVerticesBuffer.clear()
         photoVerticesBuffer.put(-1f).put(-1f).put(u0).put(vBottom)
         photoVerticesBuffer.put(1f).put(-1f).put(u1).put(vBottom)
