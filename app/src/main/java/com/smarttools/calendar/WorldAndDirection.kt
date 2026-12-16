@@ -429,12 +429,15 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
             override fun onSensorChanged(event: SensorEvent) {
                 when (event.sensor.type) {
                     Sensor.TYPE_ROTATION_VECTOR, Sensor.TYPE_GEOMAGNETIC_ROTATION_VECTOR -> {
-                        hasVectorHeading = true
                         SensorManager.getRotationMatrixFromVector(matrix, event.values)
                         val axes = remapAxes()
                         if (SensorManager.remapCoordinateSystem(matrix, axes.first, axes.second, remapped)) {
                             SensorManager.getOrientation(remapped, orientation)
-                            publishHeading(Math.toDegrees(orientation[0].toDouble()).toFloat())
+                            val heading = Math.toDegrees(orientation[0].toDouble()).toFloat()
+                            if (heading.isFinite()) {
+                                hasVectorHeading = true
+                                publishHeading(heading)
+                            }
                         }
                     }
                     Sensor.TYPE_ACCELEROMETER -> {
