@@ -6,8 +6,8 @@ on:
     branches: [ main ]
   workflow_dispatch:
 concurrency:
-  group: smarttools-android-build
-  cancel-in-progress: true
+  group: smarttools-android-build-${{ github.ref }}
+  cancel-in-progress: false
 permissions:
   contents: read
 jobs:
