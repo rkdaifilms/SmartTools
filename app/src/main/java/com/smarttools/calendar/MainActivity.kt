@@ -63,6 +63,7 @@ import java.time.YearMonth
 import java.time.format.TextStyle
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.google.android.gms.tasks.Task
@@ -2398,7 +2399,62 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
 
 private data class FxQuote(val rate: Double, val date: String)
 private data class CachedFxRates(val fetchedAt: Long, val json: JSONObject)
+private data class CurrencyCountry(
+    val countryCode: String,
+    val countryName: String,
+    val currencyCode: String,
+    val currencyName: String,
+    val rateSupported: Boolean
+)
 private val fxRatesCache = mutableMapOf<String, CachedFxRates>()
+
+private suspend fun fetchSupportedFxCurrencies(): Set<String> = withContext(Dispatchers.IO) {
+    val now = System.currentTimeMillis()
+    val cached = synchronized(fxRatesCache) {
+        fxRatesCache["USD"]?.takeIf { now - it.fetchedAt < 24L * 60L * 60L * 1000L }
+    }
+    val json = cached?.json ?: run {
+        val connection = URL("https://open.er-api.com/v6/latest/USD").openConnection() as HttpURLConnection
+        try {
+            connection.requestMethod = "GET"
+            connection.connectTimeout = 12000
+            connection.readTimeout = 12000
+            connection.setRequestProperty("Accept", "application/json")
+            val status = connection.responseCode
+            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+            val body = stream.bufferedReader().use { it.readText() }
+            if (status !in 200..299) throw IllegalStateException("Currency directory HTTP $status")
+            val response = JSONObject(body)
+            if (response.optString("result") != "success") throw IllegalStateException("Currency directory unavailable")
+            synchronized(fxRatesCache) { fxRatesCache["USD"] = CachedFxRates(now, response) }
+            response
+        } finally {
+            connection.disconnect()
+        }
+    }
+    val rates = json.optJSONObject("rates") ?: throw IllegalStateException("Currency list missing")
+    buildSet {
+        add("USD")
+        val keys = rates.keys()
+        while (keys.hasNext()) add(keys.next())
+    }
+}
+
+private fun buildCurrencyCountryDirectory(supported: Set<String>, language: String): List<CurrencyCountry> {
+    val displayLocale = Locale.forLanguageTag(language.ifBlank { "en" })
+    return Locale.getISOCountries().map { countryCode ->
+        val countryLocale = Locale("", countryCode)
+        val currency = runCatching { java.util.Currency.getInstance(countryLocale) }.getOrNull()
+        val currencyCode = currency?.currencyCode ?: "XXX"
+        CurrencyCountry(
+            countryCode = countryCode,
+            countryName = countryLocale.getDisplayCountry(displayLocale).ifBlank { countryCode },
+            currencyCode = currencyCode,
+            currencyName = currency?.getDisplayName(displayLocale) ?: "No official currency",
+            rateSupported = currency != null && currencyCode in supported
+        )
+    }.distinctBy { it.countryCode }.sortedBy { it.countryName.lowercase(displayLocale) }
+}
 
 private suspend fun fetchFxQuote(from: String, to: String): FxQuote = withContext(Dispatchers.IO) {
     val base = from.uppercase(Locale.ROOT)
@@ -2845,6 +2901,66 @@ private fun ToolsScreen(language: String, initialTool: Int = 0, selectedCountryC
     var error by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    var currencyCountries by remember { mutableStateOf(emptyList<CurrencyCountry>()) }
+    var directoryLoading by remember { mutableStateOf(false) }
+    var directoryError by remember { mutableStateOf<String?>(null) }
+    var fromCountryCode by remember { mutableStateOf("US") }
+    var toCountryCode by remember(selectedCountryCode) { mutableStateOf(selectedCountryCode) }
+    var showCountryPicker by remember { mutableStateOf(false) }
+    var countryPickerSide by remember { mutableStateOf("from") }
+    var countrySearch by remember { mutableStateOf("") }
+
+    LaunchedEffect(language, selectedCountryCode) {
+        directoryLoading = true
+        directoryError = null
+        try {
+            val supported = fetchSupportedFxCurrencies()
+            currencyCountries = buildCurrencyCountryDirectory(supported, language)
+            val sourceCountry = currencyCountries.firstOrNull { it.countryCode == fromCountryCode && it.rateSupported }
+                ?: currencyCountries.firstOrNull { it.currencyCode == "USD" && it.rateSupported }
+            sourceCountry?.let {
+                fromCountryCode = it.countryCode
+                from = it.currencyCode
+            }
+            val targetCountry = currencyCountries.firstOrNull { it.countryCode == selectedCountryCode && it.rateSupported }
+                ?: currencyCountries.firstOrNull { it.currencyCode == to && it.rateSupported }
+                ?: currencyCountries.firstOrNull { it.rateSupported }
+            targetCountry?.let {
+                toCountryCode = it.countryCode
+                to = it.currencyCode
+            }
+            if (currencyCountries.isEmpty()) directoryError = "No supported countries were returned by the exchange-rate provider."
+        } catch (_: Exception) {
+            directoryError = "Could not load the world currency list. Check your internet connection and retry."
+        } finally {
+            directoryLoading = false
+        }
+    }
+
+    // Refresh the quote automatically after the user edits the amount or either currency.
+    LaunchedEffect(selectedTool, amount, from, to) {
+        if (selectedTool != 1) return@LaunchedEffect
+        val parsedAmount = amount.toDoubleOrNull()
+        if (parsedAmount == null || parsedAmount < 0.0 || from.length != 3 || to.length != 3) {
+            result = null
+            rateDate = ""
+            return@LaunchedEffect
+        }
+        kotlinx.coroutines.delay(350)
+        loading = true
+        error = null
+        try {
+            val quote = fetchFxQuote(from, to)
+            result = "%.2f %s = %.2f %s".format(Locale.US, parsedAmount, from, parsedAmount * quote.rate, to)
+            rateDate = "Rate date: ${quote.date} · 1 ${from} = ${quote.rate} ${to}"
+        } catch (_: Exception) {
+            result = null
+            error = "Could not load this currency pair. Check internet and currency codes."
+        } finally {
+            loading = false
+        }
+    }
+
     val toolLabels = listOf(
         appText("direction", language),
         appText("currency", language),
@@ -2890,27 +3006,73 @@ private fun ToolsScreen(language: String, initialTool: Int = 0, selectedCountryC
                         singleLine = true
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedTextField(
-                            value = from,
-                            onValueChange = { from = it.uppercase().take(3); result = null },
-                            label = { Text(appText("from", language)) },
-                            modifier = Modifier.weight(1f).inputDepth(),
-                            textStyle = smartInputTextStyle,
-                            colors = smartInputColors(),
-                            singleLine = true
-                        )
-                        IconButton(onClick = { val old = from; from = to; to = old; result = null }) {
+                        OutlinedButton(
+                            onClick = { countryPickerSide = "from"; countrySearch = ""; showCountryPicker = true },
+                            modifier = Modifier.weight(1f).heightIn(min = 58.dp),
+                            enabled = currencyCountries.isNotEmpty()
+                        ) {
+                            Column(horizontalAlignment = Alignment.Start) {
+                                Text(appText("from", language), fontSize = 10.sp, color = Muted)
+                                Text(
+                                    "${Locale("", fromCountryCode).getDisplayCountry(Locale.forLanguageTag(language))} · $from",
+                                    color = Color.White, fontSize = 12.sp, maxLines = 2
+                                )
+                            }
+                        }
+                        IconButton(
+                            onClick = {
+                                val oldCode = from
+                                from = to
+                                to = oldCode
+                                val oldCountry = fromCountryCode
+                                fromCountryCode = toCountryCode
+                                toCountryCode = oldCountry
+                                result = null
+                                error = null
+                            }
+                        ) {
                             Icon(Icons.Default.SwapHoriz, contentDescription = appText("swap", language), tint = Accent)
                         }
-                        OutlinedTextField(
-                            value = to,
-                            onValueChange = { to = it.uppercase().take(3); result = null },
-                            label = { Text(appText("to", language)) },
-                            modifier = Modifier.weight(1f).inputDepth(),
-                            textStyle = smartInputTextStyle,
-                            colors = smartInputColors(),
-                            singleLine = true
-                        )
+                        OutlinedButton(
+                            onClick = { countryPickerSide = "to"; countrySearch = ""; showCountryPicker = true },
+                            modifier = Modifier.weight(1f).heightIn(min = 58.dp),
+                            enabled = currencyCountries.isNotEmpty()
+                        ) {
+                            Column(horizontalAlignment = Alignment.Start) {
+                                Text(appText("to", language), fontSize = 10.sp, color = Muted)
+                                Text(
+                                    "${Locale("", toCountryCode).getDisplayCountry(Locale.forLanguageTag(language))} · $to",
+                                    color = Color.White, fontSize = 12.sp, maxLines = 2
+                                )
+                            }
+                        }
+                    }
+                    if (directoryLoading) {
+                        Text("Loading world countries and currencies…", color = Muted, fontSize = 11.sp)
+                    }
+                    directoryError?.let { message ->
+                        Text(message, color = Color(0xFFFF8A80), fontSize = 11.sp)
+                        TextButton(onClick = {
+                            directoryError = null
+                            directoryLoading = true
+                            scope.launch {
+                                try {
+                                    val supported = fetchSupportedFxCurrencies()
+                                    currencyCountries = buildCurrencyCountryDirectory(supported, language)
+                                    val target = currencyCountries.firstOrNull { it.countryCode == selectedCountryCode && it.rateSupported }
+                                        ?: currencyCountries.firstOrNull { it.currencyCode == to && it.rateSupported }
+                                    target?.let { toCountryCode = it.countryCode; to = it.currencyCode }
+                                    val source = currencyCountries.firstOrNull { it.countryCode == fromCountryCode && it.rateSupported }
+                                        ?: currencyCountries.firstOrNull { it.currencyCode == "USD" && it.rateSupported }
+                                    source?.let { fromCountryCode = it.countryCode; from = it.currencyCode }
+                                    if (currencyCountries.isEmpty()) directoryError = "No supported countries were returned by the exchange-rate provider."
+                                } catch (_: Exception) {
+                                    directoryError = "Could not load the world currency list. Check your internet connection and retry."
+                                } finally {
+                                    directoryLoading = false
+                                }
+                            }
+                        }) { Text("Retry") }
                     }
                     Button(
                         onClick = {
@@ -2941,12 +3103,100 @@ private fun ToolsScreen(language: String, initialTool: Int = 0, selectedCountryC
                         if (loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                         else Icon(Icons.Default.Calculate, contentDescription = null)
                     }
-                    result?.let { Text(it, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold) }
+                    // Always reserve a clearly visible destination-amount area.
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF101B2D)),
+                        shape = RoundedCornerShape(16.dp)
+                    ) {
+                        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                "Converted amount · ${Locale("", toCountryCode).getDisplayCountry(Locale.forLanguageTag(language))} (${to})",
+                                color = Muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                result?.substringAfter(" = ") ?: if (loading) "Calculating…" else "— ${to}",
+                                color = Color.White,
+                                fontSize = 28.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                            Text("Output appears here automatically", color = Muted, fontSize = 10.sp)
+                        }
+                    }
                     if (rateDate.isNotBlank() && result != null) Text(rateDate, color = Muted, fontSize = 11.sp)
                     error?.let { Text(it, color = Color(0xFFFF8A80), fontSize = 12.sp) }
                 }
             }
             else -> TranslatorCard(language)
+        }
+
+        if (showCountryPicker) {
+            val filteredCountries = currencyCountries.filter { country ->
+                val term = countrySearch.trim()
+                term.isBlank() ||
+                    country.countryName.contains(term, ignoreCase = true) ||
+                    country.countryCode.contains(term, ignoreCase = true) ||
+                    country.currencyCode.contains(term, ignoreCase = true) ||
+                    country.currencyName.contains(term, ignoreCase = true)
+            }
+            AlertDialog(
+                onDismissRequest = { showCountryPicker = false },
+                title = { Text(if (countryPickerSide == "from") "Choose source country" else "Choose destination country") },
+                text = {
+                    Column {
+                        OutlinedTextField(
+                            value = countrySearch,
+                            onValueChange = { countrySearch = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            label = { Text("Search country or currency") }
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Column(
+                            Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState())
+                        ) {
+                            filteredCountries.forEach { country ->
+                                TextButton(
+                                    onClick = {
+                                        if (countryPickerSide == "from") {
+                                            fromCountryCode = country.countryCode
+                                            from = country.currencyCode
+                                        } else {
+                                            toCountryCode = country.countryCode
+                                            to = country.currencyCode
+                                        }
+                                        result = null
+                                        error = null
+                                        showCountryPicker = false
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.Start) {
+                                        Text(country.countryName, color = Color.White, fontWeight = FontWeight.SemiBold)
+                                        Text(
+                                            "${country.currencyName} · ${country.currencyCode}" +
+                                                if (country.rateSupported) "" else " · Rate unavailable",
+                                            color = if (country.rateSupported) Muted else Color(0xFFFF8A80),
+                                            fontSize = 11.sp
+                                        )
+                                    }
+                                    if ((countryPickerSide == "from" && country.countryCode == fromCountryCode) ||
+                                        (countryPickerSide == "to" && country.countryCode == toCountryCode)
+                                    ) {
+                                        Icon(Icons.Default.Check, contentDescription = "Selected", tint = Accent)
+                                    }
+                                }
+                            }
+                            if (filteredCountries.isEmpty()) {
+                                Text("No matching country or supported currency.", color = Muted, modifier = Modifier.padding(12.dp))
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { showCountryPicker = false }) { Text("Close") }
+                }
+            )
         }
     }
 }

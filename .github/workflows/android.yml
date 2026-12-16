@@ -1,6 +1,8 @@
 name: Android Debug APK
 on:
   push:
+    branches: [ main, 'fix/**' ]
+  pull_request:
     branches: [ main ]
   workflow_dispatch:
 concurrency:

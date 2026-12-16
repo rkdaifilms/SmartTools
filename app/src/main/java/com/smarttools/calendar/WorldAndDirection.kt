@@ -337,17 +337,26 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
                         if (fineGranted && LocationManager.GPS_PROVIDER in enabledProviders) add(LocationManager.GPS_PROVIDER)
                         if ((fineGranted || coarseGranted) && LocationManager.NETWORK_PROVIDER in enabledProviders) add(LocationManager.NETWORK_PROVIDER)
                     }
+                    val activeProviders = mutableListOf<String>()
                     allowedProviders.forEach { provider ->
                         runCatching {
                             locationManager.getLastKnownLocation(provider)?.let { cached ->
                                 val latestFix = currentLocation
                                 if (latestFix == null || cached.time > latestFix.time) currentLocation = cached
                             }
-                            locationManager.requestLocationUpdates(provider, 10000L, 10f, listener)
+                            @Suppress("MissingPermission")
+                            locationManager.requestLocationUpdates(
+                                provider,
+                                1000L,
+                                0f,
+                                listener,
+                                android.os.Looper.getMainLooper()
+                            )
+                            activeProviders.add(provider)
                         }
                     }
                     locationStatus = when {
-                        allowedProviders.isEmpty() -> appText("location_enable_phone", language)
+                        activeProviders.isEmpty() -> appText("location_enable_phone", language)
                         currentLocation != null -> appText("last_location", language)
                         else -> appText("gps_fix", language)
                     }
@@ -367,29 +376,103 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
 
     DisposableEffect(context) {
         val manager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
-        val sensor = manager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
-        compassAvailable = sensor != null
+        val rotationVector = manager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
+        val geomagneticVector = manager.getDefaultSensor(Sensor.TYPE_GEOMAGNETIC_ROTATION_VECTOR)
+        val accelerometer = manager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+        val magnetometer = manager.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD)
+        val vectorSensor = rotationVector ?: geomagneticVector
+        compassAvailable = vectorSensor != null || (accelerometer != null && magnetometer != null)
+
+        val gravity = FloatArray(3)
+        val magnetic = FloatArray(3)
+        var hasGravity = false
+        var hasMagnetic = false
+        var smoothedHeading = Float.NaN
+        var hasVectorHeading = false
+        val matrix = FloatArray(9)
+        val remapped = FloatArray(9)
+        val orientation = FloatArray(3)
+
+        @Suppress("DEPRECATION")
+        val display = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+
+        fun remapAxes(): Pair<Int, Int> {
+            @Suppress("DEPRECATION")
+            val rotation = display.defaultDisplay.rotation
+            return when (rotation) {
+                android.view.Surface.ROTATION_90 -> SensorManager.AXIS_Y to SensorManager.AXIS_MINUS_X
+                android.view.Surface.ROTATION_180 -> SensorManager.AXIS_MINUS_X to SensorManager.AXIS_MINUS_Y
+                android.view.Surface.ROTATION_270 -> SensorManager.AXIS_MINUS_Y to SensorManager.AXIS_X
+                else -> SensorManager.AXIS_X to SensorManager.AXIS_Y
+            }
+        }
+
+        fun publishHeading(rawHeading: Float) {
+            if (!rawHeading.isFinite()) return
+            val raw = (rawHeading + 360f) % 360f
+            smoothedHeading = if (smoothedHeading.isNaN()) raw else {
+                val delta = ((raw - smoothedHeading + 540f) % 360f) - 180f
+                (smoothedHeading + delta * 0.55f + 360f) % 360f
+            }
+            azimuth = smoothedHeading
+        }
+
+        fun updateFallbackHeading() {
+            if (!SensorManager.getRotationMatrix(matrix, null, gravity, magnetic)) return
+            val axes = remapAxes()
+            if (!SensorManager.remapCoordinateSystem(matrix, axes.first, axes.second, remapped)) return
+            SensorManager.getOrientation(remapped, orientation)
+            publishHeading(Math.toDegrees(orientation[0].toDouble()).toFloat())
+        }
+
         val listener = object : SensorEventListener {
             override fun onSensorChanged(event: SensorEvent) {
-                val matrix = FloatArray(9)
-                val orientation = FloatArray(3)
-                SensorManager.getRotationMatrixFromVector(matrix, event.values)
-                val remapped = FloatArray(9)
-                @Suppress("DEPRECATION")
-                val rotation = (context.getSystemService(Context.WINDOW_SERVICE) as WindowManager).defaultDisplay.rotation
-                val axes = when (rotation) {
-                    android.view.Surface.ROTATION_90 -> SensorManager.AXIS_Y to SensorManager.AXIS_MINUS_X
-                    android.view.Surface.ROTATION_180 -> SensorManager.AXIS_MINUS_X to SensorManager.AXIS_MINUS_Y
-                    android.view.Surface.ROTATION_270 -> SensorManager.AXIS_MINUS_Y to SensorManager.AXIS_X
-                    else -> SensorManager.AXIS_X to SensorManager.AXIS_Y
+                when (event.sensor.type) {
+                    Sensor.TYPE_ROTATION_VECTOR, Sensor.TYPE_GEOMAGNETIC_ROTATION_VECTOR -> {
+                        SensorManager.getRotationMatrixFromVector(matrix, event.values)
+                        val axes = remapAxes()
+                        if (SensorManager.remapCoordinateSystem(matrix, axes.first, axes.second, remapped)) {
+                            SensorManager.getOrientation(remapped, orientation)
+                            val heading = Math.toDegrees(orientation[0].toDouble()).toFloat()
+                            if (heading.isFinite()) {
+                                hasVectorHeading = true
+                                publishHeading(heading)
+                            }
+                        }
+                    }
+                    Sensor.TYPE_ACCELEROMETER -> {
+                        for (i in 0..2) gravity[i] = gravity[i] * 0.82f + event.values[i] * 0.18f
+                        hasGravity = true
+                        if (hasMagnetic && !hasVectorHeading) updateFallbackHeading()
+                    }
+                    Sensor.TYPE_MAGNETIC_FIELD -> {
+                        for (i in 0..2) magnetic[i] = magnetic[i] * 0.82f + event.values[i] * 0.18f
+                        hasMagnetic = true
+                        if (hasGravity && !hasVectorHeading) updateFallbackHeading()
+                    }
                 }
-                SensorManager.remapCoordinateSystem(matrix, axes.first, axes.second, remapped)
-                SensorManager.getOrientation(remapped, orientation)
-                azimuth = ((Math.toDegrees(orientation[0].toDouble()).toFloat() + 360f) % 360f)
             }
-            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) { compassAccuracy = accuracy }
+
+            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {
+                if (sensor?.type == Sensor.TYPE_ROTATION_VECTOR ||
+                    sensor?.type == Sensor.TYPE_GEOMAGNETIC_ROTATION_VECTOR ||
+                    sensor?.type == Sensor.TYPE_MAGNETIC_FIELD
+                ) compassAccuracy = accuracy
+            }
         }
-        if (sensor != null) manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
+
+        val vectorRegistered = vectorSensor?.let {
+            manager.registerListener(listener, it, SensorManager.SENSOR_DELAY_GAME)
+        } ?: false
+        val fallbackRegistered = if (accelerometer != null && magnetometer != null) {
+            val gravityRegistered = manager.registerListener(listener, accelerometer, SensorManager.SENSOR_DELAY_GAME)
+            val magneticRegistered = manager.registerListener(listener, magnetometer, SensorManager.SENSOR_DELAY_GAME)
+            gravityRegistered && magneticRegistered
+        } else false
+        // Keep the accelerometer/magnetometer fallback armed until a vector event is received.
+        // Some devices advertise a rotation-vector sensor but do not deliver usable readings.
+        compassAvailable = vectorRegistered || fallbackRegistered
+
         onDispose { manager.unregisterListener(listener) }
     }
 
@@ -543,11 +626,19 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
                 searchStatus = if (language == "hi") "दुनिया भर में जगह खोजी जा रही है…" else "Searching places worldwide…"
                 scope.launch {
                     try {
-                        val results = try { searchGlobalPlaces(searchTerm, language) } catch (_: Exception) { emptyList() }
+                        val countryScopedTerm = "$searchTerm, $selectedCountryName"
+                        val countryResults = try { searchGlobalPlaces(countryScopedTerm, language) } catch (_: Exception) { emptyList() }
+                        val globalResults = if (countryResults.isNotEmpty()) emptyList() else {
+                            try { searchGlobalPlaces(searchTerm, language) } catch (_: Exception) { emptyList() }
+                        }
+                        val results = countryResults.ifEmpty { globalResults }
                         val resolved = if (results.isNotEmpty()) results else withContext(Dispatchers.IO) {
                             if (!Geocoder.isPresent()) emptyList() else {
                                 @Suppress("DEPRECATION")
-                                Geocoder(context, Locale.forLanguageTag(language)).getFromLocationName(searchTerm, 6).orEmpty().map { address ->
+                                val geocoder = Geocoder(context, Locale.forLanguageTag(language))
+                                val scoped = runCatching { geocoder.getFromLocationName(countryScopedTerm, 6).orEmpty() }.getOrDefault(emptyList())
+                                val addresses = if (scoped.isNotEmpty()) scoped else geocoder.getFromLocationName(searchTerm, 6).orEmpty()
+                                addresses.map { address ->
                                     PlacePoint(address.featureName?.takeIf { it.isNotBlank() } ?: searchTerm,
                                         address.countryName ?: "Unknown country", address.latitude, address.longitude)
                                 }
