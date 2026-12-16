@@ -388,6 +388,7 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
         var hasGravity = false
         var hasMagnetic = false
         var smoothedHeading = Float.NaN
+        var hasVectorHeading = false
         val matrix = FloatArray(9)
         val remapped = FloatArray(9)
         val orientation = FloatArray(3)
@@ -428,6 +429,7 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
             override fun onSensorChanged(event: SensorEvent) {
                 when (event.sensor.type) {
                     Sensor.TYPE_ROTATION_VECTOR, Sensor.TYPE_GEOMAGNETIC_ROTATION_VECTOR -> {
+                        hasVectorHeading = true
                         SensorManager.getRotationMatrixFromVector(matrix, event.values)
                         val axes = remapAxes()
                         if (SensorManager.remapCoordinateSystem(matrix, axes.first, axes.second, remapped)) {
@@ -438,12 +440,12 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
                     Sensor.TYPE_ACCELEROMETER -> {
                         for (i in 0..2) gravity[i] = gravity[i] * 0.82f + event.values[i] * 0.18f
                         hasGravity = true
-                        if (hasMagnetic && vectorSensor == null) updateFallbackHeading()
+                        if (hasMagnetic && !hasVectorHeading) updateFallbackHeading()
                     }
                     Sensor.TYPE_MAGNETIC_FIELD -> {
                         for (i in 0..2) magnetic[i] = magnetic[i] * 0.82f + event.values[i] * 0.18f
                         hasMagnetic = true
-                        if (hasGravity && vectorSensor == null) updateFallbackHeading()
+                        if (hasGravity && !hasVectorHeading) updateFallbackHeading()
                     }
                 }
             }
@@ -456,17 +458,17 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
             }
         }
 
-        var registered = false
-        if (vectorSensor != null) {
-            registered = manager.registerListener(listener, vectorSensor, SensorManager.SENSOR_DELAY_GAME)
-        }
-        if (!registered && accelerometer != null && magnetometer != null) {
-            compassAvailable = true
-            manager.registerListener(listener, accelerometer, SensorManager.SENSOR_DELAY_GAME)
-            manager.registerListener(listener, magnetometer, SensorManager.SENSOR_DELAY_GAME)
-        } else if (!registered) {
-            compassAvailable = false
-        }
+        val vectorRegistered = vectorSensor?.let {
+            manager.registerListener(listener, it, SensorManager.SENSOR_DELAY_GAME)
+        } ?: false
+        val fallbackRegistered = if (accelerometer != null && magnetometer != null) {
+            val gravityRegistered = manager.registerListener(listener, accelerometer, SensorManager.SENSOR_DELAY_GAME)
+            val magneticRegistered = manager.registerListener(listener, magnetometer, SensorManager.SENSOR_DELAY_GAME)
+            gravityRegistered && magneticRegistered
+        } else false
+        // Keep the accelerometer/magnetometer fallback armed until a vector event is received.
+        // Some devices advertise a rotation-vector sensor but do not deliver usable readings.
+        compassAvailable = vectorRegistered || fallbackRegistered
 
         onDispose { manager.unregisterListener(listener) }
     }
