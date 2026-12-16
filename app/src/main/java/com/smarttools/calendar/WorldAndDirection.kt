@@ -268,8 +268,8 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
     var destination by remember { mutableStateOf<PlacePoint?>(null) }
     var onlineResults by remember { mutableStateOf(emptyList<PlacePoint>()) }
     var offlineCities by remember { mutableStateOf(emptyList<OfflineCity>()) }
-    LaunchedEffect(context) {
-        offlineCities = withContext(Dispatchers.IO) { OfflineCityDatabase.load(context) }
+    LaunchedEffect(context, selectedCountryCode) {
+        offlineCities = withContext(Dispatchers.IO) { OfflineCityDatabase.load(context, selectedCountryCode) }
     }
     var query by remember { mutableStateOf("") }
     var searchStatus by remember { mutableStateOf(appText("offline_search_hint", language)) }
