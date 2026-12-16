@@ -387,7 +387,6 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
         val rotationMatrix = FloatArray(9)
         val remappedMatrix = FloatArray(9)
         val orientation = FloatArray(3)
-        var hasHeading = false
 
         fun publishHeading(rawAzimuth: Float) {
             if (!rawAzimuth.isFinite()) return
@@ -395,7 +394,6 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
             val previous = azimuth
             val delta = ((target - previous + 540f) % 360f) - 180f
             azimuth = (previous + delta * 0.22f + 360f) % 360f
-            hasHeading = true
         }
 
         fun screenAxes(): Pair<Int, Int> {
@@ -449,7 +447,6 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
         }
 
         fun registerSensors() {
-            hasHeading = false
             if (rotationVector != null) {
                 manager.registerListener(listener, rotationVector, SensorManager.SENSOR_DELAY_GAME)
             } else {
@@ -540,9 +537,15 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
     val northReference = if (hasTrueNorthReference) "True North" else "Magnetic North"
     // Cardinal abbreviations are language-neutral and avoid showing Hindi labels in other locales.
     val directionName = bearing?.let { compassPoint(it) }
+    var compassRotationTarget by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(bearing, displayedHeading, relativeArrow) {
+        val requested = if (bearing != null) relativeArrow else -displayedHeading
+        val shortestDelta = ((requested - compassRotationTarget + 540f) % 360f) - 180f
+        compassRotationTarget += shortestDelta
+    }
     val animatedCompassRotation by animateFloatAsState(
-        targetValue = if (bearing != null) relativeArrow else -displayedHeading,
-        animationSpec = tween(durationMillis = 110),
+        targetValue = compassRotationTarget,
+        animationSpec = tween(durationMillis = 90),
         label = "compass-needle"
     )
 
