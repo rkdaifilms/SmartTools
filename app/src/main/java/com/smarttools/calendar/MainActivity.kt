@@ -2509,6 +2509,7 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
 
 
 // Live worldwide exchange-rate model used by the searchable currency selectors.
+// Country labels and live automatic conversion are rendered by ToolsScreen.
 private data class FxQuote(val rate: Double, val date: String)
 private data class FxCurrencyOption(val code: String, val countries: List<String>) {
     fun displayName(): String = when {
