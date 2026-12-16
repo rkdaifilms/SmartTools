@@ -2506,6 +2506,7 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
 }
 
 
+// Live worldwide exchange-rate model used by the searchable currency selectors.
 private data class FxQuote(val rate: Double, val date: String)
 private data class CachedFxRates(val fetchedAt: Long, val json: JSONObject)
 private val fxRatesCache = mutableMapOf<String, CachedFxRates>()
