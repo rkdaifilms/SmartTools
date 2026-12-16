@@ -2442,17 +2442,16 @@ private suspend fun fetchSupportedFxCurrencies(): Set<String> = withContext(Disp
 
 private fun buildCurrencyCountryDirectory(supported: Set<String>, language: String): List<CurrencyCountry> {
     val displayLocale = Locale.forLanguageTag(language.ifBlank { "en" })
-    return Locale.getISOCountries().mapNotNull { countryCode ->
+    return Locale.getISOCountries().map { countryCode ->
         val countryLocale = Locale("", countryCode)
         val currency = runCatching { java.util.Currency.getInstance(countryLocale) }.getOrNull()
-            ?: return@mapNotNull null
-        val currencyCode = currency.currencyCode
+        val currencyCode = currency?.currencyCode ?: "XXX"
         CurrencyCountry(
             countryCode = countryCode,
             countryName = countryLocale.getDisplayCountry(displayLocale).ifBlank { countryCode },
             currencyCode = currencyCode,
-            currencyName = currency.getDisplayName(displayLocale),
-            rateSupported = currencyCode in supported
+            currencyName = currency?.getDisplayName(displayLocale) ?: "No official currency",
+            rateSupported = currency != null && currencyCode in supported
         )
     }.distinctBy { it.countryCode }.sortedBy { it.countryName.lowercase(displayLocale) }
 }
@@ -3158,7 +3157,6 @@ private fun ToolsScreen(language: String, initialTool: Int = 0, selectedCountryC
                         ) {
                             filteredCountries.forEach { country ->
                                 TextButton(
-                                    enabled = country.rateSupported,
                                     onClick = {
                                         if (countryPickerSide == "from") {
                                             fromCountryCode = country.countryCode
