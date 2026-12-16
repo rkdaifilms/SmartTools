@@ -18,6 +18,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import android.net.Uri
 import coil.compose.AsyncImage
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectTransformGestures
@@ -3126,6 +3127,7 @@ private fun InteractiveClockWallpaperPreview(
     val modelSpec = remember(style) {
         ClockModelCatalog.models.firstOrNull { it.id == style } ?: ClockModelCatalog.models.first()
     }
+    var previewSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
     val styleIndex = modelSpec.layoutCode
     val silver = style in setOf("SILVER", "PLATINUM", "ICE", "ARCTIC", "PEARL")
     val rose = style in setOf("ROSE", "COPPER", "BRONZE")
@@ -3139,6 +3141,7 @@ private fun InteractiveClockWallpaperPreview(
     }
     Box(
         Modifier.fillMaxWidth().height(420.dp)
+            .onSizeChanged { previewSize = it }
             .clip(RoundedCornerShape(22.dp))
             .background(Brush.linearGradient(listOf(Color(0xFF101A2B), Color(0xFF050811))))
             .pointerInput(photoEditMode) {
@@ -3176,8 +3179,8 @@ private fun InteractiveClockWallpaperPreview(
                 modifier = Modifier.fillMaxSize().graphicsLayer {
                     scaleX = photoZoom
                     scaleY = photoZoom
-                    translationX = photoPanX * size.width
-                    translationY = photoPanY * size.height
+                    translationX = photoPanX * previewSize.width
+                    translationY = photoPanY * previewSize.height
                 },
                 contentScale = ContentScale.Crop
             )
