@@ -1,9 +1,9 @@
 name: Android Debug APK
 on:
   push:
-    branches: [ main, fix/smarttools-country-clock-designs ]
+    branches: [ main, fix/smarttools-country-clock-designs, 'release/**' ]
   pull_request:
-    branches: [ main ]
+    branches: [ main, 'release/**' ]
   workflow_dispatch:
 concurrency:
   group: smarttools-android-build-${{ github.ref }}
@@ -36,10 +36,19 @@ jobs:
         run: gradle --no-daemon :app:testDebugUnitTest
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
-      - name: Upload APK
+      - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
           name: SmartTools-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+      - name: Build release Android App Bundle
+        run: gradle --no-daemon :app:bundleRelease
+      - name: Upload release App Bundle (unsigned)
+        uses: actions/upload-artifact@v4
+        with:
+          name: SmartTools-release-aab-unsigned
+          path: app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
           retention-days: 14
