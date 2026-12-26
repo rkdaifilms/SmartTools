@@ -1310,10 +1310,6 @@ private fun SmartToolsHeroBanner() {
                     HeroFeatureIcon(Icons.Default.Calculate, Modifier.weight(1f), "Calculator")
                     HeroFeatureIcon(Icons.Default.Translate, Modifier.weight(1f), "Translator")
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    HeroFeatureIcon(Icons.Default.Translate, Modifier.weight(1f), "Translator")
-                    Spacer(Modifier.weight(1f))
-                }
             }
         }
     }
