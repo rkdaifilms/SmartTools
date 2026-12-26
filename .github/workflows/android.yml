@@ -29,7 +29,7 @@ jobs:
         run: |
           mkdir -p app/src/main/assets/geonames_places /tmp/geonames_places
           curl --fail --location --retry 3 --retry-delay 2 https://download.geonames.org/export/dump/allCountries.zip -o /tmp/allCountries.zip
-          unzip -p /tmp/allCountries.zip allCountries.txt | awk -F '\t' '$7 == "P" && $2 != "" && $9 != "" && $18 != "" { print $2 "\t" $3 "\t" $5 "\t" $6 "\t" $4 "\t" $9 "\t" $18 > ("/tmp/geonames_places/" $9 ".tsv") }'
+          unzip -p /tmp/allCountries.zip allCountries.txt | awk -F '\\t' '$7 == "P" && $2 != "" && $9 != "" && $18 != "" { print $2 "\\t" $3 "\\t" $5 "\\t" $6 "\\t" $4 "\\t" $9 "\\t" $18 > ("/tmp/geonames_places/" $9 ".tsv") }'
           for file in /tmp/geonames_places/*.tsv; do country=$(basename "$file" .tsv); gzip -1 -c "$file" > "app/src/main/assets/geonames_places/$country.tsv.gz"; done
           echo "Offline country indexes packaged: $(find app/src/main/assets/geonames_places -name '*.tsv.gz' | wc -l)"
       - name: Run Android unit tests
@@ -43,9 +43,35 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
+      - name: Configure protected Play upload key
+        if: ${{ secrets.SMARTTOOLS_UPLOAD_KEYSTORE_BASE64 != '' && secrets.SMARTTOOLS_UPLOAD_STORE_PASSWORD != '' && secrets.SMARTTOOLS_UPLOAD_KEY_ALIAS != '' && secrets.SMARTTOOLS_UPLOAD_KEY_PASSWORD != '' }}
+        env:
+          KEYSTORE_BASE64: ${{ secrets.SMARTTOOLS_UPLOAD_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.SMARTTOOLS_UPLOAD_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.SMARTTOOLS_UPLOAD_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.SMARTTOOLS_UPLOAD_KEY_PASSWORD }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/smarttools-signing"
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/smarttools-signing/upload-key.jks"
+          chmod 600 "$RUNNER_TEMP/smarttools-signing/upload-key.jks"
+          {
+            echo "ANDROID_UPLOAD_KEYSTORE_PATH=$RUNNER_TEMP/smarttools-signing/upload-key.jks"
+            echo "ANDROID_UPLOAD_STORE_PASSWORD=$STORE_PASSWORD"
+            echo "ANDROID_UPLOAD_KEY_ALIAS=$KEY_ALIAS"
+            echo "ANDROID_UPLOAD_KEY_PASSWORD=$KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
       - name: Build release Android App Bundle
         run: gradle --no-daemon :app:bundleRelease
-      - name: Upload release App Bundle (unsigned)
+      - name: Upload signed release App Bundle
+        if: ${{ env.ANDROID_UPLOAD_KEYSTORE_PATH != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: SmartTools-release-aab-signed
+          path: app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload unsigned release App Bundle
+        if: ${{ env.ANDROID_UPLOAD_KEYSTORE_PATH == '' }}
         uses: actions/upload-artifact@v4
         with:
           name: SmartTools-release-aab-unsigned
