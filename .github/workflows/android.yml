@@ -44,26 +44,32 @@ jobs:
           if-no-files-found: error
           retention-days: 14
       - name: Configure protected Play upload key
-        if: ${{ secrets.SMARTTOOLS_UPLOAD_KEYSTORE_BASE64 != '' && secrets.SMARTTOOLS_UPLOAD_STORE_PASSWORD != '' && secrets.SMARTTOOLS_UPLOAD_KEY_ALIAS != '' && secrets.SMARTTOOLS_UPLOAD_KEY_PASSWORD != '' }}
+        id: signing
         env:
           KEYSTORE_BASE64: ${{ secrets.SMARTTOOLS_UPLOAD_KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.SMARTTOOLS_UPLOAD_STORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.SMARTTOOLS_UPLOAD_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.SMARTTOOLS_UPLOAD_KEY_PASSWORD }}
         run: |
-          mkdir -p "$RUNNER_TEMP/smarttools-signing"
-          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/smarttools-signing/upload-key.jks"
-          chmod 600 "$RUNNER_TEMP/smarttools-signing/upload-key.jks"
-          {
-            echo "ANDROID_UPLOAD_KEYSTORE_PATH=$RUNNER_TEMP/smarttools-signing/upload-key.jks"
-            echo "ANDROID_UPLOAD_STORE_PASSWORD=$STORE_PASSWORD"
-            echo "ANDROID_UPLOAD_KEY_ALIAS=$KEY_ALIAS"
-            echo "ANDROID_UPLOAD_KEY_PASSWORD=$KEY_PASSWORD"
-          } >> "$GITHUB_ENV"
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            mkdir -p "$RUNNER_TEMP/smarttools-signing"
+            echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/smarttools-signing/upload-key.jks"
+            chmod 600 "$RUNNER_TEMP/smarttools-signing/upload-key.jks"
+            {
+              echo "ANDROID_UPLOAD_KEYSTORE_PATH=$RUNNER_TEMP/smarttools-signing/upload-key.jks"
+              echo "ANDROID_UPLOAD_STORE_PASSWORD=$STORE_PASSWORD"
+              echo "ANDROID_UPLOAD_KEY_ALIAS=$KEY_ALIAS"
+              echo "ANDROID_UPLOAD_KEY_PASSWORD=$KEY_PASSWORD"
+            } >> "$GITHUB_ENV"
+            echo "has_signing=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_signing=false" >> "$GITHUB_OUTPUT"
+            echo "No protected upload key configured; release AAB will remain unsigned."
+          fi
       - name: Build release Android App Bundle
         run: gradle --no-daemon :app:bundleRelease
       - name: Upload signed release App Bundle
-        if: ${{ env.ANDROID_UPLOAD_KEYSTORE_PATH != '' }}
+        if: steps.signing.outputs.has_signing == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: SmartTools-release-aab-signed
@@ -71,7 +77,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
       - name: Upload unsigned release App Bundle
-        if: ${{ env.ANDROID_UPLOAD_KEYSTORE_PATH == '' }}
+        if: steps.signing.outputs.has_signing != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: SmartTools-release-aab-unsigned
