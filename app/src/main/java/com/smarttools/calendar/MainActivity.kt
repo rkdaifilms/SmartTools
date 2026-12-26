@@ -552,7 +552,7 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
                         onOpenClock = { navigateToTab(3) },
                         onOpenCalendar = { navigateToTab(1) },
                         onOpenCalculator = { navigateToTab(2) },
-                                                onOpenTranslator = { toolsSelection = 1; navigateToTab(4) }
+                        onOpenTranslator = { toolsSelection = 1; navigateToTab(4) }
                     )
                     1 -> CalendarScreen(appLanguage, selectedCountryCode, selectedTimeZoneId)
                     2 -> CalculatorScreen(appLanguage)
