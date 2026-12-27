@@ -733,10 +733,10 @@ private fun HomeToolCard(
     Card(
         modifier = modifier
             .height(122.dp)
-            .shadow(12.dp, RoundedCornerShape(24.dp), clip = false)
+            .shadow(18.dp, RoundedCornerShape(24.dp), clip = false)
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF1B2944)),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF2B1B0C)),
         elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
     ) {
         Column(
@@ -744,10 +744,10 @@ private fun HomeToolCard(
                 .fillMaxSize()
                 .background(
                     Brush.linearGradient(
-                        listOf(Color(0xFF344B70), Color(0xFF1B2944), Color(0xFF111B30))
+                        listOf(Color(0xFF6B4A1F), Color(0xFF38230E), Color(0xFF160E07))
                     )
                 )
-                .border(1.dp, Color(0xFF7186A8).copy(alpha = 0.55f), RoundedCornerShape(24.dp))
+                .border(1.dp, Color(0xFFE0B85B).copy(alpha = 0.92f), RoundedCornerShape(24.dp))
                 .padding(vertical = 12.dp, horizontal = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
@@ -759,18 +759,18 @@ private fun HomeToolCard(
                     .clip(RoundedCornerShape(22.dp))
                     .background(
                         Brush.verticalGradient(
-                            listOf(Color(0xFFFFD27A), Color(0xFFFFA62B), Color(0xFFD97819))
+                            listOf(Color(0xFFFFF0A8), Color(0xFFE5B94F), Color(0xFF9C6418))
                         )
                     )
-                    .border(1.dp, Color.White.copy(alpha = 0.5f), RoundedCornerShape(22.dp)),
+                    .border(1.dp, Color(0xFFFFE9A6).copy(alpha = 0.95f), RoundedCornerShape(22.dp)),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(icon, contentDescription = label, tint = Color(0xFF172238), modifier = Modifier.size(38.dp))
+                Icon(icon, contentDescription = label, tint = Color(0xFF39220A), modifier = Modifier.size(38.dp))
             }
             Spacer(Modifier.height(8.dp))
             Text(
                 label,
-                color = Color(0xFFFFE7B0),
+                color = Color(0xFFFFE6A0),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.ExtraBold,
                 maxLines = 1,
