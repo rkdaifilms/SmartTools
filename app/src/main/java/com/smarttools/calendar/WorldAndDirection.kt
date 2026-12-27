@@ -340,9 +340,26 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
 
     DisposableEffect(context, hasLocationPermission, trackingEnabled, locationRefreshToken) {
         val locationManager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        fun acceptLocationFix(candidate: Location): Boolean {
+            // Do not let a poor network fix repeatedly replace a precise GPS fix.
+            if (!candidate.latitude.isFinite() || !candidate.longitude.isFinite() ||
+                candidate.latitude !in -90.0..90.0 || candidate.longitude !in -180.0..180.0 ||
+                !candidate.accuracy.isFinite() || candidate.accuracy > 100f ||
+                !isLocationFixFresh(candidate.time, System.currentTimeMillis())
+            ) return false
+            val previous = currentLocation
+            if (previous != null && isLocationFixFresh(previous.time, System.currentTimeMillis())) {
+                val isOlder = candidate.time < previous.time
+                val muchLessAccurate = candidate.accuracy > previous.accuracy * 1.5f &&
+                    candidate.time - previous.time < 10_000L
+                if (isOlder || muchLessAccurate) return false
+            }
+            currentLocation = candidate
+            return true
+        }
         val listener = object : LocationListener {
             override fun onLocationChanged(location: Location) {
-                currentLocation = location
+                if (!acceptLocationFix(location)) return
                 val source = if (location.provider == LocationManager.GPS_PROVIDER) "GPS" else "अन्य Location provider"
                 locationStatus = when {
                     location.accuracy > 50f -> appText("gps_source_weak", language).replace("{source}", source).replace("{accuracy}", location.accuracy.toInt().toString())
@@ -369,17 +386,14 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
                     allowedProviders.forEach { provider ->
                         runCatching {
                             locationManager.getLastKnownLocation(provider)?.let { cached ->
-                                val latestFix = currentLocation
-                                if (latestFix == null || cached.time > latestFix.time) currentLocation = cached
+                                acceptLocationFix(cached)
                             }
                             // Keep receiving fixes even when the phone is stationary.
                             locationManager.requestLocationUpdates(provider, 2000L, 0f, listener)
                             // Actively request a fresh one-shot location on Android 11+.
                             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
                                 locationManager.getCurrentLocation(provider, null, context.mainExecutor) { fresh ->
-                                    val previous = currentLocation
-                                    if (fresh != null && (previous == null || fresh.time >= previous.time)) {
-                                        currentLocation = fresh
+                                    if (fresh != null && acceptLocationFix(fresh)) {
                                         val source = if (fresh.provider == LocationManager.GPS_PROVIDER) "GPS" else "Network"
                                         locationStatus = appText("gps_source_good", language)
                                             .replace("{source}", source)
@@ -421,6 +435,7 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
         // Keep the smoothing accumulator inside this sensor registration. Reading Compose
         // state from this long-lived listener would capture the initial value forever.
         var smoothedAzimuth = azimuth
+        var hasHeadingSample = false
         var lastRotationVectorAt = 0L
         var hasGravity = false
         var hasMagnetic = false
@@ -431,8 +446,16 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
         fun publishHeading(rawAzimuth: Float) {
             if (!rawAzimuth.isFinite()) return
             val target = ((rawAzimuth % 360f) + 360f) % 360f
+            if (!hasHeadingSample) {
+                smoothedAzimuth = target
+                hasHeadingSample = true
+                azimuth = target
+                return
+            }
+            // Circular low-pass filtering avoids jitter at 0°/360° without slowing real turns excessively.
             val delta = ((target - smoothedAzimuth + 540f) % 360f) - 180f
-            smoothedAzimuth = (smoothedAzimuth + delta * 0.35f + 360f) % 360f
+            if (abs(delta) < 0.8f) return
+            smoothedAzimuth = (smoothedAzimuth + delta * 0.16f + 360f) % 360f
             azimuth = smoothedAzimuth
         }
 
