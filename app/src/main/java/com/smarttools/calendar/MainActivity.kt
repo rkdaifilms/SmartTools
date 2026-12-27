@@ -2335,36 +2335,50 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
                                 .edit().putString("clock_mode", "DIGITAL").apply()
                         }, label = { Text(appText("digital", appLanguage)) })
                     }
-                    Row(
-                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    LazyVerticalGrid(
+                        columns = GridCells.Adaptive(minSize = 76.dp),
+                        modifier = Modifier.fillMaxWidth().height(236.dp),
+                        contentPadding = PaddingValues(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        wallpaperStyles.forEach { (key, label) ->
+                        items(wallpaperStyles, key = { it.first }) { (key, label) ->
                             val active = selectedWallpaperStyle == key
                             val model = ClockModelCatalog.models.firstOrNull { it.id == key }
                                 ?: ClockModelCatalog.models.first()
                             Column(
-                                Modifier.width(58.dp).clickable {
-                                    selectedWallpaperStyle = key
-                                    context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE)
-                                        .edit().putString("wallpaper_style", key).apply()
-                                },
+                                Modifier.fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(if (active) Accent.copy(alpha = .12f) else Color(0xFF18243A))
+                                    .border(
+                                        if (active) 2.dp else 1.dp,
+                                        if (active) Accent else Color(0xFF52627D),
+                                        RoundedCornerShape(12.dp)
+                                    )
+                                    .clickable {
+                                        selectedWallpaperStyle = key
+                                        context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE)
+                                            .edit().putString("wallpaper_style", key).apply()
+                                    }
+                                    .padding(vertical = 6.dp, horizontal = 3.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(3.dp)
                             ) {
-                                Box(
-                                    Modifier.size(48.dp)
-                                        .clip(CircleShape)
-                                        .background(if (active) Accent.copy(alpha = .22f) else Color(0xFF18243A))
-                                        .border(if (active) 2.dp else 1.dp, if (active) Accent else Color(0xFF52627D), CircleShape),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    ClockStyleThumbnail(model)
-                                }
-                                Text(label.substringAfter("·").substringBefore("—").trim(),
-                                    color = if (active) Accent else Muted, fontSize = 8.sp, maxLines = 1,
-                                    softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                ClockStyleThumbnail(model)
+                                Text(
+                                    label.substringAfter("·").substringBefore("—").trim(),
+                                    color = if (active) Accent else Color.White,
+                                    fontSize = 9.sp,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    key.removePrefix("CLOCK_"),
+                                    color = Muted,
+                                    fontSize = 8.sp,
+                                    maxLines = 1
+                                )
                             }
                         }
                     }
