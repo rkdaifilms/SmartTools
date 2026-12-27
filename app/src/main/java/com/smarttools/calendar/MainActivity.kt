@@ -1670,7 +1670,7 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
     val showAlternateDates = calendarPreferences.getBoolean("calendar_show_alternate", true)
     val showHolidayMarkers = calendarPreferences.getBoolean("calendar_show_holiday_markers", true)
     Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(24.dp)) {
-        Column(Modifier.padding(16.dp)) {
+        Column(Modifier.padding(10.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(appText("calendar_system", appLanguage), color = Muted, fontSize = 11.sp, modifier = Modifier.weight(1f))
                 Box {
@@ -1754,10 +1754,10 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
                 }
             }
             Spacer(Modifier.height(10.dp))
-            LazyVerticalGrid(columns = GridCells.Fixed(7), modifier = Modifier.height(300.dp), userScrollEnabled = false) {
+            LazyVerticalGrid(columns = GridCells.Fixed(7), modifier = Modifier.height(240.dp), userScrollEnabled = false) {
                 items(calendarMonth.cells) { cell ->
                     val gregorianDate = cell.date
-                    Box(Modifier.padding(3.dp).aspectRatio(1f).background(
+                    Box(Modifier.padding(2.dp).aspectRatio(1f).background(
                         when {
                             gregorianDate != null && gregorianDate == selectedDate -> Accent
                             gregorianDate != null && gregorianDate == today -> Color(0xFF52627D)
@@ -1822,7 +1822,7 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
         .sortedBy { it.first }
     Spacer(Modifier.height(12.dp))
     Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(appText("selected_date", appLanguage), color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
             Text(selectedDate.dayOfWeek.getDisplayName(TextStyle.FULL, calendarLocale), color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
             Text(selectedDate.format(java.time.format.DateTimeFormatter.ofPattern("dd MMMM yyyy", calendarLocale)), color = Muted)
@@ -1933,7 +1933,7 @@ private fun CalculatorScreen(appLanguage: String) {
         "sinh", "cosh", "tanh"
     )
     Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(24.dp)) {
-        Column(Modifier.padding(16.dp)) {
+        Column(Modifier.padding(10.dp)) {
             Column(
                 Modifier.fillMaxWidth().heightIn(min = 36.dp, max = 132.dp)
                     .verticalScroll(rememberScrollState())
@@ -1963,7 +1963,7 @@ private fun CalculatorScreen(appLanguage: String) {
             }
             Spacer(Modifier.height(8.dp))
             keys.chunked(4).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.fillMaxWidth()) {
                     row.forEach { key ->
                         Button(onClick = {
                             when (key) {
@@ -1973,13 +1973,13 @@ private fun CalculatorScreen(appLanguage: String) {
                                 "√", "sin", "cos", "tan", "asin", "acos", "atan", "log", "ln", "abs", "exp", "sinh", "cosh", "tanh" -> expression += if (key == "√") "sqrt(" else "$key("
                                 else -> expression += key
                             }
-                        }, modifier = Modifier.weight(1f).height(48.dp), contentPadding = PaddingValues(0.dp),
+                        }, modifier = Modifier.weight(1f).height(42.dp), contentPadding = PaddingValues(0.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = if (key in listOf("=", "C")) Accent else Color(0xFF293854))) {
                             Text(key, color = if (key in listOf("=", "C")) Ink else Color.White, fontSize = 14.sp)
                         }
                     }
                 }
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(4.dp))
             }
         }
     }
@@ -3189,7 +3189,7 @@ private fun ToolsScreen(language: String, initialTool: Int = 0, selectedCountryC
         }
     }
     // Each feature opens directly from its Home app icon; no duplicate feature strip here.
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         when (selectedTool) {
             0 -> DirectionFinderCard(language, selectedCountryCode)
             1 -> Card(
@@ -3197,13 +3197,13 @@ private fun ToolsScreen(language: String, initialTool: Int = 0, selectedCountryC
                 colors = CardDefaults.cardColors(containerColor = Panel),
                 shape = RoundedCornerShape(20.dp)
             ) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("WORLD CURRENCY CHECKER", color = Accent, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     OutlinedTextField(
                         value = amount,
                         onValueChange = { amount = it; error = null },
                         label = { Text("Amount · ${fromOption?.displayName() ?: from.ifBlank { "…" }}") },
-                        modifier = Modifier.fillMaxWidth().inputDepth(),
+                        modifier = Modifier.fillMaxWidth().height(54.dp).inputDepth(),
                         textStyle = smartInputTextStyle,
                         colors = smartInputColors(),
                         singleLine = true
@@ -3214,7 +3214,7 @@ private fun ToolsScreen(language: String, initialTool: Int = 0, selectedCountryC
                         readOnly = true,
                         label = { Text("Converted amount · ${toOption?.displayName() ?: to.ifBlank { "…" }}") },
                         placeholder = { Text(if (loading) "Converting…" else "Converted amount appears here") },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().height(54.dp),
                         textStyle = smartInputTextStyle,
                         colors = smartInputColors(),
                         singleLine = true
