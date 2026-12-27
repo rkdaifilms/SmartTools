@@ -411,6 +411,7 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
             tab = stack.last()
             tabHistory = stack.dropLast(1).joinToString(",")
         } else {
+            tab = 0
             tabHistory = ""
         }
     }
@@ -487,8 +488,6 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
             translator.close()
         }
     }
-    val tabKeys = listOf("home", "calendar", "calculator", "clock", "tools")
-    val tabs = tabKeys.map { appText(it, appLanguage) }
     val layoutDirection = if (appLanguage == "ur" || appLanguage == "ar" || appLanguage == "fa" || appLanguage == "he") LayoutDirection.Rtl else LayoutDirection.Ltr
     CompositionLocalProvider(
         LocalDensity provides androidx.compose.ui.unit.Density(density.density, density.fontScale * appFontScale),
@@ -498,54 +497,75 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
         primary = Accent, background = Ink, surface = Panel,
         onPrimary = Ink, onBackground = Color.White, onSurface = Color.White
     )) {
-        BackHandler(enabled = settingsOpen || tabHistory.isNotBlank()) {
+        BackHandler(enabled = settingsOpen || tab != 0 || tabHistory.isNotBlank()) {
             if (settingsOpen) settingsOpen = false else goBackOneTab()
         }
-        Scaffold(containerColor = Ink, bottomBar = {
-            NavigationBar(containerColor = Color(0xFF111B2D), tonalElevation = 0.dp) {
-                val icons = listOf(Icons.Default.Home, Icons.Default.CalendarMonth, Icons.Default.Calculate, Icons.Default.AccessTime, Icons.Default.Apps)
-                tabs.forEachIndexed { i, label ->
-                    NavigationBarItem(selected = tab == i, onClick = {
-                        if (tab != i) {
-                            val validHistory = tabHistory.split(",")
-                                .mapNotNull { it.toIntOrNull()?.takeIf { index -> index in 0..4 } }
-                            // Keep a bounded history so repeated tab switching cannot grow preferences forever.
-                            tabHistory = (validHistory + tab).takeLast(20).joinToString(",")
-                            tab = i
+        Scaffold(
+            containerColor = Ink,
+            bottomBar = {
+                NavigationBar(
+                    containerColor = Color(0xFF160D10),
+                    tonalElevation = 0.dp
+                ) {
+                    val navLabels = listOf("Calendar", "Calculator", "Compass", "Translator", "Currency")
+                    val navIcons = listOf(
+                        Icons.Default.CalendarMonth,
+                        Icons.Default.Calculate,
+                        Icons.Default.Explore,
+                        Icons.Default.Translate,
+                        Icons.Default.CurrencyExchange
+                    )
+                    navLabels.forEachIndexed { index, label ->
+                        val selected = when (index) {
+                            0 -> tab == 1
+                            1 -> tab == 2
+                            2 -> tab == 4 && toolsSelection == 0
+                            3 -> tab == 4 && toolsSelection == 2
+                            else -> tab == 4 && toolsSelection == 1
                         }
-                    },
-                        icon = { Icon(icons[i], contentDescription = label) },
-                        label = null,
-                        colors = NavigationBarItemDefaults.colors(selectedIconColor = Accent, indicatorColor = Color(0xFF263650), selectedTextColor = Accent, unselectedTextColor = Muted))
-                }
-            }
-        }) { padding ->
-            Column(Modifier.fillMaxSize().padding(padding).imePadding().background(Ink).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (tabHistory.isNotBlank()) {
-                        IconButton(onClick = { goBackOneTab() }) {
-                            Icon(Icons.Default.ArrowBack, contentDescription = appText("ui_back", appLanguage), tint = Accent)
-                        }
-                    }
-                    Box(
-                        modifier = Modifier.size(42.dp).clip(CircleShape).background(Color(0xFF0B1220)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Image(
-                            painter = painterResource(id = R.drawable.ic_launcher_art),
-                            contentDescription = "SmartTools app icon",
-                            modifier = Modifier.fillMaxSize()
+                        NavigationBarItem(
+                            selected = selected,
+                            onClick = {
+                                when (index) {
+                                    0 -> navigateToTab(1)
+                                    1 -> navigateToTab(2)
+                                    2 -> { toolsSelection = 0; navigateToTab(4) }
+                                    3 -> { toolsSelection = 2; navigateToTab(4) }
+                                    4 -> { toolsSelection = 1; navigateToTab(4) }
+                                }
+                            },
+                            icon = { Icon(navIcons[index], contentDescription = label, modifier = Modifier.size(25.dp)) },
+                            label = { Text(label, maxLines = 1, fontSize = 9.sp, fontWeight = FontWeight.Bold) },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = Color(0xFFFFD27A),
+                                selectedTextColor = Color(0xFFFFD27A),
+                                indicatorColor = Color(0xFF5B281F),
+                                unselectedIconColor = Color(0xFFC4A77A),
+                                unselectedTextColor = Color(0xFFC4A77A)
+                            )
                         )
                     }
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("SMARTTOOLS", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-                        Text(tabs[tab], color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                }
+            }
+        ) { padding ->
+            Column(Modifier.fillMaxSize().padding(padding).imePadding().background(Ink).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().height(58.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    IconButton(onClick = { if (tab != 0) goBackOneTab() else Unit }) {
+                        Icon(Icons.Default.ArrowBack, contentDescription = appText("ui_back", appLanguage), tint = Color(0xFFFFC66B), modifier = Modifier.size(30.dp))
+                    }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                        Text("SMART TOOLS", color = Color(0xFFFFD27A), fontSize = 21.sp, fontWeight = FontWeight.Black, letterSpacing = 1.4.sp)
+                        Text("स्मार्ट टूल्स", color = Color(0xFFE6B66A), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
                     IconButton(onClick = { settingsOpen = true }) {
-                        Icon(Icons.Default.Settings, contentDescription = appText("settings", appLanguage), tint = Accent, modifier = Modifier.size(27.dp))
+                        Icon(Icons.Default.Settings, contentDescription = appText("settings", appLanguage), tint = Color(0xFFFFC66B), modifier = Modifier.size(29.dp))
                     }
                 }
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(8.dp))
                 when (tab) {
                     0 -> SmartToolsHomeScreen(
                         language = appLanguage,
@@ -553,7 +573,8 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
                         onOpenCalendar = { navigateToTab(1) },
                         onOpenCalculator = { navigateToTab(2) },
                         onOpenCompass = { toolsSelection = 0; navigateToTab(4) },
-                        onOpenTranslator = { toolsSelection = 2; navigateToTab(4) }
+                        onOpenTranslator = { toolsSelection = 2; navigateToTab(4) },
+                        onOpenCurrency = { toolsSelection = 1; navigateToTab(4) }
                     )
                     1 -> CalendarScreen(appLanguage, selectedCountryCode, selectedTimeZoneId)
                     2 -> CalculatorScreen(appLanguage)
@@ -617,19 +638,18 @@ private fun SmartToolsHomeScreen(
     onOpenCalendar: () -> Unit,
     onOpenCalculator: () -> Unit,
     onOpenCompass: () -> Unit,
-    onOpenTranslator: () -> Unit
+    onOpenTranslator: () -> Unit,
+    onOpenCurrency: () -> Unit
 ) {
-    val context = LocalContext.current
     val watchSpec = remember { ClockModelCatalog.models.first() }
     val labels = if (language == "hi") {
-        listOf("कैलेंडर", "कैलकुलेटर", "कम्पास", "अनुवादक")
+        listOf("कैलेंडर", "कैलकुलेटर", "कम्पास", "अनुवादक", "करेंसी")
     } else {
-        listOf("Calendar", "Calculator", "Compass", "Translator")
+        listOf("Calendar", "Calculator", "Compass", "Translator", "Currency")
     }
-    val wallpaperLabel = if (language == "hi") "वॉलपेपर सेट करें" else "Set wallpaper"
-    val watchLabel = if (language == "hi") "3D स्मार्ट वॉच" else "3D Smart Watch"
-    val actions = listOf(onOpenCalendar, onOpenCalculator, onOpenCompass, onOpenTranslator)
-    val icons = listOf(Icons.Default.CalendarMonth, Icons.Default.Calculate, Icons.Default.Explore, Icons.Default.Translate)
+    val watchLabel = if (language == "hi") "3D स्मार्ट घड़ी" else "3D Smart Clock"
+    val actions = listOf(onOpenCalendar, onOpenCalculator, onOpenCompass, onOpenTranslator, onOpenCurrency)
+    val icons = listOf(Icons.Default.CalendarMonth, Icons.Default.Calculate, Icons.Default.Explore, Icons.Default.Translate, Icons.Default.CurrencyExchange)
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -637,13 +657,16 @@ private fun SmartToolsHomeScreen(
     ) {
         Card(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(28.dp),
-            colors = CardDefaults.cardColors(containerColor = Panel),
-            elevation = CardDefaults.cardElevation(defaultElevation = 5.dp)
+            shape = RoundedCornerShape(30.dp),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF251519)),
+            elevation = CardDefaults.cardElevation(defaultElevation = 12.dp)
         ) {
             Column(
-                modifier = Modifier.padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                modifier = Modifier
+                    .background(Brush.linearGradient(listOf(Color(0xFF3A211D), Color(0xFF211519), Color(0xFF120D10))))
+                    .border(2.dp, Brush.linearGradient(listOf(Color(0xFFFFE4A0), Color(0xFF9B542E), Color(0xFFFFD27A))), RoundedCornerShape(30.dp))
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -678,52 +701,11 @@ private fun SmartToolsHomeScreen(
                         modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp)
                     )
                 }
-                Button(
-                    onClick = {
-                        val pickerIntent = Intent(android.app.WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).apply {
-                            putExtra(
-                                android.app.WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT,
-                                android.content.ComponentName(context, Native3DClockWallpaperService::class.java)
-                            )
-                        }
-                        runCatching { context.startActivity(pickerIntent) }
-                            .onFailure {
-                                android.widget.Toast.makeText(
-                                    context,
-                                    if (language == "hi") "वॉलपेपर प्रीव्यू नहीं खुल सका" else "Could not open wallpaper preview",
-                                    android.widget.Toast.LENGTH_LONG
-                                ).show()
-                            }
-                    },
-                    modifier = Modifier.fillMaxWidth().height(54.dp),
-                    shape = RoundedCornerShape(17.dp)
-                ) {
-                    Icon(Icons.Default.Wallpaper, contentDescription = null)
-                    Spacer(Modifier.width(9.dp))
-                    Text(wallpaperLabel, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                }
-                Text(
-                    if (language == "hi") "वॉइस टाइम और घड़ी सेटिंग्स के लिए घड़ी खोलें।" else "Open the clock to customize voice time and clock settings.",
-                    color = Muted,
-                    fontSize = 11.sp
-                )
+
             }
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            HomeToolCard(labels[0], icons[0], actions[0], Modifier.weight(1f))
-            HomeToolCard(labels[1], icons[1], actions[1], Modifier.weight(1f))
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            HomeToolCard(labels[2], icons[2], actions[2], Modifier.weight(1f))
-            HomeToolCard(labels[3], icons[3], actions[3], Modifier.weight(1f))
-        }
+
     }
 }
 
@@ -735,22 +717,51 @@ private fun HomeToolCard(
     modifier: Modifier = Modifier
 ) {
     Card(
-        modifier = modifier.height(108.dp).clickable(onClick = onClick),
-        shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = Panel),
-        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
+        modifier = modifier
+            .height(122.dp)
+            .shadow(12.dp, RoundedCornerShape(24.dp), clip = false)
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF1B2944)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
     ) {
         Column(
-            modifier = Modifier.fillMaxSize().padding(14.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.linearGradient(
+                        listOf(Color(0xFF344B70), Color(0xFF1B2944), Color(0xFF111B30))
+                    )
+                )
+                .border(1.dp, Color(0xFF7186A8).copy(alpha = 0.55f), RoundedCornerShape(24.dp))
+                .padding(vertical = 12.dp, horizontal = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
             Box(
-                modifier = Modifier.size(64.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xFF293B59)),
+                modifier = Modifier
+                    .size(66.dp)
+                    .shadow(8.dp, RoundedCornerShape(22.dp), clip = false)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color(0xFFFFD27A), Color(0xFFFFA62B), Color(0xFFD97819))
+                        )
+                    )
+                    .border(1.dp, Color.White.copy(alpha = 0.5f), RoundedCornerShape(22.dp)),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(icon, contentDescription = label, tint = Accent, modifier = Modifier.size(36.dp))
+                Icon(icon, contentDescription = label, tint = Color(0xFF172238), modifier = Modifier.size(38.dp))
             }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                label,
+                color = Color(0xFFFFE7B0),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.ExtraBold,
+                maxLines = 1,
+                softWrap = false
+            )
         }
     }
 }
@@ -2335,36 +2346,50 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
                                 .edit().putString("clock_mode", "DIGITAL").apply()
                         }, label = { Text(appText("digital", appLanguage)) })
                     }
-                    Row(
-                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    LazyVerticalGrid(
+                        columns = GridCells.Adaptive(minSize = 76.dp),
+                        modifier = Modifier.fillMaxWidth().height(236.dp),
+                        contentPadding = PaddingValues(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        wallpaperStyles.forEach { (key, label) ->
+                        items(wallpaperStyles, key = { it.first }) { (key, label) ->
                             val active = selectedWallpaperStyle == key
                             val model = ClockModelCatalog.models.firstOrNull { it.id == key }
                                 ?: ClockModelCatalog.models.first()
                             Column(
-                                Modifier.width(58.dp).clickable {
-                                    selectedWallpaperStyle = key
-                                    context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE)
-                                        .edit().putString("wallpaper_style", key).apply()
-                                },
+                                Modifier.fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(if (active) Accent.copy(alpha = .12f) else Color(0xFF18243A))
+                                    .border(
+                                        if (active) 2.dp else 1.dp,
+                                        if (active) Accent else Color(0xFF52627D),
+                                        RoundedCornerShape(12.dp)
+                                    )
+                                    .clickable {
+                                        selectedWallpaperStyle = key
+                                        context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE)
+                                            .edit().putString("wallpaper_style", key).apply()
+                                    }
+                                    .padding(vertical = 6.dp, horizontal = 3.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(3.dp)
                             ) {
-                                Box(
-                                    Modifier.size(48.dp)
-                                        .clip(CircleShape)
-                                        .background(if (active) Accent.copy(alpha = .22f) else Color(0xFF18243A))
-                                        .border(if (active) 2.dp else 1.dp, if (active) Accent else Color(0xFF52627D), CircleShape),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    ClockStyleThumbnail(model)
-                                }
-                                Text(label.substringAfter("·").substringBefore("—").trim(),
-                                    color = if (active) Accent else Muted, fontSize = 8.sp, maxLines = 1,
-                                    softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                ClockStyleThumbnail(model)
+                                Text(
+                                    label.substringAfter("·").substringBefore("—").trim(),
+                                    color = if (active) Accent else Color.White,
+                                    fontSize = 9.sp,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    key.removePrefix("CLOCK_"),
+                                    color = Muted,
+                                    fontSize = 8.sp,
+                                    maxLines = 1
+                                )
                             }
                         }
                     }
@@ -3041,7 +3066,7 @@ private fun ConversationSideCard(
 @Composable
 private fun ToolsScreen(language: String, initialTool: Int = 0, selectedCountryCode: String = "NP") {
     val context = LocalContext.current
-    var selectedTool by rememberSaveable(initialTool) { mutableIntStateOf(initialTool.coerceIn(0, 2)) }
+    val selectedTool = initialTool.coerceIn(0, 2)
     var amount by remember { mutableStateOf("1") }
     // Keep the selected country independent from its currency code. Multiple countries
     // can share a currency, but each picker must still show the exact chosen country.
@@ -3115,33 +3140,8 @@ private fun ToolsScreen(language: String, initialTool: Int = 0, selectedCountryC
             loading = false
         }
     }
-    val toolLabels = listOf(
-        appText("direction", language),
-        appText("currency", language),
-        appText("translator", language)
-    )
-    val toolIcons = listOf(Icons.Default.Explore, Icons.Default.SwapHoriz, Icons.Default.Translate)
-
+    // Each feature opens directly from its Home app icon; no duplicate feature strip here.
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            toolLabels.forEachIndexed { index, label ->
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(if (selectedTool == index) Color(0xFF293B59) else Panel)
-                        .border(1.dp, if (selectedTool == index) Accent else Color(0xFF34435F), RoundedCornerShape(16.dp))
-                        .clickable { selectedTool = index }
-                        .padding(vertical = 13.dp, horizontal = 4.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(7.dp)
-                ) {
-                    Icon(toolIcons[index], contentDescription = label, tint = if (selectedTool == index) Accent else Muted, modifier = Modifier.size(24.dp))
-                    Text(label, color = if (selectedTool == index) Color.White else Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
-                }
-            }
-        }
-
         when (selectedTool) {
             0 -> DirectionFinderCard(language, selectedCountryCode)
             1 -> Card(
