@@ -488,8 +488,6 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
             translator.close()
         }
     }
-    val tabKeys = listOf("home", "calendar", "calculator", "clock", "tools")
-    val tabs = tabKeys.map { appText(it, appLanguage) }
     val layoutDirection = if (appLanguage == "ur" || appLanguage == "ar" || appLanguage == "fa" || appLanguage == "he") LayoutDirection.Rtl else LayoutDirection.Ltr
     CompositionLocalProvider(
         LocalDensity provides androidx.compose.ui.unit.Density(density.density, density.fontScale * appFontScale),
@@ -499,7 +497,7 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
         primary = Accent, background = Ink, surface = Panel,
         onPrimary = Ink, onBackground = Color.White, onSurface = Color.White
     )) {
-        BackHandler(enabled = settingsOpen || tabHistory.isNotBlank()) {
+        BackHandler(enabled = settingsOpen || tab != 0 || tabHistory.isNotBlank()) {
             if (settingsOpen) settingsOpen = false else goBackOneTab()
         }
         Scaffold(containerColor = Ink) { padding ->
