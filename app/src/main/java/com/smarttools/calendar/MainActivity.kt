@@ -540,7 +540,7 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
                 }
             }
         ) { padding ->
-            Column(Modifier.fillMaxSize().padding(padding).imePadding().background(Ink).then(if (tab == 0) Modifier else Modifier.verticalScroll(rememberScrollState())).padding(horizontal = if (tab == 0) 10.dp else 16.dp, vertical = if (tab == 0) 2.dp else 10.dp)) {
+            Column(Modifier.fillMaxSize().padding(padding).imePadding().background(Ink).then(if (tab == 0) Modifier else Modifier.verticalScroll(rememberScrollState())).padding(horizontal = if (tab == 0) 10.dp else 8.dp, vertical = if (tab == 0) 2.dp else 6.dp)) {
                 if (tab == 0) {
                     Row(
                         modifier = Modifier.fillMaxWidth().height(26.dp),
@@ -577,15 +577,15 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
                         onOpenTranslator = { toolsSelection = 2; navigateToTab(4) },
                         onOpenCurrency = { toolsSelection = 1; navigateToTab(4) }
                     )
-                    1 -> CalendarScreen(appLanguage, selectedCountryCode, selectedTimeZoneId)
-                    2 -> CalculatorScreen(appLanguage)
+                    1 -> FeatureScreenFrame { CalendarScreen(appLanguage, selectedCountryCode, selectedTimeZoneId) }
+                    2 -> FeatureScreenFrame { CalculatorScreen(appLanguage) }
                     3 -> ClockScreen(onSpeak, appLanguage, selectedCountryCode, selectedTimeZoneId, onTimeZoneChange = { zone ->
                         selectedTimeZoneId = zone
                         context.getSharedPreferences("smarttools_settings", android.content.Context.MODE_PRIVATE)
                             .edit().putString("selected_timezone", zone).apply()
                         ensureHourlyChimeScheduled(context)
                     })
-                    else -> ToolsScreen(appLanguage, toolsSelection, selectedCountryCode)
+                    else -> FeatureScreenFrame { ToolsScreen(appLanguage, toolsSelection, selectedCountryCode) }
                 }
             }
         }
@@ -710,6 +710,33 @@ private fun SmartToolsHomeScreen(
 
         // The live two-way interpreter is part of the home screen, not hidden behind another tab.
         TranslatorCard(language, compact = true)
+    }
+}
+
+@Composable
+private fun FeatureScreenFrame(content: @Composable () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .widthIn(max = 760.dp)
+            .shadow(16.dp, RoundedCornerShape(26.dp), clip = false)
+            .clip(RoundedCornerShape(26.dp))
+            .background(
+                Brush.linearGradient(
+                    listOf(
+                        Color(0xFFFFE7A0),
+                        Color(0xFFB8792C),
+                        Color(0xFF4B2A18),
+                        Color(0xFF21120D)
+                    )
+                )
+            )
+            .border(1.dp, Color(0xFFFFD77B), RoundedCornerShape(26.dp))
+            .padding(2.dp)
+            .background(Color(0xFF1B1010), RoundedCornerShape(24.dp))
+            .padding(2.dp)
+    ) {
+        content()
     }
 }
 
