@@ -472,9 +472,17 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
 
         val listener = object : SensorEventListener {
             override fun onSensorChanged(event: SensorEvent) {
+                // Ignore samples explicitly marked unreliable; they can cause sudden
+                // north jumps when the phone is near magnetic interference.
+                if (event.accuracy == SensorManager.SENSOR_STATUS_UNRELIABLE) {
+                    compassAccuracy = event.accuracy
+                    return
+                }
+                if (event.accuracy >= SensorManager.SENSOR_STATUS_ACCURACY_LOW) {
+                    compassAccuracy = event.accuracy
+                }
                 when (event.sensor.type) {
                     Sensor.TYPE_ROTATION_VECTOR -> {
-                        lastRotationVectorAt = SystemClock.elapsedRealtime()
                         SensorManager.getRotationMatrixFromVector(rotationMatrix, event.values)
                         val axes = screenAxes()
                         SensorManager.remapCoordinateSystem(rotationMatrix, axes.first, axes.second, remappedMatrix)
@@ -482,12 +490,12 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
                         publishHeading(Math.toDegrees(orientation[0].toDouble()).toFloat())
                     }
                     Sensor.TYPE_ACCELEROMETER -> {
-                        for (i in 0..2) gravity[i] = gravity[i] * 0.82f + event.values[i] * 0.18f
+                        for (i in 0..2) gravity[i] = gravity[i] * 0.88f + event.values[i] * 0.12f
                         hasGravity = true
                         updateFallbackHeading()
                     }
                     Sensor.TYPE_MAGNETIC_FIELD -> {
-                        for (i in 0..2) magnetic[i] = magnetic[i] * 0.82f + event.values[i] * 0.18f
+                        for (i in 0..2) magnetic[i] = magnetic[i] * 0.88f + event.values[i] * 0.12f
                         hasMagnetic = true
                         updateFallbackHeading()
                     }
@@ -495,8 +503,10 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
             }
 
             private fun updateFallbackHeading() {
-                if ((rotationVector == null || SystemClock.elapsedRealtime() - lastRotationVectorAt > 1500L) &&
-                    hasGravity && hasMagnetic &&
+                // The fallback is used only on devices without a rotation-vector sensor.
+                // Never switch between two live heading streams: that creates apparent
+                // direction reversals on devices with intermittent rotation-vector updates.
+                if (rotationVector == null && hasGravity && hasMagnetic &&
                     SensorManager.getRotationMatrix(rotationMatrix, null, gravity, magnetic)
                 ) {
                     val axes = screenAxes()
@@ -507,19 +517,30 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
             }
 
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {
-                compassAccuracy = accuracy
+                if (sensor?.type == Sensor.TYPE_ROTATION_VECTOR ||
+                    (rotationVector == null && sensor?.type == Sensor.TYPE_MAGNETIC_FIELD)
+                ) {
+                    compassAccuracy = accuracy
+                }
             }
         }
 
         var sensorsRegistered = false
         fun registerSensors() {
             if (sensorsRegistered) return
-            // Register both paths: some devices expose a rotation-vector sensor but do not
-            // deliver reliable updates. Accelerometer + magnetometer remain the live fallback.
-            var registered = false
-            rotationVector?.let { registered = manager.registerListener(listener, it, SensorManager.SENSOR_DELAY_GAME) || registered }
-            accelerometer?.let { registered = manager.registerListener(listener, it, SensorManager.SENSOR_DELAY_GAME) || registered }
-            magnetometer?.let { registered = manager.registerListener(listener, it, SensorManager.SENSOR_DELAY_GAME) || registered }
+            // Use exactly one heading source. Rotation vector is preferred; the
+            // accelerometer + magnetometer pair is registered only when it is absent.
+            val registered = if (rotationVector != null) {
+                manager.registerListener(listener, rotationVector, SensorManager.SENSOR_DELAY_UI)
+            } else {
+                val gravityRegistered = accelerometer?.let {
+                    manager.registerListener(listener, it, SensorManager.SENSOR_DELAY_UI)
+                } ?: false
+                val magneticRegistered = magnetometer?.let {
+                    manager.registerListener(listener, it, SensorManager.SENSOR_DELAY_UI)
+                } ?: false
+                gravityRegistered && magneticRegistered
+            }
             sensorsRegistered = registered
             compassAvailable = registered
         }
