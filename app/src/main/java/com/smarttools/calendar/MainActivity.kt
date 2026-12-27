@@ -541,23 +541,32 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
             }
         ) { padding ->
             Column(Modifier.fillMaxSize().padding(padding).imePadding().background(Ink).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().height(58.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    IconButton(onClick = { if (tab != 0) goBackOneTab() else Unit }) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = appText("ui_back", appLanguage), tint = Color(0xFFFFC66B), modifier = Modifier.size(30.dp))
+                if (tab == 0) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().height(38.dp),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(onClick = { settingsOpen = true }) {
+                            Icon(Icons.Default.Settings, contentDescription = appText("settings", appLanguage), tint = Color(0xFFFFC66B), modifier = Modifier.size(26.dp))
+                        }
                     }
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                        Text("SMART TOOLS", color = Color(0xFFFFD27A), fontSize = 21.sp, fontWeight = FontWeight.Black, letterSpacing = 1.4.sp)
-                        Text("स्मार्ट टूल्स", color = Color(0xFFE6B66A), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    }
-                    IconButton(onClick = { settingsOpen = true }) {
-                        Icon(Icons.Default.Settings, contentDescription = appText("settings", appLanguage), tint = Color(0xFFFFC66B), modifier = Modifier.size(29.dp))
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        IconButton(onClick = { goBackOneTab() }) {
+                            Icon(Icons.Default.ArrowBack, contentDescription = appText("ui_back", appLanguage), tint = Color(0xFFFFC66B), modifier = Modifier.size(28.dp))
+                        }
+                        Text("SMART TOOLS", color = Color(0xFFFFD27A), fontSize = 18.sp, fontWeight = FontWeight.Black, letterSpacing = 1.1.sp)
+                        IconButton(onClick = { settingsOpen = true }) {
+                            Icon(Icons.Default.Settings, contentDescription = appText("settings", appLanguage), tint = Color(0xFFFFC66B), modifier = Modifier.size(27.dp))
+                        }
                     }
                 }
-                Spacer(Modifier.height(8.dp))
+                if (tab != 0) Spacer(Modifier.height(6.dp))
                 when (tab) {
                     0 -> SmartToolsHomeScreen(
                         language = appLanguage,
@@ -637,7 +646,7 @@ private fun SmartToolsHomeScreen(
     val watchLabel = if (language == "hi") "3D स्मार्ट घड़ी" else "3D Smart Clock"
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(18.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         // Reference-inspired clock stage: luminous mechanical clock above a richly colored panel.
         Card(
@@ -658,20 +667,20 @@ private fun SmartToolsHomeScreen(
                         Brush.linearGradient(listOf(Color(0xFFFFE8AE), Color(0xFF9E573C), Color(0xFFFFD27A))),
                         RoundedCornerShape(30.dp)
                     )
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                    .padding(horizontal = 9.dp, vertical = 7.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 Text(
                     watchLabel,
                     color = Color(0xFFFFD989),
-                    fontSize = 18.sp,
+                    fontSize = 14.sp,
                     fontWeight = FontWeight.ExtraBold
                 )
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(224.dp)
+                        .height(142.dp)
                         .clip(RoundedCornerShape(24.dp))
                         .background(
                             Brush.radialGradient(
@@ -686,21 +695,21 @@ private fun SmartToolsHomeScreen(
                 ) {
                     MechanicalClock3DPreview(
                         spec = watchSpec,
-                        modifier = Modifier.fillMaxSize().padding(8.dp)
+                        modifier = Modifier.fillMaxSize().padding(5.dp)
                     )
                     Text(
                         if (language == "hi") "घड़ी बदलने के लिए टैप करें" else "Tap to customize",
                         color = Color(0xFFFFE2A0),
-                        fontSize = 12.sp,
+                        fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
-                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 7.dp)
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp)
                     )
                 }
             }
         }
 
         // The live two-way interpreter is part of the home screen, not hidden behind another tab.
-        TranslatorCard(language)
+        TranslatorCard(language, compact = true)
     }
 }
 
@@ -2695,7 +2704,7 @@ private val supportedTranslationLanguages = translationLanguages.filter {
     it.code in TranslateLanguage.getAllLanguages()
 }
 @Composable
-private fun TranslatorCard(language: String) {
+private fun TranslatorCard(language: String, compact: Boolean = false) {
     var sourceCode by remember { mutableStateOf("en") }
     var targetCode by remember { mutableStateOf("hi") }
     var sourceText by remember { mutableStateOf("") }
@@ -2908,16 +2917,16 @@ private fun TranslatorCard(language: String) {
             Modifier.fillMaxWidth()
                 .background(Brush.linearGradient(listOf(Color(0xFF51403A), Color(0xFF281B20), Color(0xFF160F16))))
                 .border(2.dp, Brush.linearGradient(listOf(Color(0xFFFFE7A8), Color(0xFF9A593D), Color(0xFFFFD27A))), RoundedCornerShape(24.dp))
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(if (compact) 8.dp else 14.dp),
+            verticalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 12.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(appText("conversation_title", language), color = Accent, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, letterSpacing = 1.sp)
+                    Text(appText("conversation_title", language), color = Accent, fontWeight = FontWeight.ExtraBold, fontSize = if (compact) 13.sp else 17.sp, letterSpacing = 1.sp)
                 }
-                Icon(Icons.Default.Translate, contentDescription = null, tint = Accent, modifier = Modifier.size(30.dp))
+                Icon(Icons.Default.Translate, contentDescription = null, tint = Accent, modifier = Modifier.size(if (compact) 22.dp else 30.dp))
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 8.dp)) {
                 FilterChip(selected = conversationMode, onClick = { conversationMode = true }, enabled = !busy && !listening, label = { Text(appText("conversation_mode", language)) })
                 FilterChip(selected = !conversationMode, onClick = { conversationMode = false }, enabled = !busy && !listening, label = { Text(appText("single_mode", language)) })
                 Spacer(Modifier.weight(1f))
@@ -2934,7 +2943,7 @@ private fun TranslatorCard(language: String) {
                     targetOutputLanguage = sourceCode
                 }) { Icon(Icons.Default.SwapHoriz, contentDescription = appText("swap", language), tint = Accent) }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 8.dp)) {
                 LanguagePicker(appText("person_a", language), sourceCode, Modifier.weight(1f), language, enabled = !busy && !listening) { sourceCode = it; sourceOutput = "" }
                 LanguagePicker(appText("person_b", language), targetCode, Modifier.weight(1f), language, enabled = !busy && !listening) { targetCode = it; targetOutput = "" }
             }
