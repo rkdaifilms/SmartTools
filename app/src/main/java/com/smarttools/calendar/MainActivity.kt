@@ -394,6 +394,8 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
     var tab by rememberSaveable {
         mutableIntStateOf(navigationPrefs.getInt("last_tab", 0).coerceIn(0, 4))
     }
+    // Each feature opens at its own top; do not inherit another tab scroll offset.
+    val featureScrollState = remember(tab) { androidx.compose.foundation.ScrollState(0) }
     var tabHistory by rememberSaveable {
         mutableStateOf(navigationPrefs.getString("tab_history", "") ?: "")
     }
@@ -541,7 +543,7 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
                 }
             }
         ) { padding ->
-            Column(Modifier.fillMaxWidth().then(if (tab == 2) Modifier else Modifier.verticalScroll(rememberScrollState())).padding(padding).imePadding().background(Ink).padding(horizontal = if (tab == 0) 10.dp else 8.dp, vertical = if (tab == 0) 2.dp else 4.dp)) {
+            Column(Modifier.fillMaxWidth().then(if (tab == 2) Modifier else Modifier.verticalScroll(featureScrollState)).padding(padding).imePadding().background(Ink).padding(horizontal = if (tab == 0) 10.dp else 8.dp, vertical = if (tab == 0) 2.dp else 4.dp)) {
                 if (tab == 0) {
                     Row(
                         modifier = Modifier.fillMaxWidth().height(26.dp),
