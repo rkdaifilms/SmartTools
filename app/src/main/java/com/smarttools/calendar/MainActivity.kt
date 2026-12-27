@@ -540,7 +540,7 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
                 }
             }
         ) { padding ->
-            Column(Modifier.fillMaxWidth().then(if (tab == 0) Modifier.fillMaxHeight() else Modifier.verticalScroll(rememberScrollState())).padding(padding).imePadding().background(Ink).padding(horizontal = if (tab == 0) 10.dp else 8.dp, vertical = if (tab == 0) 2.dp else 4.dp)) {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(padding).imePadding().background(Ink).padding(horizontal = if (tab == 0) 10.dp else 8.dp, vertical = if (tab == 0) 2.dp else 4.dp)) {
                 if (tab == 0) {
                     Row(
                         modifier = Modifier.fillMaxWidth().height(26.dp),
@@ -709,7 +709,7 @@ private fun SmartToolsHomeScreen(
         }
 
         // The live two-way interpreter is part of the home screen, not hidden behind another tab.
-        TranslatorCard(language, compact = true)
+        TranslatorCard(language, compact = false)
     }
 }
 
@@ -1602,7 +1602,7 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
         onDispose { calendarPreferences.unregisterOnSharedPreferenceChangeListener(listener) }
     }
     var calendarSystemMenu by remember { mutableStateOf(false) }
-    var showCalendarDetails by rememberSaveable { mutableStateOf(false) }
+    var showCalendarDetails by rememberSaveable { mutableStateOf(true) }
     var countries by remember {
         mutableStateOf(Locale.getISOCountries().mapNotNull { code ->
             val name = Locale("", code).getDisplayCountry(calendarLocale)
