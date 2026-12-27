@@ -22,6 +22,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
@@ -1678,7 +1679,33 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
         fontWeight = FontWeight.ExtraBold
     )
     Card(
-        modifier = Modifier.fillMaxWidth().wrapContentHeight(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .wrapContentHeight()
+            .pointerInput(calendarMonth.firstDate, calendarSystem) {
+                var horizontalDistance = 0f
+                detectHorizontalDragGestures(
+                    onHorizontalDrag = { change, dragAmount ->
+                        horizontalDistance += dragAmount
+                        change.consume()
+                    },
+                    onDragEnd = {
+                        if (horizontalDistance > 70f) {
+                            val previous = if (calendarSystem == "nepali") shiftNepaliCalendarMonth(calendarMonth.firstDate, -1)
+                                else shiftCalendarMonth(calendarMonth.firstDate, calendarSystem, calendarLocale, countryCode, -1)
+                            monthAnchorDate = previous
+                            selectedDate = previous
+                        } else if (horizontalDistance < -70f) {
+                            val next = if (calendarSystem == "nepali") shiftNepaliCalendarMonth(calendarMonth.firstDate, 1)
+                                else shiftCalendarMonth(calendarMonth.firstDate, calendarSystem, calendarLocale, countryCode, 1)
+                            monthAnchorDate = next
+                            selectedDate = next
+                        }
+                        horizontalDistance = 0f
+                    },
+                    onDragCancel = { horizontalDistance = 0f }
+                )
+            },
         colors = CardDefaults.cardColors(containerColor = Panel),
         shape = RoundedCornerShape(24.dp)
     ) {
@@ -1908,7 +1935,14 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
     }
     if (showCalendarDetails) {
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
-            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 280.dp)
+                    .verticalScroll(rememberScrollState())
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 if (festivalItems.isEmpty()) {
                     Text(calendarStatusText("none", appLanguage), color = Muted, fontSize = 12.sp)
                 } else {
