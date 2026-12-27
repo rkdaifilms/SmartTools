@@ -217,17 +217,19 @@ private object GlobalPlaceSearchPolicy {
     }
 }
 
-private suspend fun searchWorldwidePlaces(query: String, language: String): List<PlacePoint> = withContext(Dispatchers.IO) {
+private suspend fun searchWorldwidePlaces(query: String, language: String, countryCode: String): List<PlacePoint> = withContext(Dispatchers.IO) {
     val normalizedQuery = query.trim().replace(Regex("\\s+"), " ")
     if (normalizedQuery.isBlank()) return@withContext emptyList()
-    val cacheKey = normalizedQuery.lowercase(Locale.ROOT) + "|" + language.lowercase(Locale.ROOT)
+    val normalizedCountry = countryCode.trim().uppercase(Locale.ROOT)
+    val cacheKey = normalizedQuery.lowercase(Locale.ROOT) + "|" + language.lowercase(Locale.ROOT) + "|" + normalizedCountry
     GlobalPlaceSearchPolicy.getCached(cacheKey)?.let { return@withContext it }
     GlobalPlaceSearchPolicy.withRequestSlot {
         GlobalPlaceSearchPolicy.getCached(cacheKey)?.let { return@withRequestSlot it }
         val q = URLEncoder.encode(normalizedQuery, "UTF-8")
         val lang = URLEncoder.encode(language.ifBlank { "en" }, "UTF-8")
         val url = URL("https://nominatim.openstreetmap.org/search?q=" + q +
-            "&format=jsonv2&addressdetails=1&namedetails=1&limit=20&dedupe=1&accept-language=" + lang)
+            "&format=jsonv2&addressdetails=1&namedetails=1&limit=20&dedupe=1&countrycodes=" +
+            URLEncoder.encode(normalizedCountry.lowercase(Locale.ROOT), "UTF-8") + "&accept-language=" + lang)
         val connection = (url.openConnection() as HttpURLConnection)
         connection.requestMethod = "GET"
         connection.connectTimeout = 7000
@@ -283,6 +285,8 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
     var trackingEnabled by remember { mutableStateOf(hasLocationPermission) }
     var locationStatus by remember { mutableStateOf(appText("location_wait", language)) }
     var destination by remember { mutableStateOf<PlacePoint?>(null) }
+    // North mode always points to geographic north; destination mode points to the selected place. Both modes share the same live sensor heading.
+    var compassMode by remember { mutableStateOf("north") }
     var onlineResults by remember { mutableStateOf(emptyList<PlacePoint>()) }
     var offlineCities by remember { mutableStateOf(emptyList<OfflineCity>()) }
     LaunchedEffect(context, selectedCountryCode) {
@@ -338,9 +342,26 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
 
     DisposableEffect(context, hasLocationPermission, trackingEnabled, locationRefreshToken) {
         val locationManager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        fun acceptLocationFix(candidate: Location): Boolean {
+            // Do not let a poor network fix repeatedly replace a precise GPS fix.
+            if (!candidate.latitude.isFinite() || !candidate.longitude.isFinite() ||
+                candidate.latitude !in -90.0..90.0 || candidate.longitude !in -180.0..180.0 ||
+                !candidate.accuracy.isFinite() || candidate.accuracy > 100f ||
+                !isLocationFixFresh(candidate.time, System.currentTimeMillis())
+            ) return false
+            val previous = currentLocation
+            if (previous != null && isLocationFixFresh(previous.time, System.currentTimeMillis())) {
+                val isOlder = candidate.time < previous.time
+                val muchLessAccurate = candidate.accuracy > previous.accuracy * 1.5f &&
+                    candidate.time - previous.time < 10_000L
+                if (isOlder || muchLessAccurate) return false
+            }
+            currentLocation = candidate
+            return true
+        }
         val listener = object : LocationListener {
             override fun onLocationChanged(location: Location) {
-                currentLocation = location
+                if (!acceptLocationFix(location)) return
                 val source = if (location.provider == LocationManager.GPS_PROVIDER) "GPS" else "अन्य Location provider"
                 locationStatus = when {
                     location.accuracy > 50f -> appText("gps_source_weak", language).replace("{source}", source).replace("{accuracy}", location.accuracy.toInt().toString())
@@ -358,21 +379,23 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
                     val allowedProviders = buildList {
                         if (fineGranted && LocationManager.GPS_PROVIDER in enabledProviders) add(LocationManager.GPS_PROVIDER)
                         if ((fineGranted || coarseGranted) && LocationManager.NETWORK_PROVIDER in enabledProviders) add(LocationManager.NETWORK_PROVIDER)
+                        // Android 12+ may expose the fused provider even when GPS is weak or indoors.
+                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S &&
+                            (fineGranted || coarseGranted) &&
+                            LocationManager.FUSED_PROVIDER in enabledProviders
+                        ) add(LocationManager.FUSED_PROVIDER)
                     }
                     allowedProviders.forEach { provider ->
                         runCatching {
                             locationManager.getLastKnownLocation(provider)?.let { cached ->
-                                val latestFix = currentLocation
-                                if (latestFix == null || cached.time > latestFix.time) currentLocation = cached
+                                acceptLocationFix(cached)
                             }
                             // Keep receiving fixes even when the phone is stationary.
                             locationManager.requestLocationUpdates(provider, 2000L, 0f, listener)
                             // Actively request a fresh one-shot location on Android 11+.
                             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
                                 locationManager.getCurrentLocation(provider, null, context.mainExecutor) { fresh ->
-                                    val previous = currentLocation
-                                    if (fresh != null && (previous == null || fresh.time >= previous.time)) {
-                                        currentLocation = fresh
+                                    if (fresh != null && acceptLocationFix(fresh)) {
                                         val source = if (fresh.provider == LocationManager.GPS_PROVIDER) "GPS" else "Network"
                                         locationStatus = appText("gps_source_good", language)
                                             .replace("{source}", source)
@@ -414,6 +437,7 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
         // Keep the smoothing accumulator inside this sensor registration. Reading Compose
         // state from this long-lived listener would capture the initial value forever.
         var smoothedAzimuth = azimuth
+        var hasHeadingSample = false
         var lastRotationVectorAt = 0L
         var hasGravity = false
         var hasMagnetic = false
@@ -424,8 +448,16 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
         fun publishHeading(rawAzimuth: Float) {
             if (!rawAzimuth.isFinite()) return
             val target = ((rawAzimuth % 360f) + 360f) % 360f
+            if (!hasHeadingSample) {
+                smoothedAzimuth = target
+                hasHeadingSample = true
+                azimuth = target
+                return
+            }
+            // Circular low-pass filtering avoids jitter at 0°/360° without slowing real turns excessively.
             val delta = ((target - smoothedAzimuth + 540f) % 360f) - 180f
-            smoothedAzimuth = (smoothedAzimuth + delta * 0.35f + 360f) % 360f
+            if (abs(delta) < 0.8f) return
+            smoothedAzimuth = (smoothedAzimuth + delta * 0.16f + 360f) % 360f
             azimuth = smoothedAzimuth
         }
 
@@ -442,9 +474,17 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
 
         val listener = object : SensorEventListener {
             override fun onSensorChanged(event: SensorEvent) {
+                // Ignore samples explicitly marked unreliable; they can cause sudden
+                // north jumps when the phone is near magnetic interference.
+                if (event.accuracy == SensorManager.SENSOR_STATUS_UNRELIABLE) {
+                    compassAccuracy = event.accuracy
+                    return
+                }
+                if (event.accuracy >= SensorManager.SENSOR_STATUS_ACCURACY_LOW) {
+                    compassAccuracy = event.accuracy
+                }
                 when (event.sensor.type) {
                     Sensor.TYPE_ROTATION_VECTOR -> {
-                        lastRotationVectorAt = SystemClock.elapsedRealtime()
                         SensorManager.getRotationMatrixFromVector(rotationMatrix, event.values)
                         val axes = screenAxes()
                         SensorManager.remapCoordinateSystem(rotationMatrix, axes.first, axes.second, remappedMatrix)
@@ -452,12 +492,12 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
                         publishHeading(Math.toDegrees(orientation[0].toDouble()).toFloat())
                     }
                     Sensor.TYPE_ACCELEROMETER -> {
-                        for (i in 0..2) gravity[i] = gravity[i] * 0.82f + event.values[i] * 0.18f
+                        for (i in 0..2) gravity[i] = gravity[i] * 0.88f + event.values[i] * 0.12f
                         hasGravity = true
                         updateFallbackHeading()
                     }
                     Sensor.TYPE_MAGNETIC_FIELD -> {
-                        for (i in 0..2) magnetic[i] = magnetic[i] * 0.82f + event.values[i] * 0.18f
+                        for (i in 0..2) magnetic[i] = magnetic[i] * 0.88f + event.values[i] * 0.12f
                         hasMagnetic = true
                         updateFallbackHeading()
                     }
@@ -465,8 +505,10 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
             }
 
             private fun updateFallbackHeading() {
-                if ((rotationVector == null || SystemClock.elapsedRealtime() - lastRotationVectorAt > 1500L) &&
-                    hasGravity && hasMagnetic &&
+                // The fallback is used only on devices without a rotation-vector sensor.
+                // Never switch between two live heading streams: that creates apparent
+                // direction reversals on devices with intermittent rotation-vector updates.
+                if (rotationVector == null && hasGravity && hasMagnetic &&
                     SensorManager.getRotationMatrix(rotationMatrix, null, gravity, magnetic)
                 ) {
                     val axes = screenAxes()
@@ -477,22 +519,41 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
             }
 
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {
-                compassAccuracy = accuracy
+                if (sensor?.type == Sensor.TYPE_ROTATION_VECTOR ||
+                    (rotationVector == null && sensor?.type == Sensor.TYPE_MAGNETIC_FIELD)
+                ) {
+                    compassAccuracy = accuracy
+                }
             }
         }
 
+        var sensorsRegistered = false
         fun registerSensors() {
-            // Register both paths: some devices expose a rotation-vector sensor but do not
-            // deliver reliable updates. Accelerometer + magnetometer remain the live fallback.
-            rotationVector?.let { manager.registerListener(listener, it, SensorManager.SENSOR_DELAY_GAME) }
-            accelerometer?.let { manager.registerListener(listener, it, SensorManager.SENSOR_DELAY_GAME) }
-            magnetometer?.let { manager.registerListener(listener, it, SensorManager.SENSOR_DELAY_GAME) }
+            if (sensorsRegistered) return
+            // Use exactly one heading source. Rotation vector is preferred; the
+            // accelerometer + magnetometer pair is registered only when it is absent.
+            val registered = if (rotationVector != null) {
+                manager.registerListener(listener, rotationVector, SensorManager.SENSOR_DELAY_UI)
+            } else {
+                val gravityRegistered = accelerometer?.let {
+                    manager.registerListener(listener, it, SensorManager.SENSOR_DELAY_UI)
+                } ?: false
+                val magneticRegistered = magnetometer?.let {
+                    manager.registerListener(listener, it, SensorManager.SENSOR_DELAY_UI)
+                } ?: false
+                gravityRegistered && magneticRegistered
+            }
+            sensorsRegistered = registered
+            compassAvailable = registered
         }
 
         val lifecycleObserver = androidx.lifecycle.LifecycleEventObserver { _, event ->
             when (event) {
                 androidx.lifecycle.Lifecycle.Event.ON_RESUME -> registerSensors()
-                androidx.lifecycle.Lifecycle.Event.ON_PAUSE -> manager.unregisterListener(listener)
+                androidx.lifecycle.Lifecycle.Event.ON_PAUSE -> {
+                    manager.unregisterListener(listener)
+                    sensorsRegistered = false
+                }
                 else -> Unit
             }
         }
@@ -503,6 +564,7 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(lifecycleObserver)
             manager.unregisterListener(listener)
+            sensorsRegistered = false
         }
     }
 
@@ -570,10 +632,10 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
     // Without a usable location fix, the sensor reports magnetic north, not true north.
     val northReference = if (hasTrueNorthReference) "True North" else "Magnetic North"
     // Cardinal abbreviations are language-neutral and avoid showing Hindi labels in other locales.
-    val directionName = bearing?.let { compassPoint(it) }
+    val directionName = if (compassMode == "destination" && bearing != null) compassPoint(bearing) else phoneDirection
     var compassRotationTarget by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(bearing, displayedHeading, relativeArrow) {
-        val requested = if (bearing != null) relativeArrow else -displayedHeading
+    LaunchedEffect(compassMode, bearing, displayedHeading, relativeArrow) {
+        val requested = if (compassMode == "destination" && bearing != null) relativeArrow else -displayedHeading
         val shortestDelta = ((requested - compassRotationTarget + 540f) % 360f) - 180f
         compassRotationTarget += shortestDelta
     }
@@ -602,6 +664,7 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
                         TextButton(
                             onClick = {
                                 destination = PlacePoint(saved.name, saved.country, saved.latitude, saved.longitude, saved.displayAddress)
+                                compassMode = "destination"
                                 searchStatus = appText("saved_place_selected", language)
                             },
                             modifier = Modifier.weight(1f)
@@ -679,7 +742,7 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
                 placeSearchJob = scope.launch {
                     try {
                         val results = try {
-                            searchWorldwidePlaces(searchTerm, language)
+                            searchWorldwidePlaces(searchTerm, language, selectedCountryCode)
                         } catch (cancelled: kotlinx.coroutines.CancellationException) {
                             throw cancelled
                         } catch (_: Exception) {
@@ -691,6 +754,7 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
                                 runCatching {
                                     Geocoder(context, Locale.forLanguageTag(language)).getFromLocationName(searchTerm, 20).orEmpty()
                                         .filter { it.latitude.isFinite() && it.longitude.isFinite() }
+                                        .filter { it.countryCode.equals(selectedCountryCode, ignoreCase = true) }
                                         .map { address ->
                                             PlacePoint(address.featureName?.takeIf { it.isNotBlank() } ?: searchTerm,
                                                 address.countryName ?: "Unknown country", address.latitude, address.longitude,
@@ -703,6 +767,7 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
                         if (requestId == searchRequestId && query.trim().replace(Regex("\\s+"), " ") == searchTerm) {
                             onlineResults = resolved
                             destination = if (resolved.size == 1) resolved.first() else null
+                            if (resolved.size == 1) compassMode = "destination"
                             searchStatus = when {
                                 resolved.isEmpty() -> when (language) {
                                     "hi" -> "जगह नहीं मिली। शहर के साथ राज्य या देश का नाम भी लिखकर खोजें।"
@@ -747,6 +812,7 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
             onlineResults.forEach { place ->
                 TextButton(onClick = {
                     destination = place
+                    compassMode = "destination"
                     query = place.name
                     searchStatus = appText("destination_compass", language)
                 }, modifier = Modifier.fillMaxWidth()) {
@@ -758,13 +824,34 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
                 }
             }
             filtered.take(6).forEach { place ->
-                TextButton(onClick = { destination = place; query = place.name; searchStatus = appText("offline_place_selected", language).replace("{place}", "${place.name}, ${place.country}") }, modifier = Modifier.fillMaxWidth()) {
+                TextButton(onClick = { destination = place; compassMode = "destination"; query = place.name; searchStatus = appText("offline_place_selected", language).replace("{place}", "${place.name}, ${place.country}") }, modifier = Modifier.fillMaxWidth()) {
                     Text("${place.name}, ${place.country}", color = if (destination == place) WorldGold else Color.White)
                     Spacer(Modifier.weight(1f))
                     if (destination == place) Text(appText("selected", language), color = WorldGold, fontSize = 10.sp)
                 }
             }
             Text(searchStatus, color = WorldMuted, fontSize = 11.sp, softWrap = true)
+            // Explicitly separate the two compass jobs: geographic north or a selected destination.
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (compassMode == "north") {
+                    Button(onClick = { compassMode = "north" }, modifier = Modifier.weight(1f)) {
+                        Text(if (language == "hi") "उत्तर दिशा" else if (language == "ne") "उत्तर दिशा" else "North")
+                    }
+                } else {
+                    OutlinedButton(onClick = { compassMode = "north" }, modifier = Modifier.weight(1f)) {
+                        Text(if (language == "hi") "उत्तर दिशा" else if (language == "ne") "उत्तर दिशा" else "North")
+                    }
+                }
+                if (compassMode == "destination") {
+                    Button(onClick = { compassMode = "destination" }, enabled = destination != null, modifier = Modifier.weight(1f)) {
+                        Text(if (language == "hi") "चुनी जगह" else if (language == "ne") "छानिएको स्थान" else "Destination")
+                    }
+                } else {
+                    OutlinedButton(onClick = { if (destination != null) compassMode = "destination" }, enabled = destination != null, modifier = Modifier.weight(1f)) {
+                        Text(if (language == "hi") "चुनी जगह" else if (language == "ne") "छानिएको स्थान" else "Destination")
+                    }
+                }
+            }
             // Always-visible compass: it works from the phone sensor even without GPS or a selected destination.
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Box(Modifier.size(112.dp).background(WorldInk, RoundedCornerShape(56.dp)), contentAlignment = Alignment.Center) {
@@ -780,8 +867,8 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
                     )
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text(directionName ?: phoneDirection, color = WorldGold, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 2)
-                    Text("Phone: $phoneDirection · ${displayedHeading.toInt()}° · $northReference", color = Color(0xFF9FE3FF), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text(if (compassMode == "destination" && destination != null) (directionName ?: phoneDirection) else phoneDirection, color = WorldGold, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+                    Text(if (compassMode == "north") "North: ${compassPoint(displayedHeading)} · Phone: $phoneDirection · ${displayedHeading.toInt()}° · $northReference" else "Target: ${destination?.name ?: "—"} · Phone: $phoneDirection · ${displayedHeading.toInt()}° · $northReference", color = Color(0xFF9FE3FF), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     if (compassAccuracy == SensorManager.SENSOR_STATUS_UNRELIABLE || compassAccuracy == SensorManager.SENSOR_STATUS_ACCURACY_LOW) {
                         Text(if (language == "hi") "दिशा की सटीकता कम है—फोन को धीरे-धीरे 8 की आकृति में घुमाकर कैलिब्रेट करें।" else "Low sensor accuracy — slowly move the phone in a figure-eight to calibrate.", color = WorldGold, fontSize = 11.sp)
                     }
