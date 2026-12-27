@@ -1,7 +1,7 @@
 name: Android Debug APK
 on:
   push:
-    branches: [ main, fix/smarttools-country-clock-designs, 'release/**' ]
+    branches: [ main, fix/smarttools-country-clock-designs, 'fix/**', 'release/**' ]
   pull_request:
     branches: [ main, 'release/**' ]
   workflow_dispatch:
