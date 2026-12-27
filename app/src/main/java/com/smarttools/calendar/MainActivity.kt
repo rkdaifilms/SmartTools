@@ -1669,7 +1669,19 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
     }
     val showAlternateDates = calendarPreferences.getBoolean("calendar_show_alternate", true)
     val showHolidayMarkers = calendarPreferences.getBoolean("calendar_show_holiday_markers", true)
-    Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(24.dp)) {
+    // Keep the primary month calendar unmistakably separate from the holiday list.
+    Text(
+        if (appLanguage == "hi") "मुख्य कैलेंडर" else if (appLanguage == "ne") "मुख्य पात्रो" else "MAIN CALENDAR",
+        modifier = Modifier.fillMaxWidth().padding(start = 4.dp, top = 8.dp, bottom = 4.dp),
+        color = Accent,
+        fontSize = 15.sp,
+        fontWeight = FontWeight.ExtraBold
+    )
+    Card(
+        modifier = Modifier.fillMaxWidth().wrapContentHeight(),
+        colors = CardDefaults.cardColors(containerColor = Panel),
+        shape = RoundedCornerShape(24.dp)
+    ) {
         Column(Modifier.padding(16.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(appText("calendar_system", appLanguage), color = Muted, fontSize = 11.sp, modifier = Modifier.weight(1f))
@@ -1874,6 +1886,13 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
             }
         }
     }
+    Text(
+        if (appLanguage == "hi") "छुट्टियाँ और त्योहार" else if (appLanguage == "ne") "बिदा र चाडपर्व" else "HOLIDAYS & FESTIVALS",
+        modifier = Modifier.fillMaxWidth().padding(start = 4.dp, top = 8.dp),
+        color = Accent,
+        fontSize = 14.sp,
+        fontWeight = FontWeight.ExtraBold
+    )
     TextButton(
         onClick = { showCalendarDetails = !showCalendarDetails },
         modifier = Modifier.fillMaxWidth(),
