@@ -500,54 +500,7 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
         BackHandler(enabled = settingsOpen || tab != 0 || tabHistory.isNotBlank()) {
             if (settingsOpen) settingsOpen = false else goBackOneTab()
         }
-        Scaffold(
-            containerColor = Ink,
-            bottomBar = {
-                NavigationBar(
-                    containerColor = Color(0xFF160D10),
-                    tonalElevation = 0.dp
-                ) {
-                    val navLabels = listOf("Calendar", "Calculator", "Compass", "Translator", "Currency")
-                    val navIcons = listOf(
-                        Icons.Default.CalendarMonth,
-                        Icons.Default.Calculate,
-                        Icons.Default.Explore,
-                        Icons.Default.Translate,
-                        Icons.Default.CurrencyExchange
-                    )
-                    navLabels.forEachIndexed { index, label ->
-                        val selected = when (index) {
-                            0 -> tab == 1
-                            1 -> tab == 2
-                            2 -> tab == 4 && toolsSelection == 0
-                            3 -> tab == 4 && toolsSelection == 2
-                            else -> tab == 4 && toolsSelection == 1
-                        }
-                        NavigationBarItem(
-                            selected = selected,
-                            onClick = {
-                                when (index) {
-                                    0 -> navigateToTab(1)
-                                    1 -> navigateToTab(2)
-                                    2 -> { toolsSelection = 0; navigateToTab(4) }
-                                    3 -> { toolsSelection = 2; navigateToTab(4) }
-                                    4 -> { toolsSelection = 1; navigateToTab(4) }
-                                }
-                            },
-                            icon = { Icon(navIcons[index], contentDescription = label, modifier = Modifier.size(25.dp)) },
-                            label = { Text(label, maxLines = 1, fontSize = 9.sp, fontWeight = FontWeight.Bold) },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = Color(0xFFFFD27A),
-                                selectedTextColor = Color(0xFFFFD27A),
-                                indicatorColor = Color(0xFF5B281F),
-                                unselectedIconColor = Color(0xFFC4A77A),
-                                unselectedTextColor = Color(0xFFC4A77A)
-                            )
-                        )
-                    }
-                }
-            }
-        ) { padding ->
+        Scaffold(containerColor = Ink) { padding ->
             Column(Modifier.fillMaxSize().padding(padding).imePadding().background(Ink).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth().height(58.dp),
@@ -687,7 +640,11 @@ private fun SmartToolsHomeScreen(
                         .fillMaxWidth()
                         .height(218.dp)
                         .clip(RoundedCornerShape(22.dp))
-                        .background(Color(0xFF0B1322))
+                        .background(
+                            Brush.radialGradient(
+                                colors = listOf(Color(0xFF5B3150), Color(0xFF203E5C), Color(0xFF10243B), Color(0xFF080D18))
+                            )
+                        )
                         .clickable(onClick = onOpenClock)
                 ) {
                     MechanicalClock3DPreview(
