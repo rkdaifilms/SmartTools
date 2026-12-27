@@ -285,7 +285,7 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
     var trackingEnabled by remember { mutableStateOf(hasLocationPermission) }
     var locationStatus by remember { mutableStateOf(appText("location_wait", language)) }
     var destination by remember { mutableStateOf<PlacePoint?>(null) }
-    // North mode always points to geographic north; destination mode points to the selected place.
+    // North mode always points to geographic north; destination mode points to the selected place. Both modes share the same live sensor heading.
     var compassMode by remember { mutableStateOf("north") }
     var onlineResults by remember { mutableStateOf(emptyList<PlacePoint>()) }
     var offlineCities by remember { mutableStateOf(emptyList<OfflineCity>()) }
