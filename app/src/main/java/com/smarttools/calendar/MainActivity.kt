@@ -2903,8 +2903,14 @@ private fun TranslatorCard(language: String) {
         }
     }
 
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(24.dp), elevation = CardDefaults.cardElevation(defaultElevation = 10.dp)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color(0xFF241417)), shape = RoundedCornerShape(24.dp), elevation = CardDefaults.cardElevation(defaultElevation = 16.dp)) {
+        Column(
+            Modifier.fillMaxWidth()
+                .background(Brush.linearGradient(listOf(Color(0xFF51403A), Color(0xFF281B20), Color(0xFF160F16))))
+                .border(2.dp, Brush.linearGradient(listOf(Color(0xFFFFE7A8), Color(0xFF9A593D), Color(0xFFFFD27A))), RoundedCornerShape(24.dp))
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(appText("conversation_title", language), color = Accent, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, letterSpacing = 1.sp)
@@ -3002,7 +3008,12 @@ private fun LanguagePicker(label: String, code: String, modifier: Modifier = Mod
     Column(modifier) {
         Text(label, color = Muted, fontSize = 11.sp)
         Box {
-            OutlinedButton(onClick = { expanded = true }, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(
+                onClick = { expanded = true }, enabled = enabled, modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFFE1A0)),
+                border = androidx.compose.foundation.BorderStroke(1.5.dp, Color(0xFFE5B967)),
+                shape = RoundedCornerShape(14.dp)
+            ) {
                 Text(supportedTranslationLanguages.first { it.code == code }.name, maxLines = 1)
             }
             DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
@@ -3032,8 +3043,14 @@ private fun ConversationSideCard(
     enabled: Boolean,
     uiLanguage: String
 ) {
-    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF243450)), shape = RoundedCornerShape(18.dp), elevation = CardDefaults.cardElevation(defaultElevation = 5.dp)) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF26191B)), shape = RoundedCornerShape(18.dp), elevation = CardDefaults.cardElevation(defaultElevation = 12.dp)) {
+        Column(
+            Modifier.fillMaxWidth()
+                .background(Brush.linearGradient(listOf(Color(0xFF49312D), Color(0xFF28191D), Color(0xFF170F14))))
+                .border(1.5.dp, Brush.linearGradient(listOf(Color(0xFFFFE7A8), Color(0xFF9A593D), Color(0xFFFFD27A))), RoundedCornerShape(18.dp))
+                .padding(11.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
             Text(title, color = Accent, fontWeight = FontWeight.Bold, fontSize = 12.sp)
             OutlinedTextField(
                 value = text, onValueChange = onTextChange, label = { Text(placeholder) },
