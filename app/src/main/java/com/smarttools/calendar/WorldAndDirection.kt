@@ -217,17 +217,19 @@ private object GlobalPlaceSearchPolicy {
     }
 }
 
-private suspend fun searchWorldwidePlaces(query: String, language: String): List<PlacePoint> = withContext(Dispatchers.IO) {
+private suspend fun searchWorldwidePlaces(query: String, language: String, countryCode: String): List<PlacePoint> = withContext(Dispatchers.IO) {
     val normalizedQuery = query.trim().replace(Regex("\\s+"), " ")
     if (normalizedQuery.isBlank()) return@withContext emptyList()
-    val cacheKey = normalizedQuery.lowercase(Locale.ROOT) + "|" + language.lowercase(Locale.ROOT)
+    val normalizedCountry = countryCode.trim().uppercase(Locale.ROOT)
+    val cacheKey = normalizedQuery.lowercase(Locale.ROOT) + "|" + language.lowercase(Locale.ROOT) + "|" + normalizedCountry
     GlobalPlaceSearchPolicy.getCached(cacheKey)?.let { return@withContext it }
     GlobalPlaceSearchPolicy.withRequestSlot {
         GlobalPlaceSearchPolicy.getCached(cacheKey)?.let { return@withRequestSlot it }
         val q = URLEncoder.encode(normalizedQuery, "UTF-8")
         val lang = URLEncoder.encode(language.ifBlank { "en" }, "UTF-8")
         val url = URL("https://nominatim.openstreetmap.org/search?q=" + q +
-            "&format=jsonv2&addressdetails=1&namedetails=1&limit=20&dedupe=1&accept-language=" + lang)
+            "&format=jsonv2&addressdetails=1&namedetails=1&limit=20&dedupe=1&countrycodes=" +
+            URLEncoder.encode(normalizedCountry.lowercase(Locale.ROOT), "UTF-8") + "&accept-language=" + lang)
         val connection = (url.openConnection() as HttpURLConnection)
         connection.requestMethod = "GET"
         connection.connectTimeout = 7000
@@ -679,7 +681,7 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
                 placeSearchJob = scope.launch {
                     try {
                         val results = try {
-                            searchWorldwidePlaces(searchTerm, language)
+                            searchWorldwidePlaces(searchTerm, language, selectedCountryCode)
                         } catch (cancelled: kotlinx.coroutines.CancellationException) {
                             throw cancelled
                         } catch (_: Exception) {
@@ -691,6 +693,7 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
                                 runCatching {
                                     Geocoder(context, Locale.forLanguageTag(language)).getFromLocationName(searchTerm, 20).orEmpty()
                                         .filter { it.latitude.isFinite() && it.longitude.isFinite() }
+                                        .filter { it.countryCode.equals(selectedCountryCode, ignoreCase = true) }
                                         .map { address ->
                                             PlacePoint(address.featureName?.takeIf { it.isNotBlank() } ?: searchTerm,
                                                 address.countryName ?: "Unknown country", address.latitude, address.longitude,
