@@ -705,6 +705,20 @@ private fun SmartToolsHomeScreen(
             }
         }
 
+        
+        // Five primary tools are visible immediately below the clock preview.
+        // The centered 3 + 2 grid keeps the layout balanced on narrow phones.
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            repeat(3) { index ->
+                HomeToolCard(labels[index], icons[index], actions[index], Modifier.weight(1f))
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Spacer(Modifier.weight(0.5f))
+            HomeToolCard(labels[3], icons[3], actions[3], Modifier.weight(1f))
+            HomeToolCard(labels[4], icons[4], actions[4], Modifier.weight(1f))
+            Spacer(Modifier.weight(0.5f))
+        }
 
     }
 }
