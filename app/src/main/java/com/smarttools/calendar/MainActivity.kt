@@ -500,25 +500,72 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
         BackHandler(enabled = settingsOpen || tab != 0 || tabHistory.isNotBlank()) {
             if (settingsOpen) settingsOpen = false else goBackOneTab()
         }
-        Scaffold(containerColor = Ink) { padding ->
+        Scaffold(
+            containerColor = Ink,
+            bottomBar = {
+                NavigationBar(
+                    containerColor = Color(0xFF160D10),
+                    tonalElevation = 0.dp
+                ) {
+                    val navLabels = listOf("Calendar", "Calculator", "Compass", "Translator", "Currency")
+                    val navIcons = listOf(
+                        Icons.Default.CalendarMonth,
+                        Icons.Default.Calculate,
+                        Icons.Default.Explore,
+                        Icons.Default.Translate,
+                        Icons.Default.CurrencyExchange
+                    )
+                    navLabels.forEachIndexed { index, label ->
+                        val selected = when (index) {
+                            0 -> tab == 1
+                            1 -> tab == 2
+                            2 -> tab == 4 && toolsSelection == 0
+                            3 -> tab == 4 && toolsSelection == 2
+                            else -> tab == 4 && toolsSelection == 1
+                        }
+                        NavigationBarItem(
+                            selected = selected,
+                            onClick = {
+                                when (index) {
+                                    0 -> navigateToTab(1)
+                                    1 -> navigateToTab(2)
+                                    2 -> { toolsSelection = 0; navigateToTab(4) }
+                                    3 -> { toolsSelection = 2; navigateToTab(4) }
+                                    4 -> { toolsSelection = 1; navigateToTab(4) }
+                                }
+                            },
+                            icon = { Icon(navIcons[index], contentDescription = label, modifier = Modifier.size(25.dp)) },
+                            label = { Text(label, maxLines = 1, fontSize = 9.sp, fontWeight = FontWeight.Bold) },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = Color(0xFFFFD27A),
+                                selectedTextColor = Color(0xFFFFD27A),
+                                indicatorColor = Color(0xFF5B281F),
+                                unselectedIconColor = Color(0xFFC4A77A),
+                                unselectedTextColor = Color(0xFFC4A77A)
+                            )
+                        )
+                    }
+                }
+            }
+        ) { padding ->
             Column(Modifier.fillMaxSize().padding(padding).imePadding().background(Ink).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp)) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().height(58.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    if (tab != 0 || tabHistory.isNotBlank()) {
-                        IconButton(onClick = { goBackOneTab() }) {
-                            Icon(Icons.Default.ArrowBack, contentDescription = appText("ui_back", appLanguage), tint = Accent)
-                        }
-                    } else {
-                        Spacer(Modifier.size(48.dp))
+                    IconButton(onClick = { if (tab != 0) goBackOneTab() else Unit }) {
+                        Icon(Icons.Default.ArrowBack, contentDescription = appText("ui_back", appLanguage), tint = Color(0xFFFFC66B), modifier = Modifier.size(30.dp))
+                    }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                        Text("SMART TOOLS", color = Color(0xFFFFD27A), fontSize = 21.sp, fontWeight = FontWeight.Black, letterSpacing = 1.4.sp)
+                        Text("स्मार्ट टूल्स", color = Color(0xFFE6B66A), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
                     IconButton(onClick = { settingsOpen = true }) {
-                        Icon(Icons.Default.Settings, contentDescription = appText("settings", appLanguage), tint = Accent, modifier = Modifier.size(27.dp))
+                        Icon(Icons.Default.Settings, contentDescription = appText("settings", appLanguage), tint = Color(0xFFFFC66B), modifier = Modifier.size(29.dp))
                     }
                 }
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(8.dp))
                 when (tab) {
                     0 -> SmartToolsHomeScreen(
                         language = appLanguage,
@@ -610,13 +657,16 @@ private fun SmartToolsHomeScreen(
     ) {
         Card(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(28.dp),
-            colors = CardDefaults.cardColors(containerColor = Panel),
-            elevation = CardDefaults.cardElevation(defaultElevation = 5.dp)
+            shape = RoundedCornerShape(30.dp),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF251519)),
+            elevation = CardDefaults.cardElevation(defaultElevation = 12.dp)
         ) {
             Column(
-                modifier = Modifier.padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                modifier = Modifier
+                    .background(Brush.linearGradient(listOf(Color(0xFF3A211D), Color(0xFF211519), Color(0xFF120D10))))
+                    .border(2.dp, Brush.linearGradient(listOf(Color(0xFFFFE4A0), Color(0xFF9B542E), Color(0xFFFFD27A))), RoundedCornerShape(30.dp))
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -655,22 +705,7 @@ private fun SmartToolsHomeScreen(
             }
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            HomeToolCard(labels[0], icons[0], actions[0], Modifier.weight(1f))
-            HomeToolCard(labels[1], icons[1], actions[1], Modifier.weight(1f))
-            HomeToolCard(labels[2], icons[2], actions[2], Modifier.weight(1f))
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            HomeToolCard(labels[3], icons[3], actions[3], Modifier.weight(1f))
-            HomeToolCard(labels[4], icons[4], actions[4], Modifier.weight(1f))
-            Spacer(Modifier.weight(1f))
-        }
+
     }
 }
 
