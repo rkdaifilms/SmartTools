@@ -1758,7 +1758,6 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
                 calendarMonth.cells.chunked(7).forEach { week ->
                     Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                         week.forEach { cell ->
-                            cell ->
                                                 val gregorianDate = cell.date
                                                 Box(Modifier.padding(2.dp).aspectRatio(1f).background(
                                                     when {
