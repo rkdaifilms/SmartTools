@@ -360,6 +360,11 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
                     val allowedProviders = buildList {
                         if (fineGranted && LocationManager.GPS_PROVIDER in enabledProviders) add(LocationManager.GPS_PROVIDER)
                         if ((fineGranted || coarseGranted) && LocationManager.NETWORK_PROVIDER in enabledProviders) add(LocationManager.NETWORK_PROVIDER)
+                        // Android 12+ may expose the fused provider even when GPS is weak or indoors.
+                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S &&
+                            (fineGranted || coarseGranted) &&
+                            LocationManager.FUSED_PROVIDER in enabledProviders
+                        ) add(LocationManager.FUSED_PROVIDER)
                     }
                     allowedProviders.forEach { provider ->
                         runCatching {
@@ -483,18 +488,26 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
             }
         }
 
+        var sensorsRegistered = false
         fun registerSensors() {
+            if (sensorsRegistered) return
             // Register both paths: some devices expose a rotation-vector sensor but do not
             // deliver reliable updates. Accelerometer + magnetometer remain the live fallback.
-            rotationVector?.let { manager.registerListener(listener, it, SensorManager.SENSOR_DELAY_GAME) }
-            accelerometer?.let { manager.registerListener(listener, it, SensorManager.SENSOR_DELAY_GAME) }
-            magnetometer?.let { manager.registerListener(listener, it, SensorManager.SENSOR_DELAY_GAME) }
+            var registered = false
+            rotationVector?.let { registered = manager.registerListener(listener, it, SensorManager.SENSOR_DELAY_GAME) || registered }
+            accelerometer?.let { registered = manager.registerListener(listener, it, SensorManager.SENSOR_DELAY_GAME) || registered }
+            magnetometer?.let { registered = manager.registerListener(listener, it, SensorManager.SENSOR_DELAY_GAME) || registered }
+            sensorsRegistered = registered
+            compassAvailable = registered
         }
 
         val lifecycleObserver = androidx.lifecycle.LifecycleEventObserver { _, event ->
             when (event) {
                 androidx.lifecycle.Lifecycle.Event.ON_RESUME -> registerSensors()
-                androidx.lifecycle.Lifecycle.Event.ON_PAUSE -> manager.unregisterListener(listener)
+                androidx.lifecycle.Lifecycle.Event.ON_PAUSE -> {
+                    manager.unregisterListener(listener)
+                    sensorsRegistered = false
+                }
                 else -> Unit
             }
         }
@@ -505,6 +518,7 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(lifecycleObserver)
             manager.unregisterListener(listener)
+            sensorsRegistered = false
         }
     }
 
