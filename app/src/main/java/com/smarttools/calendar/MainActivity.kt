@@ -540,7 +540,7 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
                 }
             }
         ) { padding ->
-            Column(Modifier.fillMaxSize().padding(padding).imePadding().background(Ink).then(if (tab == 0) Modifier else Modifier.verticalScroll(rememberScrollState())).padding(horizontal = if (tab == 0) 10.dp else 8.dp, vertical = if (tab == 0) 2.dp else 6.dp)) {
+            Column(Modifier.fillMaxSize().padding(padding).imePadding().background(Ink).then(if (tab == 3) Modifier.verticalScroll(rememberScrollState()) else Modifier).padding(horizontal = if (tab == 0) 10.dp else 8.dp, vertical = if (tab == 0) 2.dp else 4.dp)) {
                 if (tab == 0) {
                     Row(
                         modifier = Modifier.fillMaxWidth().height(26.dp),
@@ -553,7 +553,7 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
                     }
                 } else {
                     Row(
-                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                        modifier = Modifier.fillMaxWidth().height(40.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
@@ -566,7 +566,7 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
                         }
                     }
                 }
-                if (tab != 0) Spacer(Modifier.height(6.dp))
+                if (tab != 0) Spacer(Modifier.height(4.dp))
                 when (tab) {
                     0 -> SmartToolsHomeScreen(
                         language = appLanguage,
@@ -577,15 +577,15 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
                         onOpenTranslator = { toolsSelection = 2; navigateToTab(4) },
                         onOpenCurrency = { toolsSelection = 1; navigateToTab(4) }
                     )
-                    1 -> FeatureScreenFrame { CalendarScreen(appLanguage, selectedCountryCode, selectedTimeZoneId) }
-                    2 -> FeatureScreenFrame { CalculatorScreen(appLanguage) }
+                    1 -> FeatureScreenFrame(Modifier.weight(1f)) { CalendarScreen(appLanguage, selectedCountryCode, selectedTimeZoneId) }
+                    2 -> FeatureScreenFrame(Modifier.weight(1f)) { CalculatorScreen(appLanguage) }
                     3 -> ClockScreen(onSpeak, appLanguage, selectedCountryCode, selectedTimeZoneId, onTimeZoneChange = { zone ->
                         selectedTimeZoneId = zone
                         context.getSharedPreferences("smarttools_settings", android.content.Context.MODE_PRIVATE)
                             .edit().putString("selected_timezone", zone).apply()
                         ensureHourlyChimeScheduled(context)
                     })
-                    else -> FeatureScreenFrame { ToolsScreen(appLanguage, toolsSelection, selectedCountryCode) }
+                    else -> FeatureScreenFrame(Modifier.weight(1f)) { ToolsScreen(appLanguage, toolsSelection, selectedCountryCode) }
                 }
             }
         }
@@ -714,9 +714,9 @@ private fun SmartToolsHomeScreen(
 }
 
 @Composable
-private fun FeatureScreenFrame(content: @Composable () -> Unit) {
+private fun FeatureScreenFrame(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .widthIn(max = 760.dp)
             .shadow(16.dp, RoundedCornerShape(26.dp), clip = false)
