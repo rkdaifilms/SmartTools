@@ -500,7 +500,46 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
         BackHandler(enabled = settingsOpen || tab != 0 || tabHistory.isNotBlank()) {
             if (settingsOpen) settingsOpen = false else goBackOneTab()
         }
-        Scaffold(containerColor = Ink) { padding ->
+        Scaffold(
+            containerColor = Ink,
+            bottomBar = {
+                if (tab == 0) {
+                    val dockLabels = if (appLanguage == "hi")
+                        listOf("कैलेंडर", "कैलकुलेटर", "कम्पास", "अनुवादक", "मुद्रा")
+                    else listOf("Calendar", "Calculator", "Compass", "Translator", "Currency")
+                    val dockIcons = listOf(Icons.Default.CalendarMonth, Icons.Default.Calculate, Icons.Default.Explore, Icons.Default.Translate, Icons.Default.CurrencyExchange)
+                    val dockActions = listOf(
+                        { navigateToTab(1) },
+                        { navigateToTab(2) },
+                        { toolsSelection = 0; navigateToTab(4) },
+                        { toolsSelection = 2; navigateToTab(4) },
+                        { toolsSelection = 1; navigateToTab(4) }
+                    )
+                    NavigationBar(
+                        containerColor = Color(0xFF170D12),
+                        contentColor = Color(0xFFFFD27A),
+                        tonalElevation = 12.dp
+                    ) {
+                        dockLabels.forEachIndexed { index, label ->
+                            NavigationBarItem(
+                                selected = false,
+                                onClick = dockActions[index],
+                                icon = { Icon(dockIcons[index], contentDescription = label, modifier = Modifier.size(27.dp)) },
+                                label = { Text(label, maxLines = 1, fontSize = 10.sp, fontWeight = FontWeight.Bold) },
+                                alwaysShowLabel = true,
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = Color(0xFFFFE5A3),
+                                    selectedTextColor = Color(0xFFFFE5A3),
+                                    unselectedIconColor = Color(0xFFD7B77B),
+                                    unselectedTextColor = Color(0xFFD7B77B),
+                                    indicatorColor = Color(0xFF4B291F)
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+        ) { padding ->
             Column(Modifier.fillMaxSize().padding(padding).imePadding().background(Ink).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth().height(58.dp),
@@ -595,88 +634,73 @@ private fun SmartToolsHomeScreen(
     onOpenCurrency: () -> Unit
 ) {
     val watchSpec = remember { ClockModelCatalog.models.first() }
-    val labels = if (language == "hi") {
-        listOf("कैलेंडर", "कैलकुलेटर", "कम्पास", "अनुवादक", "करेंसी")
-    } else {
-        listOf("Calendar", "Calculator", "Compass", "Translator", "Currency")
-    }
     val watchLabel = if (language == "hi") "3D स्मार्ट घड़ी" else "3D Smart Clock"
-    val actions = listOf(onOpenCalendar, onOpenCalculator, onOpenCompass, onOpenTranslator, onOpenCurrency)
-    val icons = listOf(Icons.Default.CalendarMonth, Icons.Default.Calculate, Icons.Default.Explore, Icons.Default.Translate, Icons.Default.CurrencyExchange)
-
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
+        // Reference-inspired clock stage: luminous mechanical clock above a richly colored panel.
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(30.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF251519)),
-            elevation = CardDefaults.cardElevation(defaultElevation = 12.dp)
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF241417)),
+            elevation = CardDefaults.cardElevation(defaultElevation = 18.dp)
         ) {
             Column(
                 modifier = Modifier
-                    .background(Brush.linearGradient(listOf(Color(0xFF3A211D), Color(0xFF211519), Color(0xFF120D10))))
-                    .border(2.dp, Brush.linearGradient(listOf(Color(0xFFFFE4A0), Color(0xFF9B542E), Color(0xFFFFD27A))), RoundedCornerShape(30.dp))
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(watchLabel, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                        Text(
-                            if (language == "hi") "लाइव 3D घड़ी प्रीव्यू" else "Live 3D clock preview",
-                            color = Muted,
-                            fontSize = 12.sp
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color(0xFF342020), Color(0xFF21171B), Color(0xFF120E14))
                         )
-                    }
-                    Icon(Icons.Default.Watch, contentDescription = null, tint = Accent, modifier = Modifier.size(30.dp))
-                }
+                    )
+                    .border(
+                        2.dp,
+                        Brush.linearGradient(listOf(Color(0xFFFFE8AE), Color(0xFF9E573C), Color(0xFFFFD27A))),
+                        RoundedCornerShape(30.dp)
+                    )
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    watchLabel,
+                    color = Color(0xFFFFD989),
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.ExtraBold
+                )
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(218.dp)
-                        .clip(RoundedCornerShape(22.dp))
+                        .height(224.dp)
+                        .clip(RoundedCornerShape(24.dp))
                         .background(
                             Brush.radialGradient(
-                                colors = listOf(Color(0xFF5B3150), Color(0xFF203E5C), Color(0xFF10243B), Color(0xFF080D18))
+                                colors = listOf(
+                                    Color(0xFF806044), Color(0xFF42303A),
+                                    Color(0xFF252333), Color(0xFF101018)
+                                )
                             )
                         )
-                        .clickable(onClick = onOpenClock)
+                        .clickable(onClick = onOpenClock),
+                    contentAlignment = Alignment.Center
                 ) {
                     MechanicalClock3DPreview(
                         spec = watchSpec,
-                        modifier = Modifier.fillMaxSize()
+                        modifier = Modifier.fillMaxSize().padding(8.dp)
                     )
                     Text(
-                        if (language == "hi") "डिज़ाइन बदलने के लिए खोलें" else "Tap to customize",
-                        color = Color.White.copy(alpha = 0.85f),
-                        fontSize = 11.sp,
-                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp)
+                        if (language == "hi") "घड़ी बदलने के लिए टैप करें" else "Tap to customize",
+                        color = Color(0xFFFFE2A0),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 7.dp)
                     )
                 }
-
             }
         }
 
-        
-        // Five primary tools are visible immediately below the clock preview.
-        // The centered 3 + 2 grid keeps the layout balanced on narrow phones.
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            repeat(3) { index ->
-                HomeToolCard(labels[index], icons[index], actions[index], Modifier.weight(1f))
-            }
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Spacer(Modifier.weight(0.5f))
-            HomeToolCard(labels[3], icons[3], actions[3], Modifier.weight(1f))
-            HomeToolCard(labels[4], icons[4], actions[4], Modifier.weight(1f))
-            Spacer(Modifier.weight(0.5f))
-        }
-
+        // The live two-way interpreter is part of the home screen, not hidden behind another tab.
+        TranslatorCard(language)
     }
 }
 
