@@ -540,7 +540,7 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
                 }
             }
         ) { padding ->
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(padding).imePadding().background(Ink).padding(horizontal = if (tab == 0) 10.dp else 8.dp, vertical = if (tab == 0) 2.dp else 4.dp)) {
+            Column(Modifier.fillMaxWidth().then(if (tab == 2) Modifier else Modifier.verticalScroll(rememberScrollState())).padding(padding).imePadding().background(Ink).padding(horizontal = if (tab == 0) 10.dp else 8.dp, vertical = if (tab == 0) 2.dp else 4.dp)) {
                 if (tab == 0) {
                     Row(
                         modifier = Modifier.fillMaxWidth().height(26.dp),
@@ -1759,7 +1759,7 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
                     Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                         week.forEach { cell ->
                                                 val gregorianDate = cell.date
-                                                Box(Modifier.padding(2.dp).aspectRatio(1f).background(
+                                                Box(Modifier.weight(1f).padding(2.dp).aspectRatio(1f).background(
                                                     when {
                                                         gregorianDate != null && gregorianDate == selectedDate -> Accent
                                                         gregorianDate != null && gregorianDate == today -> Color(0xFF52627D)
@@ -1936,86 +1936,88 @@ private fun CalculatorScreen(appLanguage: String) {
         "abs", "%", "=", "exp",
         "sinh", "cosh", "tanh"
     )
-    Text(appText("calculator", appLanguage), color = Accent, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-    Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(24.dp)) {
-        Column(Modifier.padding(16.dp)) {
-            Column(
-                Modifier.fillMaxWidth().heightIn(min = 36.dp, max = 132.dp)
-                    .verticalScroll(rememberScrollState())
-            ) {
-                Text(expression.ifBlank { " " }, color = Muted, fontSize = 20.sp)
-            }
-            Text(result, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold, maxLines = 2, softWrap = true)
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                listOf("MC", "MR", "M+", "M−").forEach { key ->
-                    OutlinedButton(
-                        onClick = {
-                            when (key) {
-                                "MC" -> saveMemory(0.0)
-                                "MR" -> expression += memory.toString()
-                                "M+" -> runCatching { saveMemory(memory + ExpressionEvaluator(expression.replace('−', '-').replace("√", "sqrt"), useRadians).evaluate()) }
-                                "M−" -> runCatching { saveMemory(memory - ExpressionEvaluator(expression.replace('−', '-').replace("√", "sqrt"), useRadians).evaluate()) }
-                            }
-                        },
-                        modifier = Modifier.weight(1f),
-                        contentPadding = PaddingValues(horizontal = 2.dp, vertical = 6.dp)
-                    ) { Text(key, fontSize = 11.sp) }
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+        Text(appText("calculator", appLanguage), color = Accent, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(24.dp)) {
+            Column(Modifier.padding(16.dp)) {
+                Column(
+                    Modifier.fillMaxWidth().heightIn(min = 36.dp, max = 132.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    Text(expression.ifBlank { " " }, color = Muted, fontSize = 20.sp)
                 }
-                Button(onClick = { useRadians = !useRadians }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 2.dp, vertical = 6.dp)) {
-                    Text(if (useRadians) "RAD" else "DEG", fontSize = 11.sp)
+                Text(result, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold, maxLines = 2, softWrap = true)
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                    listOf("MC", "MR", "M+", "M−").forEach { key ->
+                        OutlinedButton(
+                            onClick = {
+                                when (key) {
+                                    "MC" -> saveMemory(0.0)
+                                    "MR" -> expression += memory.toString()
+                                    "M+" -> runCatching { saveMemory(memory + ExpressionEvaluator(expression.replace('−', '-').replace("√", "sqrt"), useRadians).evaluate()) }
+                                    "M−" -> runCatching { saveMemory(memory - ExpressionEvaluator(expression.replace('−', '-').replace("√", "sqrt"), useRadians).evaluate()) }
+                                }
+                            },
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(horizontal = 2.dp, vertical = 6.dp)
+                        ) { Text(key, fontSize = 11.sp) }
+                    }
+                    Button(onClick = { useRadians = !useRadians }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 2.dp, vertical = 6.dp)) {
+                        Text(if (useRadians) "RAD" else "DEG", fontSize = 11.sp)
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                keys.chunked(4).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        row.forEach { key ->
+                            Button(onClick = {
+                                when (key) {
+                                    "C" -> { expression = ""; result = "0" }
+                                    "⌫" -> { expression = expression.dropLast(1); result = "0" }
+                                    "=" -> calculate()
+                                    "√", "sin", "cos", "tan", "asin", "acos", "atan", "log", "ln", "abs", "exp", "sinh", "cosh", "tanh" -> expression += if (key == "√") "sqrt(" else "$key("
+                                    else -> expression += key
+                                }
+                            }, modifier = Modifier.weight(1f).height(48.dp), contentPadding = PaddingValues(0.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = if (key in listOf("=", "C")) Accent else Color(0xFF293854))) {
+                                Text(key, color = if (key in listOf("=", "C")) Ink else Color.White, fontSize = 14.sp)
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(6.dp))
                 }
             }
-            Spacer(Modifier.height(8.dp))
-            keys.chunked(4).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    row.forEach { key ->
-                        Button(onClick = {
-                            when (key) {
-                                "C" -> { expression = ""; result = "0" }
-                                "⌫" -> { expression = expression.dropLast(1); result = "0" }
-                                "=" -> calculate()
-                                "√", "sin", "cos", "tan", "asin", "acos", "atan", "log", "ln", "abs", "exp", "sinh", "cosh", "tanh" -> expression += if (key == "√") "sqrt(" else "$key("
-                                else -> expression += key
-                            }
-                        }, modifier = Modifier.weight(1f).height(48.dp), contentPadding = PaddingValues(0.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = if (key in listOf("=", "C")) Accent else Color(0xFF293854))) {
-                            Text(key, color = if (key in listOf("=", "C")) Ink else Color.White, fontSize = 14.sp)
+        }
+        if (history.isNotEmpty()) {
+            Spacer(Modifier.height(12.dp))
+            Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
+                Column(
+                    Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState())
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(appText("history", appLanguage), color = Accent, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { history.clear(); saveHistory() }) { Text(appText("clear", appLanguage), color = Muted) }
+                    }
+                    history.forEach { (input, output) ->
+                        Column(
+                            Modifier.fillMaxWidth().clickable { expression = input; result = output },
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(input, color = Muted, fontSize = 13.sp, softWrap = true)
+                            Text("= $output", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, softWrap = true)
                         }
                     }
                 }
-                Spacer(Modifier.height(6.dp))
             }
         }
-    }
-    if (history.isNotEmpty()) {
+        Spacer(Modifier.height(16.dp))
+        Divider(color = Color(0xFF8A6338), thickness = 1.dp)
         Spacer(Modifier.height(12.dp))
-        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
-            Column(
-                Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState())
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(appText("history", appLanguage), color = Accent, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { history.clear(); saveHistory() }) { Text(appText("clear", appLanguage), color = Muted) }
-                }
-                history.forEach { (input, output) ->
-                    Column(
-                        Modifier.fillMaxWidth().clickable { expression = input; result = output },
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        Text(input, color = Muted, fontSize = 13.sp, softWrap = true)
-                        Text("= $output", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, softWrap = true)
-                    }
-                }
-            }
-        }
+        ProfessionalCalculatorTools(appLanguage)
     }
-    Spacer(Modifier.height(16.dp))
-    Divider(color = Color(0xFF8A6338), thickness = 1.dp)
-    Spacer(Modifier.height(12.dp))
-    ProfessionalCalculatorTools(appLanguage)
 }
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
