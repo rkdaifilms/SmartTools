@@ -540,7 +540,7 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
                 }
             }
         ) { padding ->
-            Column(Modifier.fillMaxSize().padding(padding).imePadding().background(Ink).then(if (tab != 0) Modifier.verticalScroll(rememberScrollState()) else Modifier).padding(horizontal = if (tab == 0) 10.dp else 8.dp, vertical = if (tab == 0) 2.dp else 4.dp)) {
+            Column(Modifier.fillMaxWidth().then(if (tab == 0) Modifier.fillMaxHeight() else Modifier.verticalScroll(rememberScrollState())).padding(padding).imePadding().background(Ink).padding(horizontal = if (tab == 0) 10.dp else 8.dp, vertical = if (tab == 0) 2.dp else 4.dp)) {
                 if (tab == 0) {
                     Row(
                         modifier = Modifier.fillMaxWidth().height(26.dp),
@@ -709,7 +709,7 @@ private fun SmartToolsHomeScreen(
         }
 
         // The live two-way interpreter is part of the home screen, not hidden behind another tab.
-        TranslatorCard(language, compact = false)
+        TranslatorCard(language, compact = true)
     }
 }
 
@@ -1933,7 +1933,7 @@ private fun CalculatorScreen(appLanguage: String) {
         "sinh", "cosh", "tanh"
     )
     Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(24.dp)) {
-        Column(Modifier.padding(10.dp)) {
+        Column(Modifier.padding(16.dp)) {
             Column(
                 Modifier.fillMaxWidth().heightIn(min = 36.dp, max = 132.dp)
                     .verticalScroll(rememberScrollState())
@@ -1979,7 +1979,7 @@ private fun CalculatorScreen(appLanguage: String) {
                         }
                     }
                 }
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(6.dp))
             }
         }
     }
@@ -3256,7 +3256,7 @@ private fun ToolsScreen(language: String, initialTool: Int = 0, selectedCountryC
                     error?.let { Text(it, color = Color(0xFFFF8A80), fontSize = 12.sp) }
                 }
             }
-            else -> TranslatorCard(language, compact = true)
+            else -> TranslatorCard(language, compact = false)
         }
     }
 }
