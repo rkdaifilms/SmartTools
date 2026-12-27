@@ -285,6 +285,8 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
     var trackingEnabled by remember { mutableStateOf(hasLocationPermission) }
     var locationStatus by remember { mutableStateOf(appText("location_wait", language)) }
     var destination by remember { mutableStateOf<PlacePoint?>(null) }
+    // North mode always points to geographic north; destination mode points to the selected place.
+    var compassMode by remember { mutableStateOf("north") }
     var onlineResults by remember { mutableStateOf(emptyList<PlacePoint>()) }
     var offlineCities by remember { mutableStateOf(emptyList<OfflineCity>()) }
     LaunchedEffect(context, selectedCountryCode) {
@@ -630,10 +632,10 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
     // Without a usable location fix, the sensor reports magnetic north, not true north.
     val northReference = if (hasTrueNorthReference) "True North" else "Magnetic North"
     // Cardinal abbreviations are language-neutral and avoid showing Hindi labels in other locales.
-    val directionName = bearing?.let { compassPoint(it) }
+    val directionName = if (compassMode == "destination" && bearing != null) compassPoint(bearing) else phoneDirection
     var compassRotationTarget by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(bearing, displayedHeading, relativeArrow) {
-        val requested = if (bearing != null) relativeArrow else -displayedHeading
+        val requested = if (compassMode == "destination" && bearing != null) relativeArrow else -displayedHeading
         val shortestDelta = ((requested - compassRotationTarget + 540f) % 360f) - 180f
         compassRotationTarget += shortestDelta
     }
@@ -662,6 +664,7 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
                         TextButton(
                             onClick = {
                                 destination = PlacePoint(saved.name, saved.country, saved.latitude, saved.longitude, saved.displayAddress)
+                                compassMode = "destination"
                                 searchStatus = appText("saved_place_selected", language)
                             },
                             modifier = Modifier.weight(1f)
@@ -808,6 +811,7 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
             onlineResults.forEach { place ->
                 TextButton(onClick = {
                     destination = place
+                    compassMode = "destination"
                     query = place.name
                     searchStatus = appText("destination_compass", language)
                 }, modifier = Modifier.fillMaxWidth()) {
@@ -819,13 +823,34 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
                 }
             }
             filtered.take(6).forEach { place ->
-                TextButton(onClick = { destination = place; query = place.name; searchStatus = appText("offline_place_selected", language).replace("{place}", "${place.name}, ${place.country}") }, modifier = Modifier.fillMaxWidth()) {
+                TextButton(onClick = { destination = place; compassMode = "destination"; query = place.name; searchStatus = appText("offline_place_selected", language).replace("{place}", "${place.name}, ${place.country}") }, modifier = Modifier.fillMaxWidth()) {
                     Text("${place.name}, ${place.country}", color = if (destination == place) WorldGold else Color.White)
                     Spacer(Modifier.weight(1f))
                     if (destination == place) Text(appText("selected", language), color = WorldGold, fontSize = 10.sp)
                 }
             }
             Text(searchStatus, color = WorldMuted, fontSize = 11.sp, softWrap = true)
+            // Explicitly separate the two compass jobs: geographic north or a selected destination.
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (compassMode == "north") {
+                    Button(onClick = { compassMode = "north" }, modifier = Modifier.weight(1f)) {
+                        Text(if (language == "hi") "उत्तर दिशा" else if (language == "ne") "उत्तर दिशा" else "North")
+                    }
+                } else {
+                    OutlinedButton(onClick = { compassMode = "north" }, modifier = Modifier.weight(1f)) {
+                        Text(if (language == "hi") "उत्तर दिशा" else if (language == "ne") "उत्तर दिशा" else "North")
+                    }
+                }
+                if (compassMode == "destination") {
+                    Button(onClick = { compassMode = "destination" }, enabled = destination != null, modifier = Modifier.weight(1f)) {
+                        Text(if (language == "hi") "चुनी जगह" else if (language == "ne") "छानिएको स्थान" else "Destination")
+                    }
+                } else {
+                    OutlinedButton(onClick = { if (destination != null) compassMode = "destination" }, enabled = destination != null, modifier = Modifier.weight(1f)) {
+                        Text(if (language == "hi") "चुनी जगह" else if (language == "ne") "छानिएको स्थान" else "Destination")
+                    }
+                }
+            }
             // Always-visible compass: it works from the phone sensor even without GPS or a selected destination.
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Box(Modifier.size(112.dp).background(WorldInk, RoundedCornerShape(56.dp)), contentAlignment = Alignment.Center) {
@@ -841,8 +866,8 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
                     )
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text(directionName ?: phoneDirection, color = WorldGold, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 2)
-                    Text("Phone: $phoneDirection · ${displayedHeading.toInt()}° · $northReference", color = Color(0xFF9FE3FF), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text(if (compassMode == "destination" && destination != null) (directionName ?: phoneDirection) else phoneDirection, color = WorldGold, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+                    Text(if (compassMode == "north") "North: ${compassPoint(displayedHeading)} · Phone: $phoneDirection · ${displayedHeading.toInt()}° · $northReference" else "Target: ${destination?.name ?: "—"} · Phone: $phoneDirection · ${displayedHeading.toInt()}° · $northReference", color = Color(0xFF9FE3FF), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     if (compassAccuracy == SensorManager.SENSOR_STATUS_UNRELIABLE || compassAccuracy == SensorManager.SENSOR_STATUS_ACCURACY_LOW) {
                         Text(if (language == "hi") "दिशा की सटीकता कम है—फोन को धीरे-धीरे 8 की आकृति में घुमाकर कैलिब्रेट करें।" else "Low sensor accuracy — slowly move the phone in a figure-eight to calibrate.", color = WorldGold, fontSize = 11.sp)
                     }
