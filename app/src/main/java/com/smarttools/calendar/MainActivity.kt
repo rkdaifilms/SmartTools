@@ -411,6 +411,7 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
             tab = stack.last()
             tabHistory = stack.dropLast(1).joinToString(",")
         } else {
+            tab = 0
             tabHistory = ""
         }
     }
@@ -501,51 +502,25 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
         BackHandler(enabled = settingsOpen || tabHistory.isNotBlank()) {
             if (settingsOpen) settingsOpen = false else goBackOneTab()
         }
-        Scaffold(containerColor = Ink, bottomBar = {
-            NavigationBar(containerColor = Color(0xFF111B2D), tonalElevation = 0.dp) {
-                val icons = listOf(Icons.Default.Home, Icons.Default.CalendarMonth, Icons.Default.Calculate, Icons.Default.AccessTime, Icons.Default.Apps)
-                tabs.forEachIndexed { i, label ->
-                    NavigationBarItem(selected = tab == i, onClick = {
-                        if (tab != i) {
-                            val validHistory = tabHistory.split(",")
-                                .mapNotNull { it.toIntOrNull()?.takeIf { index -> index in 0..4 } }
-                            // Keep a bounded history so repeated tab switching cannot grow preferences forever.
-                            tabHistory = (validHistory + tab).takeLast(20).joinToString(",")
-                            tab = i
-                        }
-                    },
-                        icon = { Icon(icons[i], contentDescription = label) },
-                        label = null,
-                        colors = NavigationBarItemDefaults.colors(selectedIconColor = Accent, indicatorColor = Color(0xFF263650), selectedTextColor = Accent, unselectedTextColor = Muted))
-                }
-            }
-        }) { padding ->
+        Scaffold(containerColor = Ink) { padding ->
             Column(Modifier.fillMaxSize().padding(padding).imePadding().background(Ink).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (tabHistory.isNotBlank()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    if (tab != 0 || tabHistory.isNotBlank()) {
                         IconButton(onClick = { goBackOneTab() }) {
                             Icon(Icons.Default.ArrowBack, contentDescription = appText("ui_back", appLanguage), tint = Accent)
                         }
-                    }
-                    Box(
-                        modifier = Modifier.size(42.dp).clip(CircleShape).background(Color(0xFF0B1220)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Image(
-                            painter = painterResource(id = R.drawable.ic_launcher_art),
-                            contentDescription = "SmartTools app icon",
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    }
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("SMARTTOOLS", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-                        Text(tabs[tab], color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    } else {
+                        Spacer(Modifier.size(48.dp))
                     }
                     IconButton(onClick = { settingsOpen = true }) {
                         Icon(Icons.Default.Settings, contentDescription = appText("settings", appLanguage), tint = Accent, modifier = Modifier.size(27.dp))
                     }
                 }
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(6.dp))
                 when (tab) {
                     0 -> SmartToolsHomeScreen(
                         language = appLanguage,
@@ -553,7 +528,8 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
                         onOpenCalendar = { navigateToTab(1) },
                         onOpenCalculator = { navigateToTab(2) },
                         onOpenCompass = { toolsSelection = 0; navigateToTab(4) },
-                        onOpenTranslator = { toolsSelection = 2; navigateToTab(4) }
+                        onOpenTranslator = { toolsSelection = 2; navigateToTab(4) },
+                        onOpenCurrency = { toolsSelection = 1; navigateToTab(4) }
                     )
                     1 -> CalendarScreen(appLanguage, selectedCountryCode, selectedTimeZoneId)
                     2 -> CalculatorScreen(appLanguage)
@@ -617,19 +593,20 @@ private fun SmartToolsHomeScreen(
     onOpenCalendar: () -> Unit,
     onOpenCalculator: () -> Unit,
     onOpenCompass: () -> Unit,
-    onOpenTranslator: () -> Unit
+    onOpenTranslator: () -> Unit,
+    onOpenCurrency: () -> Unit
 ) {
     val context = LocalContext.current
     val watchSpec = remember { ClockModelCatalog.models.first() }
     val labels = if (language == "hi") {
-        listOf("कैलेंडर", "कैलकुलेटर", "कम्पास", "अनुवादक")
+        listOf("कैलेंडर", "कैलकुलेटर", "कम्पास", "अनुवादक", "करेंसी")
     } else {
-        listOf("Calendar", "Calculator", "Compass", "Translator")
+        listOf("Calendar", "Calculator", "Compass", "Translator", "Currency")
     }
     val wallpaperLabel = if (language == "hi") "वॉलपेपर सेट करें" else "Set wallpaper"
     val watchLabel = if (language == "hi") "3D स्मार्ट वॉच" else "3D Smart Watch"
-    val actions = listOf(onOpenCalendar, onOpenCalculator, onOpenCompass, onOpenTranslator)
-    val icons = listOf(Icons.Default.CalendarMonth, Icons.Default.Calculate, Icons.Default.Explore, Icons.Default.Translate)
+    val actions = listOf(onOpenCalendar, onOpenCalculator, onOpenCompass, onOpenTranslator, onOpenCurrency)
+    val icons = listOf(Icons.Default.CalendarMonth, Icons.Default.Calculate, Icons.Default.Explore, Icons.Default.Translate, Icons.Default.CurrencyExchange)
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -723,6 +700,13 @@ private fun SmartToolsHomeScreen(
         ) {
             HomeToolCard(labels[2], icons[2], actions[2], Modifier.weight(1f))
             HomeToolCard(labels[3], icons[3], actions[3], Modifier.weight(1f))
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            HomeToolCard(labels[4], icons[4], actions[4], Modifier.weight(1f))
+            Spacer(Modifier.weight(1f))
         }
     }
 }
