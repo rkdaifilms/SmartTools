@@ -657,22 +657,17 @@ private fun SmartToolsHomeScreen(
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             HomeToolCard(labels[0], icons[0], actions[0], Modifier.weight(1f))
             HomeToolCard(labels[1], icons[1], actions[1], Modifier.weight(1f))
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
             HomeToolCard(labels[2], icons[2], actions[2], Modifier.weight(1f))
-            HomeToolCard(labels[3], icons[3], actions[3], Modifier.weight(1f))
         }
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            HomeToolCard(labels[3], icons[3], actions[3], Modifier.weight(1f))
             HomeToolCard(labels[4], icons[4], actions[4], Modifier.weight(1f))
             Spacer(Modifier.weight(1f))
         }
@@ -726,9 +721,9 @@ private fun HomeToolCard(
             Spacer(Modifier.height(8.dp))
             Text(
                 label,
-                color = Color.White,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
+                color = Color(0xFFFFE7B0),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.ExtraBold,
                 maxLines = 1,
                 softWrap = false
             )
