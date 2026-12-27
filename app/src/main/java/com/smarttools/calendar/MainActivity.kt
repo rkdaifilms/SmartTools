@@ -3256,7 +3256,7 @@ private fun ToolsScreen(language: String, initialTool: Int = 0, selectedCountryC
                     error?.let { Text(it, color = Color(0xFFFF8A80), fontSize = 12.sp) }
                 }
             }
-            else -> TranslatorCard(language)
+            else -> TranslatorCard(language, compact = true)
         }
     }
 }
