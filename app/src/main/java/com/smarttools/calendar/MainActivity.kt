@@ -594,15 +594,13 @@ private fun SmartToolsHomeScreen(
     onOpenTranslator: () -> Unit,
     onOpenCurrency: () -> Unit
 ) {
-    val context = LocalContext.current
     val watchSpec = remember { ClockModelCatalog.models.first() }
     val labels = if (language == "hi") {
         listOf("कैलेंडर", "कैलकुलेटर", "कम्पास", "अनुवादक", "करेंसी")
     } else {
         listOf("Calendar", "Calculator", "Compass", "Translator", "Currency")
     }
-    val wallpaperLabel = if (language == "hi") "वॉलपेपर सेट करें" else "Set wallpaper"
-    val watchLabel = if (language == "hi") "3D स्मार्ट वॉच" else "3D Smart Watch"
+    val watchLabel = if (language == "hi") "3D स्मार्ट घड़ी" else "3D Smart Clock"
     val actions = listOf(onOpenCalendar, onOpenCalculator, onOpenCompass, onOpenTranslator, onOpenCurrency)
     val icons = listOf(Icons.Default.CalendarMonth, Icons.Default.Calculate, Icons.Default.Explore, Icons.Default.Translate, Icons.Default.CurrencyExchange)
 
@@ -653,35 +651,7 @@ private fun SmartToolsHomeScreen(
                         modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp)
                     )
                 }
-                Button(
-                    onClick = {
-                        val pickerIntent = Intent(android.app.WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).apply {
-                            putExtra(
-                                android.app.WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT,
-                                android.content.ComponentName(context, Native3DClockWallpaperService::class.java)
-                            )
-                        }
-                        runCatching { context.startActivity(pickerIntent) }
-                            .onFailure {
-                                android.widget.Toast.makeText(
-                                    context,
-                                    if (language == "hi") "वॉलपेपर प्रीव्यू नहीं खुल सका" else "Could not open wallpaper preview",
-                                    android.widget.Toast.LENGTH_LONG
-                                ).show()
-                            }
-                    },
-                    modifier = Modifier.fillMaxWidth().height(54.dp),
-                    shape = RoundedCornerShape(17.dp)
-                ) {
-                    Icon(Icons.Default.Wallpaper, contentDescription = null)
-                    Spacer(Modifier.width(9.dp))
-                    Text(wallpaperLabel, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                }
-                Text(
-                    if (language == "hi") "वॉइस टाइम और घड़ी सेटिंग्स के लिए घड़ी खोलें।" else "Open the clock to customize voice time and clock settings.",
-                    color = Muted,
-                    fontSize = 11.sp
-                )
+
             }
         }
 
@@ -717,22 +687,51 @@ private fun HomeToolCard(
     modifier: Modifier = Modifier
 ) {
     Card(
-        modifier = modifier.height(108.dp).clickable(onClick = onClick),
-        shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = Panel),
-        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
+        modifier = modifier
+            .height(122.dp)
+            .shadow(12.dp, RoundedCornerShape(24.dp), clip = false)
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF1B2944)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
     ) {
         Column(
-            modifier = Modifier.fillMaxSize().padding(14.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.linearGradient(
+                        listOf(Color(0xFF344B70), Color(0xFF1B2944), Color(0xFF111B30))
+                    )
+                )
+                .border(1.dp, Color(0xFF7186A8).copy(alpha = 0.55f), RoundedCornerShape(24.dp))
+                .padding(vertical = 12.dp, horizontal = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
             Box(
-                modifier = Modifier.size(64.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xFF293B59)),
+                modifier = Modifier
+                    .size(66.dp)
+                    .shadow(8.dp, RoundedCornerShape(22.dp), clip = false)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color(0xFFFFD27A), Color(0xFFFFA62B), Color(0xFFD97819))
+                        )
+                    )
+                    .border(1.dp, Color.White.copy(alpha = 0.5f), RoundedCornerShape(22.dp)),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(icon, contentDescription = label, tint = Accent, modifier = Modifier.size(36.dp))
+                Icon(icon, contentDescription = label, tint = Color(0xFF172238), modifier = Modifier.size(38.dp))
             }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                label,
+                color = Color.White,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false
+            )
         }
     }
 }
@@ -3037,7 +3036,7 @@ private fun ConversationSideCard(
 @Composable
 private fun ToolsScreen(language: String, initialTool: Int = 0, selectedCountryCode: String = "NP") {
     val context = LocalContext.current
-    var selectedTool by rememberSaveable(initialTool) { mutableIntStateOf(initialTool.coerceIn(0, 2)) }
+    val selectedTool = initialTool.coerceIn(0, 2)
     var amount by remember { mutableStateOf("1") }
     // Keep the selected country independent from its currency code. Multiple countries
     // can share a currency, but each picker must still show the exact chosen country.
@@ -3111,33 +3110,8 @@ private fun ToolsScreen(language: String, initialTool: Int = 0, selectedCountryC
             loading = false
         }
     }
-    val toolLabels = listOf(
-        appText("direction", language),
-        appText("currency", language),
-        appText("translator", language)
-    )
-    val toolIcons = listOf(Icons.Default.Explore, Icons.Default.SwapHoriz, Icons.Default.Translate)
-
+    // Each feature opens directly from its Home app icon; no duplicate feature strip here.
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            toolLabels.forEachIndexed { index, label ->
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(if (selectedTool == index) Color(0xFF293B59) else Panel)
-                        .border(1.dp, if (selectedTool == index) Accent else Color(0xFF34435F), RoundedCornerShape(16.dp))
-                        .clickable { selectedTool = index }
-                        .padding(vertical = 13.dp, horizontal = 4.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(7.dp)
-                ) {
-                    Icon(toolIcons[index], contentDescription = label, tint = if (selectedTool == index) Accent else Muted, modifier = Modifier.size(24.dp))
-                    Text(label, color = if (selectedTool == index) Color.White else Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
-                }
-            }
-        }
-
         when (selectedTool) {
             0 -> DirectionFinderCard(language, selectedCountryCode)
             1 -> Card(
