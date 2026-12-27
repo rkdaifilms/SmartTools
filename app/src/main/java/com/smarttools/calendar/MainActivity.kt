@@ -540,10 +540,10 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
                 }
             }
         ) { padding ->
-            Column(Modifier.fillMaxSize().padding(padding).imePadding().background(Ink).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp)) {
+            Column(Modifier.fillMaxSize().padding(padding).imePadding().background(Ink).then(if (tab == 0) Modifier else Modifier.verticalScroll(rememberScrollState())).padding(horizontal = if (tab == 0) 10.dp else 16.dp, vertical = if (tab == 0) 2.dp else 10.dp)) {
                 if (tab == 0) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().height(38.dp),
+                        modifier = Modifier.fillMaxWidth().height(26.dp),
                         horizontalArrangement = Arrangement.End,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -646,12 +646,12 @@ private fun SmartToolsHomeScreen(
     val watchLabel = if (language == "hi") "3D स्मार्ट घड़ी" else "3D Smart Clock"
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
         // Reference-inspired clock stage: luminous mechanical clock above a richly colored panel.
         Card(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(30.dp),
+            shape = RoundedCornerShape(22.dp),
             colors = CardDefaults.cardColors(containerColor = Color(0xFF241417)),
             elevation = CardDefaults.cardElevation(defaultElevation = 18.dp)
         ) {
@@ -665,23 +665,23 @@ private fun SmartToolsHomeScreen(
                     .border(
                         2.dp,
                         Brush.linearGradient(listOf(Color(0xFFFFE8AE), Color(0xFF9E573C), Color(0xFFFFD27A))),
-                        RoundedCornerShape(30.dp)
+                        RoundedCornerShape(22.dp)
                     )
-                    .padding(horizontal = 9.dp, vertical = 7.dp),
+                    .padding(horizontal = 6.dp, vertical = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 Text(
                     watchLabel,
                     color = Color(0xFFFFD989),
-                    fontSize = 14.sp,
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.ExtraBold
                 )
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(142.dp)
-                        .clip(RoundedCornerShape(24.dp))
+                        .height(94.dp)
+                        .clip(RoundedCornerShape(18.dp))
                         .background(
                             Brush.radialGradient(
                                 colors = listOf(
@@ -702,7 +702,7 @@ private fun SmartToolsHomeScreen(
                         color = Color(0xFFFFE2A0),
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
-                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp)
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 2.dp)
                     )
                 }
             }
@@ -2717,7 +2717,7 @@ private fun TranslatorCard(language: String, compact: Boolean = false) {
     var busy by remember { mutableStateOf(false) }
     var listening by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf(false) }
-    var conversationMode by remember { mutableStateOf(true) }
+    var conversationMode by remember { mutableStateOf(!compact) }
     var activeSide by remember { mutableStateOf("A") }
     var speechSourceCode by remember { mutableStateOf("en") }
     var speechTargetCode by remember { mutableStateOf("hi") }
@@ -2922,9 +2922,9 @@ private fun TranslatorCard(language: String, compact: Boolean = false) {
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(appText("conversation_title", language), color = Accent, fontWeight = FontWeight.ExtraBold, fontSize = if (compact) 13.sp else 17.sp, letterSpacing = 1.sp)
+                    Text(appText("conversation_title", language), color = Accent, fontWeight = FontWeight.ExtraBold, fontSize = if (compact) 10.sp else 17.sp, letterSpacing = 1.sp)
                 }
-                Icon(Icons.Default.Translate, contentDescription = null, tint = Accent, modifier = Modifier.size(if (compact) 22.dp else 30.dp))
+                Icon(Icons.Default.Translate, contentDescription = null, tint = Accent, modifier = Modifier.size(if (compact) 17.dp else 30.dp))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 8.dp)) {
                 FilterChip(selected = conversationMode, onClick = { conversationMode = true }, enabled = !busy && !listening, label = { Text(appText("conversation_mode", language)) })
@@ -2986,7 +2986,7 @@ private fun TranslatorCard(language: String, compact: Boolean = false) {
             } else {
                 OutlinedTextField(
                     value = sourceText, onValueChange = { sourceText = it; sourceOutput = "" },
-                    label = { Text(appText("text_to_translate", language)) }, modifier = Modifier.fillMaxWidth().inputDepth(), minLines = 3, maxLines = 8,
+                    label = { Text(appText("text_to_translate", language)) }, modifier = Modifier.fillMaxWidth().inputDepth(), minLines = if (compact) 1 else 3, maxLines = if (compact) 2 else 8,
                     textStyle = smartInputTextStyle, colors = smartInputColors(),
                     trailingIcon = {
                         Row {
@@ -3005,7 +3005,7 @@ private fun TranslatorCard(language: String, compact: Boolean = false) {
                 }
             }
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Accent)
-            Text(status, color = if (error) Color(0xFFFF8A80) else Muted, fontSize = 12.sp)
+            Text(status, color = if (error) Color(0xFFFF8A80) else Muted, fontSize = if (compact) 9.sp else 12.sp, maxLines = if (compact) 1 else 2)
         }
     }
 }
