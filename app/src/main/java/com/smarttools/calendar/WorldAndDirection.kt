@@ -634,7 +634,7 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
     // Cardinal abbreviations are language-neutral and avoid showing Hindi labels in other locales.
     val directionName = if (compassMode == "destination" && bearing != null) compassPoint(bearing) else phoneDirection
     var compassRotationTarget by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(bearing, displayedHeading, relativeArrow) {
+    LaunchedEffect(compassMode, bearing, displayedHeading, relativeArrow) {
         val requested = if (compassMode == "destination" && bearing != null) relativeArrow else -displayedHeading
         val shortestDelta = ((requested - compassRotationTarget + 540f) % 360f) - 180f
         compassRotationTarget += shortestDelta
@@ -767,6 +767,7 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
                         if (requestId == searchRequestId && query.trim().replace(Regex("\\s+"), " ") == searchTerm) {
                             onlineResults = resolved
                             destination = if (resolved.size == 1) resolved.first() else null
+                            if (resolved.size == 1) compassMode = "destination"
                             searchStatus = when {
                                 resolved.isEmpty() -> when (language) {
                                     "hi" -> "जगह नहीं मिली। शहर के साथ राज्य या देश का नाम भी लिखकर खोजें।"
