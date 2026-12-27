@@ -540,7 +540,7 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
                 }
             }
         ) { padding ->
-            Column(Modifier.fillMaxSize().padding(padding).imePadding().background(Ink).then(if (tab == 3) Modifier.verticalScroll(rememberScrollState()) else Modifier).padding(horizontal = if (tab == 0) 10.dp else 8.dp, vertical = if (tab == 0) 2.dp else 4.dp)) {
+            Column(Modifier.fillMaxSize().padding(padding).imePadding().background(Ink).then(if (tab != 0) Modifier.verticalScroll(rememberScrollState()) else Modifier).padding(horizontal = if (tab == 0) 10.dp else 8.dp, vertical = if (tab == 0) 2.dp else 4.dp)) {
                 if (tab == 0) {
                     Row(
                         modifier = Modifier.fillMaxWidth().height(26.dp),
@@ -577,15 +577,15 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
                         onOpenTranslator = { toolsSelection = 2; navigateToTab(4) },
                         onOpenCurrency = { toolsSelection = 1; navigateToTab(4) }
                     )
-                    1 -> FeatureScreenFrame(Modifier.weight(1f)) { CalendarScreen(appLanguage, selectedCountryCode, selectedTimeZoneId) }
-                    2 -> FeatureScreenFrame(Modifier.weight(1f)) { CalculatorScreen(appLanguage) }
+                    1 -> FeatureScreenFrame { CalendarScreen(appLanguage, selectedCountryCode, selectedTimeZoneId) }
+                    2 -> FeatureScreenFrame { CalculatorScreen(appLanguage) }
                     3 -> ClockScreen(onSpeak, appLanguage, selectedCountryCode, selectedTimeZoneId, onTimeZoneChange = { zone ->
                         selectedTimeZoneId = zone
                         context.getSharedPreferences("smarttools_settings", android.content.Context.MODE_PRIVATE)
                             .edit().putString("selected_timezone", zone).apply()
                         ensureHourlyChimeScheduled(context)
                     })
-                    else -> FeatureScreenFrame(Modifier.weight(1f)) { ToolsScreen(appLanguage, toolsSelection, selectedCountryCode) }
+                    else -> FeatureScreenFrame { ToolsScreen(appLanguage, toolsSelection, selectedCountryCode) }
                 }
             }
         }
@@ -709,7 +709,7 @@ private fun SmartToolsHomeScreen(
         }
 
         // The live two-way interpreter is part of the home screen, not hidden behind another tab.
-        TranslatorCard(language, compact = true)
+        TranslatorCard(language, compact = false)
     }
 }
 
@@ -1670,7 +1670,7 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
     val showAlternateDates = calendarPreferences.getBoolean("calendar_show_alternate", true)
     val showHolidayMarkers = calendarPreferences.getBoolean("calendar_show_holiday_markers", true)
     Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(24.dp)) {
-        Column(Modifier.padding(10.dp)) {
+        Column(Modifier.padding(16.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(appText("calendar_system", appLanguage), color = Muted, fontSize = 11.sp, modifier = Modifier.weight(1f))
                 Box {
@@ -1754,7 +1754,7 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
                 }
             }
             Spacer(Modifier.height(10.dp))
-            LazyVerticalGrid(columns = GridCells.Fixed(7), modifier = Modifier.height(240.dp), userScrollEnabled = false) {
+            LazyVerticalGrid(columns = GridCells.Fixed(7), modifier = Modifier.height(300.dp), userScrollEnabled = false) {
                 items(calendarMonth.cells) { cell ->
                     val gregorianDate = cell.date
                     Box(Modifier.padding(2.dp).aspectRatio(1f).background(
@@ -1822,7 +1822,7 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
         .sortedBy { it.first }
     Spacer(Modifier.height(12.dp))
     Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
-        Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(appText("selected_date", appLanguage), color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
             Text(selectedDate.dayOfWeek.getDisplayName(TextStyle.FULL, calendarLocale), color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
             Text(selectedDate.format(java.time.format.DateTimeFormatter.ofPattern("dd MMMM yyyy", calendarLocale)), color = Muted)
@@ -1963,7 +1963,7 @@ private fun CalculatorScreen(appLanguage: String) {
             }
             Spacer(Modifier.height(8.dp))
             keys.chunked(4).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.fillMaxWidth()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     row.forEach { key ->
                         Button(onClick = {
                             when (key) {
@@ -1973,7 +1973,7 @@ private fun CalculatorScreen(appLanguage: String) {
                                 "√", "sin", "cos", "tan", "asin", "acos", "atan", "log", "ln", "abs", "exp", "sinh", "cosh", "tanh" -> expression += if (key == "√") "sqrt(" else "$key("
                                 else -> expression += key
                             }
-                        }, modifier = Modifier.weight(1f).height(42.dp), contentPadding = PaddingValues(0.dp),
+                        }, modifier = Modifier.weight(1f).height(48.dp), contentPadding = PaddingValues(0.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = if (key in listOf("=", "C")) Accent else Color(0xFF293854))) {
                             Text(key, color = if (key in listOf("=", "C")) Ink else Color.White, fontSize = 14.sp)
                         }
