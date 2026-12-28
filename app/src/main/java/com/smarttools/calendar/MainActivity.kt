@@ -1945,8 +1945,6 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 280.dp)
-                    .verticalScroll(rememberScrollState())
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
