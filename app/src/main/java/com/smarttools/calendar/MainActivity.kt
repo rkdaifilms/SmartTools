@@ -1845,6 +1845,17 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
                                             fontWeight = if (gregorianDate == today) FontWeight.Bold else FontWeight.Normal,
                                             fontSize = 13.sp
                                         )
+                                        // Nepal's BS calendar shows the Bikram Sambat date as the
+                                        // main number and the matching Gregorian date beneath it.
+                                        if (calendarSystem == "nepali") {
+                                            Text(
+                                                "AD ${gregorianDate.dayOfMonth}",
+                                                color = if (gregorianDate == today) Ink.copy(alpha = 0.78f) else Color(0xFFFFD27A),
+                                                fontSize = 8.sp,
+                                                maxLines = 1,
+                                                softWrap = false
+                                            )
+                                        }
                                         if (calendarSystem == "nepali" && cell.tithiLabel != null) {
                                             Text(
                                                 cell.tithiLabel,
