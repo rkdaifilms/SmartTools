@@ -19,9 +19,11 @@ import android.net.Uri
 import coil.compose.AsyncImage
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
@@ -393,6 +395,9 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
     var tab by rememberSaveable {
         mutableIntStateOf(navigationPrefs.getInt("last_tab", 0).coerceIn(0, 4))
     }
+    // Each feature opens at its own top; do not inherit another tab scroll offset.
+    val featureScrollState = remember(tab) { androidx.compose.foundation.ScrollState(0) }
+    LaunchedEffect(tab) { featureScrollState.scrollTo(0) }
     var tabHistory by rememberSaveable {
         mutableStateOf(navigationPrefs.getString("tab_history", "") ?: "")
     }
@@ -411,6 +416,7 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
             tab = stack.last()
             tabHistory = stack.dropLast(1).joinToString(",")
         } else {
+            tab = 0
             tabHistory = ""
         }
     }
@@ -487,8 +493,6 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
             translator.close()
         }
     }
-    val tabKeys = listOf("home", "calendar", "calculator", "clock", "tools")
-    val tabs = tabKeys.map { appText(it, appLanguage) }
     val layoutDirection = if (appLanguage == "ur" || appLanguage == "ar" || appLanguage == "fa" || appLanguage == "he") LayoutDirection.Rtl else LayoutDirection.Ltr
     CompositionLocalProvider(
         LocalDensity provides androidx.compose.ui.unit.Density(density.density, density.fontScale * appFontScale),
@@ -498,54 +502,76 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
         primary = Accent, background = Ink, surface = Panel,
         onPrimary = Ink, onBackground = Color.White, onSurface = Color.White
     )) {
-        BackHandler(enabled = settingsOpen || tabHistory.isNotBlank()) {
+        BackHandler(enabled = settingsOpen || tab != 0 || tabHistory.isNotBlank()) {
             if (settingsOpen) settingsOpen = false else goBackOneTab()
         }
-        Scaffold(containerColor = Ink, bottomBar = {
-            NavigationBar(containerColor = Color(0xFF111B2D), tonalElevation = 0.dp) {
-                val icons = listOf(Icons.Default.Home, Icons.Default.CalendarMonth, Icons.Default.Calculate, Icons.Default.AccessTime, Icons.Default.Apps)
-                tabs.forEachIndexed { i, label ->
-                    NavigationBarItem(selected = tab == i, onClick = {
-                        if (tab != i) {
-                            val validHistory = tabHistory.split(",")
-                                .mapNotNull { it.toIntOrNull()?.takeIf { index -> index in 0..4 } }
-                            // Keep a bounded history so repeated tab switching cannot grow preferences forever.
-                            tabHistory = (validHistory + tab).takeLast(20).joinToString(",")
-                            tab = i
+        Scaffold(
+            containerColor = Ink,
+            bottomBar = {
+                if (tab == 0) {
+                    val dockLabels = if (appLanguage == "hi")
+                        listOf("कैलेंडर", "कैलकुलेटर", "कम्पास", "अनुवादक", "मुद्रा")
+                    else listOf("Calendar", "Calculator", "Compass", "Translator", "Currency")
+                    val dockIcons = listOf(Icons.Default.CalendarMonth, Icons.Default.Calculate, Icons.Default.Explore, Icons.Default.Translate, Icons.Default.CurrencyExchange)
+                    val dockActions = listOf(
+                        { navigateToTab(1) },
+                        { navigateToTab(2) },
+                        { toolsSelection = 0; navigateToTab(4) },
+                        { toolsSelection = 2; navigateToTab(4) },
+                        { toolsSelection = 1; navigateToTab(4) }
+                    )
+                    NavigationBar(
+                        containerColor = Color(0xFF170D12),
+                        contentColor = Color(0xFFFFD27A),
+                        tonalElevation = 12.dp
+                    ) {
+                        dockLabels.forEachIndexed { index, label ->
+                            NavigationBarItem(
+                                selected = false,
+                                onClick = dockActions[index],
+                                icon = { Icon(dockIcons[index], contentDescription = label, modifier = Modifier.size(27.dp)) },
+                                label = { Text(label, maxLines = 1, fontSize = 10.sp, fontWeight = FontWeight.Bold) },
+                                alwaysShowLabel = true,
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = Color(0xFFFFE5A3),
+                                    selectedTextColor = Color(0xFFFFE5A3),
+                                    unselectedIconColor = Color(0xFFD7B77B),
+                                    unselectedTextColor = Color(0xFFD7B77B),
+                                    indicatorColor = Color(0xFF4B291F)
+                                )
+                            )
                         }
-                    },
-                        icon = { Icon(icons[i], contentDescription = label) },
-                        label = null,
-                        colors = NavigationBarItemDefaults.colors(selectedIconColor = Accent, indicatorColor = Color(0xFF263650), selectedTextColor = Accent, unselectedTextColor = Muted))
+                    }
                 }
             }
-        }) { padding ->
-            Column(Modifier.fillMaxSize().padding(padding).imePadding().background(Ink).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (tabHistory.isNotBlank()) {
-                        IconButton(onClick = { goBackOneTab() }) {
-                            Icon(Icons.Default.ArrowBack, contentDescription = appText("ui_back", appLanguage), tint = Accent)
+        ) { padding ->
+            Column(Modifier.fillMaxWidth().then(if (tab == 2) Modifier else Modifier.verticalScroll(featureScrollState)).padding(padding).imePadding().background(Ink).padding(horizontal = if (tab == 0) 10.dp else 8.dp, vertical = if (tab == 0) 2.dp else 4.dp)) {
+                if (tab == 0) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().height(26.dp),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(onClick = { settingsOpen = true }) {
+                            Icon(Icons.Default.Settings, contentDescription = appText("settings", appLanguage), tint = Color(0xFFFFC66B), modifier = Modifier.size(26.dp))
                         }
                     }
-                    Box(
-                        modifier = Modifier.size(42.dp).clip(CircleShape).background(Color(0xFF0B1220)),
-                        contentAlignment = Alignment.Center
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().height(40.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Image(
-                            painter = painterResource(id = R.drawable.ic_launcher_art),
-                            contentDescription = "SmartTools app icon",
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    }
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("SMARTTOOLS", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-                        Text(tabs[tab], color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                    }
-                    IconButton(onClick = { settingsOpen = true }) {
-                        Icon(Icons.Default.Settings, contentDescription = appText("settings", appLanguage), tint = Accent, modifier = Modifier.size(27.dp))
+                        IconButton(onClick = { goBackOneTab() }) {
+                            Icon(Icons.Default.ArrowBack, contentDescription = appText("ui_back", appLanguage), tint = Color(0xFFFFC66B), modifier = Modifier.size(28.dp))
+                        }
+                        Text("SMART TOOLS", color = Color(0xFFFFD27A), fontSize = 18.sp, fontWeight = FontWeight.Black, letterSpacing = 1.1.sp)
+                        IconButton(onClick = { settingsOpen = true }) {
+                            Icon(Icons.Default.Settings, contentDescription = appText("settings", appLanguage), tint = Color(0xFFFFC66B), modifier = Modifier.size(27.dp))
+                        }
                     }
                 }
-                Spacer(Modifier.height(10.dp))
+                if (tab != 0) Spacer(Modifier.height(4.dp))
                 when (tab) {
                     0 -> SmartToolsHomeScreen(
                         language = appLanguage,
@@ -553,17 +579,18 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
                         onOpenCalendar = { navigateToTab(1) },
                         onOpenCalculator = { navigateToTab(2) },
                         onOpenCompass = { toolsSelection = 0; navigateToTab(4) },
-                        onOpenTranslator = { toolsSelection = 2; navigateToTab(4) }
+                        onOpenTranslator = { toolsSelection = 2; navigateToTab(4) },
+                        onOpenCurrency = { toolsSelection = 1; navigateToTab(4) }
                     )
-                    1 -> CalendarScreen(appLanguage, selectedCountryCode, selectedTimeZoneId)
-                    2 -> CalculatorScreen(appLanguage)
+                    1 -> FeatureScreenFrame { CalendarScreen(appLanguage, selectedCountryCode, selectedTimeZoneId) }
+                    2 -> FeatureScreenFrame { CalculatorScreen(appLanguage) }
                     3 -> ClockScreen(onSpeak, appLanguage, selectedCountryCode, selectedTimeZoneId, onTimeZoneChange = { zone ->
                         selectedTimeZoneId = zone
                         context.getSharedPreferences("smarttools_settings", android.content.Context.MODE_PRIVATE)
                             .edit().putString("selected_timezone", zone).apply()
                         ensureHourlyChimeScheduled(context)
                     })
-                    else -> ToolsScreen(appLanguage, toolsSelection, selectedCountryCode)
+                    else -> FeatureScreenFrame { ToolsScreen(appLanguage, toolsSelection, selectedCountryCode) }
                 }
             }
         }
@@ -617,113 +644,104 @@ private fun SmartToolsHomeScreen(
     onOpenCalendar: () -> Unit,
     onOpenCalculator: () -> Unit,
     onOpenCompass: () -> Unit,
-    onOpenTranslator: () -> Unit
+    onOpenTranslator: () -> Unit,
+    onOpenCurrency: () -> Unit
 ) {
-    val context = LocalContext.current
     val watchSpec = remember { ClockModelCatalog.models.first() }
-    val labels = if (language == "hi") {
-        listOf("कैलेंडर", "कैलकुलेटर", "कम्पास", "अनुवादक")
-    } else {
-        listOf("Calendar", "Calculator", "Compass", "Translator")
-    }
-    val wallpaperLabel = if (language == "hi") "वॉलपेपर सेट करें" else "Set wallpaper"
-    val watchLabel = if (language == "hi") "3D स्मार्ट वॉच" else "3D Smart Watch"
-    val actions = listOf(onOpenCalendar, onOpenCalculator, onOpenCompass, onOpenTranslator)
-    val icons = listOf(Icons.Default.CalendarMonth, Icons.Default.Calculate, Icons.Default.Explore, Icons.Default.Translate)
-
+    val watchLabel = if (language == "hi") "3D स्मार्ट घड़ी" else "3D Smart Clock"
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
+        // Reference-inspired clock stage: luminous mechanical clock above a richly colored panel.
         Card(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(28.dp),
-            colors = CardDefaults.cardColors(containerColor = Panel),
-            elevation = CardDefaults.cardElevation(defaultElevation = 5.dp)
+            shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF241417)),
+            elevation = CardDefaults.cardElevation(defaultElevation = 18.dp)
         ) {
             Column(
-                modifier = Modifier.padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(watchLabel, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                        Text(
-                            if (language == "hi") "लाइव 3D घड़ी प्रीव्यू" else "Live 3D clock preview",
-                            color = Muted,
-                            fontSize = 12.sp
+                modifier = Modifier
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color(0xFF342020), Color(0xFF21171B), Color(0xFF120E14))
                         )
-                    }
-                    Icon(Icons.Default.Watch, contentDescription = null, tint = Accent, modifier = Modifier.size(30.dp))
-                }
+                    )
+                    .border(
+                        2.dp,
+                        Brush.linearGradient(listOf(Color(0xFFFFE8AE), Color(0xFF9E573C), Color(0xFFFFD27A))),
+                        RoundedCornerShape(22.dp)
+                    )
+                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Text(
+                    watchLabel,
+                    color = Color(0xFFFFD989),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.ExtraBold
+                )
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(218.dp)
-                        .clip(RoundedCornerShape(22.dp))
-                        .background(Color(0xFF0B1322))
-                        .clickable(onClick = onOpenClock)
+                        .height(94.dp)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(
+                            Brush.radialGradient(
+                                colors = listOf(
+                                    Color(0xFF806044), Color(0xFF42303A),
+                                    Color(0xFF252333), Color(0xFF101018)
+                                )
+                            )
+                        )
+                        .clickable(onClick = onOpenClock),
+                    contentAlignment = Alignment.Center
                 ) {
                     MechanicalClock3DPreview(
                         spec = watchSpec,
-                        modifier = Modifier.fillMaxSize()
+                        modifier = Modifier.fillMaxSize().padding(5.dp)
                     )
                     Text(
-                        if (language == "hi") "डिज़ाइन बदलने के लिए खोलें" else "Tap to customize",
-                        color = Color.White.copy(alpha = 0.85f),
-                        fontSize = 11.sp,
-                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp)
+                        if (language == "hi") "घड़ी बदलने के लिए टैप करें" else "Tap to customize",
+                        color = Color(0xFFFFE2A0),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 2.dp)
                     )
                 }
-                Button(
-                    onClick = {
-                        val pickerIntent = Intent(android.app.WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).apply {
-                            putExtra(
-                                android.app.WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT,
-                                android.content.ComponentName(context, Native3DClockWallpaperService::class.java)
-                            )
-                        }
-                        runCatching { context.startActivity(pickerIntent) }
-                            .onFailure {
-                                android.widget.Toast.makeText(
-                                    context,
-                                    if (language == "hi") "वॉलपेपर प्रीव्यू नहीं खुल सका" else "Could not open wallpaper preview",
-                                    android.widget.Toast.LENGTH_LONG
-                                ).show()
-                            }
-                    },
-                    modifier = Modifier.fillMaxWidth().height(54.dp),
-                    shape = RoundedCornerShape(17.dp)
-                ) {
-                    Icon(Icons.Default.Wallpaper, contentDescription = null)
-                    Spacer(Modifier.width(9.dp))
-                    Text(wallpaperLabel, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                }
-                Text(
-                    if (language == "hi") "वॉइस टाइम और घड़ी सेटिंग्स के लिए घड़ी खोलें।" else "Open the clock to customize voice time and clock settings.",
-                    color = Muted,
-                    fontSize = 11.sp
-                )
             }
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            HomeToolCard(labels[0], icons[0], actions[0], Modifier.weight(1f))
-            HomeToolCard(labels[1], icons[1], actions[1], Modifier.weight(1f))
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            HomeToolCard(labels[2], icons[2], actions[2], Modifier.weight(1f))
-            HomeToolCard(labels[3], icons[3], actions[3], Modifier.weight(1f))
-        }
+        // The live two-way interpreter is part of the home screen, not hidden behind another tab.
+        TranslatorCard(language, compact = false)
+    }
+}
+
+@Composable
+private fun FeatureScreenFrame(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .widthIn(max = 760.dp)
+            .shadow(16.dp, RoundedCornerShape(26.dp), clip = false)
+            .clip(RoundedCornerShape(26.dp))
+            .background(
+                Brush.linearGradient(
+                    listOf(
+                        Color(0xFFFFE7A0),
+                        Color(0xFFB8792C),
+                        Color(0xFF4B2A18),
+                        Color(0xFF21120D)
+                    )
+                )
+            )
+            .border(1.dp, Color(0xFFFFD77B), RoundedCornerShape(26.dp))
+            .padding(2.dp)
+            .background(Color(0xFF1B1010), RoundedCornerShape(24.dp))
+            .padding(2.dp)
+    ) {
+        content()
     }
 }
 
@@ -735,22 +753,51 @@ private fun HomeToolCard(
     modifier: Modifier = Modifier
 ) {
     Card(
-        modifier = modifier.height(108.dp).clickable(onClick = onClick),
-        shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = Panel),
-        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
+        modifier = modifier
+            .height(122.dp)
+            .shadow(18.dp, RoundedCornerShape(24.dp), clip = false)
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF2B1B0C)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
     ) {
         Column(
-            modifier = Modifier.fillMaxSize().padding(14.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.linearGradient(
+                        listOf(Color(0xFF6B4A1F), Color(0xFF38230E), Color(0xFF160E07))
+                    )
+                )
+                .border(1.dp, Color(0xFFE0B85B).copy(alpha = 0.92f), RoundedCornerShape(24.dp))
+                .padding(vertical = 12.dp, horizontal = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
             Box(
-                modifier = Modifier.size(64.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xFF293B59)),
+                modifier = Modifier
+                    .size(66.dp)
+                    .shadow(8.dp, RoundedCornerShape(22.dp), clip = false)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color(0xFFFFF0A8), Color(0xFFE5B94F), Color(0xFF9C6418))
+                        )
+                    )
+                    .border(1.dp, Color(0xFFFFE9A6).copy(alpha = 0.95f), RoundedCornerShape(22.dp)),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(icon, contentDescription = label, tint = Accent, modifier = Modifier.size(36.dp))
+                Icon(icon, contentDescription = label, tint = Color(0xFF39220A), modifier = Modifier.size(38.dp))
             }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                label,
+                color = Color(0xFFFFE6A0),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.ExtraBold,
+                maxLines = 1,
+                softWrap = false
+            )
         }
     }
 }
@@ -1560,7 +1607,7 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
         onDispose { calendarPreferences.unregisterOnSharedPreferenceChangeListener(listener) }
     }
     var calendarSystemMenu by remember { mutableStateOf(false) }
-    var showCalendarDetails by rememberSaveable { mutableStateOf(false) }
+    var showCalendarDetails by rememberSaveable { mutableStateOf(true) }
     var countries by remember {
         mutableStateOf(Locale.getISOCountries().mapNotNull { code ->
             val name = Locale("", code).getDisplayCountry(calendarLocale)
@@ -1627,7 +1674,45 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
     }
     val showAlternateDates = calendarPreferences.getBoolean("calendar_show_alternate", true)
     val showHolidayMarkers = calendarPreferences.getBoolean("calendar_show_holiday_markers", true)
-    Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(24.dp)) {
+    // Keep the primary month calendar unmistakably separate from the holiday list.
+    Text(
+        if (appLanguage == "hi") "मुख्य कैलेंडर" else if (appLanguage == "ne") "मुख्य पात्रो" else "MAIN CALENDAR",
+        modifier = Modifier.fillMaxWidth().padding(start = 4.dp, top = 8.dp, bottom = 4.dp),
+        color = Accent,
+        fontSize = 15.sp,
+        fontWeight = FontWeight.ExtraBold
+    )
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .wrapContentHeight()
+            .pointerInput(calendarMonth.firstDate, calendarSystem) {
+                var horizontalDistance = 0f
+                detectHorizontalDragGestures(
+                    onHorizontalDrag = { change, dragAmount ->
+                        horizontalDistance += dragAmount
+                        change.consume()
+                    },
+                    onDragEnd = {
+                        if (horizontalDistance > 70f) {
+                            val previous = if (calendarSystem == "nepali") shiftNepaliCalendarMonth(calendarMonth.firstDate, -1)
+                                else shiftCalendarMonth(calendarMonth.firstDate, calendarSystem, calendarLocale, countryCode, -1)
+                            monthAnchorDate = previous
+                            selectedDate = previous
+                        } else if (horizontalDistance < -70f) {
+                            val next = if (calendarSystem == "nepali") shiftNepaliCalendarMonth(calendarMonth.firstDate, 1)
+                                else shiftCalendarMonth(calendarMonth.firstDate, calendarSystem, calendarLocale, countryCode, 1)
+                            monthAnchorDate = next
+                            selectedDate = next
+                        }
+                        horizontalDistance = 0f
+                    },
+                    onDragCancel = { horizontalDistance = 0f }
+                )
+            },
+        colors = CardDefaults.cardColors(containerColor = Panel),
+        shape = RoundedCornerShape(24.dp)
+    ) {
         Column(Modifier.padding(16.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(appText("calendar_system", appLanguage), color = Muted, fontSize = 11.sp, modifier = Modifier.weight(1f))
@@ -1712,41 +1797,70 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
                 }
             }
             Spacer(Modifier.height(10.dp))
-            LazyVerticalGrid(columns = GridCells.Fixed(7), modifier = Modifier.height(300.dp), userScrollEnabled = false) {
-                items(calendarMonth.cells) { cell ->
-                    val gregorianDate = cell.date
-                    Box(Modifier.padding(3.dp).aspectRatio(1f).background(
-                        when {
-                            gregorianDate != null && gregorianDate == selectedDate -> Accent
-                            gregorianDate != null && gregorianDate == today -> Color(0xFF52627D)
-                            else -> Color.Transparent
-                        }, RoundedCornerShape(12.dp)).clickable(enabled = gregorianDate != null) {
-                            gregorianDate?.let { selectedDate = it }
-                        },
-                        contentAlignment = Alignment.Center) {
-                        if (gregorianDate != null) {
-                            val dayNumber = cell.dayNumber ?: gregorianDate.dayOfMonth
-                            val nepaliDay = if (calendarSystem != "nepali" && countryCode == "NP" && calendarSystem == "auto") runCatching {
-                                NepaliDate.ofGregorian(gregorianDate.year, gregorianDate.monthValue, gregorianDate.dayOfMonth).dayOfMonth
-                            }.getOrNull() else null
-                            val alternateDay = remember(gregorianDate, calendarSystem, appLanguage, countryCode) {
-                                if (calendarSystem == "auto") formatAlternateCalendarDay(gregorianDate, calendarSystem, calendarLocale, countryCode) else null
-                            }
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("$dayNumber", color = if (gregorianDate == today) Ink else Color.White,
-                                    fontWeight = if (gregorianDate == today) FontWeight.Bold else FontWeight.Normal,
-                                    fontSize = 13.sp)
-                                if (calendarSystem == "nepali" && cell.tithiLabel != null) {
-                                    Text(cell.tithiLabel, color = if (gregorianDate == today) Ink else Color(0xFF9FE3FF),
-                                        fontSize = 6.sp, maxLines = 1, softWrap = false)
-                                } else if (showAlternateDates && nepaliDay != null) {
-                                    Text("$nepaliDay", color = if (gregorianDate == today) Ink else Muted, fontSize = 8.sp)
-                                } else if (showAlternateDates && alternateDay != null) {
-                                    Text(alternateDay, color = if (gregorianDate == today) Ink else Color(0xFF9FE3FF), fontSize = 8.sp)
-                                }
-                                if (showHolidayMarkers && (cell.isPublicHoliday || cell.eventLabels.isNotEmpty() ||
-                                    !publicHolidays[gregorianDate.toString()].isNullOrEmpty())) {
-                                    Text("•", color = Color(0xFFFF8A80), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                calendarMonth.cells.chunked(7).forEach { week ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        week.forEach { cell ->
+                            val gregorianDate = cell.date
+                            Box(
+                                Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                                    .background(
+                                        when {
+                                            gregorianDate != null && gregorianDate == selectedDate -> Accent
+                                            gregorianDate != null && gregorianDate == today -> Color(0xFF52627D)
+                                            else -> Color.Transparent
+                                        },
+                                        RoundedCornerShape(12.dp)
+                                    )
+                                    .clickable(enabled = gregorianDate != null) {
+                                        gregorianDate?.let { selectedDate = it }
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (gregorianDate != null) {
+                                    val dayNumber = cell.dayNumber ?: gregorianDate.dayOfMonth
+                                    val nepaliDay = if (calendarSystem != "nepali" && countryCode == "NP" && calendarSystem == "auto") runCatching {
+                                        NepaliDate.ofGregorian(gregorianDate.year, gregorianDate.monthValue, gregorianDate.dayOfMonth).dayOfMonth
+                                    }.getOrNull() else null
+                                    val alternateDay = remember(gregorianDate, calendarSystem, appLanguage, countryCode) {
+                                        if (calendarSystem == "auto") formatAlternateCalendarDay(gregorianDate, calendarSystem, calendarLocale, countryCode) else null
+                                    }
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Text(
+                                            "$dayNumber",
+                                            color = if (gregorianDate == today) Ink else Color.White,
+                                            fontWeight = if (gregorianDate == today) FontWeight.Bold else FontWeight.Normal,
+                                            fontSize = 13.sp
+                                        )
+                                        if (calendarSystem == "nepali" && cell.tithiLabel != null) {
+                                            Text(
+                                                cell.tithiLabel,
+                                                color = if (gregorianDate == today) Ink else Color(0xFF9FE3FF),
+                                                fontSize = 6.sp,
+                                                maxLines = 1,
+                                                softWrap = false
+                                            )
+                                        } else if (showAlternateDates && nepaliDay != null) {
+                                            Text("$nepaliDay", color = if (gregorianDate == today) Ink else Muted, fontSize = 8.sp)
+                                        } else if (showAlternateDates && alternateDay != null) {
+                                            Text(alternateDay, color = if (gregorianDate == today) Ink else Color(0xFF9FE3FF), fontSize = 8.sp)
+                                        }
+                                        if (showHolidayMarkers && (
+                                            cell.isPublicHoliday ||
+                                                cell.eventLabels.isNotEmpty() ||
+                                                !publicHolidays[gregorianDate.toString()].isNullOrEmpty()
+                                        )) {
+                                            Text("•", color = Color(0xFFFF8A80), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -1803,6 +1917,17 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
             }
         }
     }
+    Spacer(Modifier.height(8.dp))
+    CalendarReminderCard(selectedDate, appLanguage, selectedTimeZoneId)
+    BirthdayEventsCard(appLanguage)
+
+    Text(
+        if (appLanguage == "hi") "छुट्टियाँ और त्योहार" else if (appLanguage == "ne") "बिदा र चाडपर्व" else "HOLIDAYS & FESTIVALS",
+        modifier = Modifier.fillMaxWidth().padding(start = 4.dp, top = 8.dp),
+        color = Accent,
+        fontSize = 14.sp,
+        fontWeight = FontWeight.ExtraBold
+    )
     TextButton(
         onClick = { showCalendarDetails = !showCalendarDetails },
         modifier = Modifier.fillMaxWidth(),
@@ -1818,7 +1943,12 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
     }
     if (showCalendarDetails) {
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
-            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 if (festivalItems.isEmpty()) {
                     Text(calendarStatusText("none", appLanguage), color = Muted, fontSize = 12.sp)
                 } else {
@@ -1832,9 +1962,6 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
             }
         }
     }
-    Spacer(Modifier.height(8.dp))
-    CalendarReminderCard(selectedDate, appLanguage, selectedTimeZoneId)
-    BirthdayEventsCard(appLanguage)
 
 }
 
@@ -1890,82 +2017,88 @@ private fun CalculatorScreen(appLanguage: String) {
         "abs", "%", "=", "exp",
         "sinh", "cosh", "tanh"
     )
-    Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(24.dp)) {
-        Column(Modifier.padding(16.dp)) {
-            Column(
-                Modifier.fillMaxWidth().heightIn(min = 36.dp, max = 132.dp)
-                    .verticalScroll(rememberScrollState())
-            ) {
-                Text(expression.ifBlank { " " }, color = Muted, fontSize = 20.sp)
-            }
-            Text(result, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold, maxLines = 2, softWrap = true)
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                listOf("MC", "MR", "M+", "M−").forEach { key ->
-                    OutlinedButton(
-                        onClick = {
-                            when (key) {
-                                "MC" -> saveMemory(0.0)
-                                "MR" -> expression += memory.toString()
-                                "M+" -> runCatching { saveMemory(memory + ExpressionEvaluator(expression.replace('−', '-').replace("√", "sqrt"), useRadians).evaluate()) }
-                                "M−" -> runCatching { saveMemory(memory - ExpressionEvaluator(expression.replace('−', '-').replace("√", "sqrt"), useRadians).evaluate()) }
-                            }
-                        },
-                        modifier = Modifier.weight(1f),
-                        contentPadding = PaddingValues(horizontal = 2.dp, vertical = 6.dp)
-                    ) { Text(key, fontSize = 11.sp) }
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+        Text(appText("calculator", appLanguage), color = Accent, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(24.dp)) {
+            Column(Modifier.padding(16.dp)) {
+                Column(
+                    Modifier.fillMaxWidth().heightIn(min = 36.dp, max = 132.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    Text(expression.ifBlank { " " }, color = Muted, fontSize = 20.sp)
                 }
-                Button(onClick = { useRadians = !useRadians }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 2.dp, vertical = 6.dp)) {
-                    Text(if (useRadians) "RAD" else "DEG", fontSize = 11.sp)
+                Text(result, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold, maxLines = 2, softWrap = true)
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                    listOf("MC", "MR", "M+", "M−").forEach { key ->
+                        OutlinedButton(
+                            onClick = {
+                                when (key) {
+                                    "MC" -> saveMemory(0.0)
+                                    "MR" -> expression += memory.toString()
+                                    "M+" -> runCatching { saveMemory(memory + ExpressionEvaluator(expression.replace('−', '-').replace("√", "sqrt"), useRadians).evaluate()) }
+                                    "M−" -> runCatching { saveMemory(memory - ExpressionEvaluator(expression.replace('−', '-').replace("√", "sqrt"), useRadians).evaluate()) }
+                                }
+                            },
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(horizontal = 2.dp, vertical = 6.dp)
+                        ) { Text(key, fontSize = 11.sp) }
+                    }
+                    Button(onClick = { useRadians = !useRadians }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 2.dp, vertical = 6.dp)) {
+                        Text(if (useRadians) "RAD" else "DEG", fontSize = 11.sp)
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                keys.chunked(4).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        row.forEach { key ->
+                            Button(onClick = {
+                                when (key) {
+                                    "C" -> { expression = ""; result = "0" }
+                                    "⌫" -> { expression = expression.dropLast(1); result = "0" }
+                                    "=" -> calculate()
+                                    "√", "sin", "cos", "tan", "asin", "acos", "atan", "log", "ln", "abs", "exp", "sinh", "cosh", "tanh" -> expression += if (key == "√") "sqrt(" else "$key("
+                                    else -> expression += key
+                                }
+                            }, modifier = Modifier.weight(1f).height(48.dp), contentPadding = PaddingValues(0.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = if (key in listOf("=", "C")) Accent else Color(0xFF293854))) {
+                                Text(key, color = if (key in listOf("=", "C")) Ink else Color.White, fontSize = 14.sp)
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(6.dp))
                 }
             }
-            Spacer(Modifier.height(8.dp))
-            keys.chunked(4).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    row.forEach { key ->
-                        Button(onClick = {
-                            when (key) {
-                                "C" -> { expression = ""; result = "0" }
-                                "⌫" -> { expression = expression.dropLast(1); result = "0" }
-                                "=" -> calculate()
-                                "√", "sin", "cos", "tan", "asin", "acos", "atan", "log", "ln", "abs", "exp", "sinh", "cosh", "tanh" -> expression += if (key == "√") "sqrt(" else "$key("
-                                else -> expression += key
-                            }
-                        }, modifier = Modifier.weight(1f).height(48.dp), contentPadding = PaddingValues(0.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = if (key in listOf("=", "C")) Accent else Color(0xFF293854))) {
-                            Text(key, color = if (key in listOf("=", "C")) Ink else Color.White, fontSize = 14.sp)
+        }
+        if (history.isNotEmpty()) {
+            Spacer(Modifier.height(12.dp))
+            Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
+                Column(
+                    Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState())
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(appText("history", appLanguage), color = Accent, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { history.clear(); saveHistory() }) { Text(appText("clear", appLanguage), color = Muted) }
+                    }
+                    history.forEach { (input, output) ->
+                        Column(
+                            Modifier.fillMaxWidth().clickable { expression = input; result = output },
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(input, color = Muted, fontSize = 13.sp, softWrap = true)
+                            Text("= $output", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, softWrap = true)
                         }
                     }
                 }
-                Spacer(Modifier.height(6.dp))
             }
         }
-    }
-    if (history.isNotEmpty()) {
+        Spacer(Modifier.height(16.dp))
+        Divider(color = Color(0xFF8A6338), thickness = 1.dp)
         Spacer(Modifier.height(12.dp))
-        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
-            Column(
-                Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState())
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(appText("history", appLanguage), color = Accent, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { history.clear(); saveHistory() }) { Text(appText("clear", appLanguage), color = Muted) }
-                }
-                history.forEach { (input, output) ->
-                    Column(
-                        Modifier.fillMaxWidth().clickable { expression = input; result = output },
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        Text(input, color = Muted, fontSize = 13.sp, softWrap = true)
-                        Text("= $output", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, softWrap = true)
-                    }
-                }
-            }
-        }
+        ProfessionalCalculatorTools(appLanguage)
     }
-    ProfessionalCalculatorTools(appLanguage)
 }
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
@@ -2335,36 +2468,50 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
                                 .edit().putString("clock_mode", "DIGITAL").apply()
                         }, label = { Text(appText("digital", appLanguage)) })
                     }
-                    Row(
-                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    LazyVerticalGrid(
+                        columns = GridCells.Adaptive(minSize = 76.dp),
+                        modifier = Modifier.fillMaxWidth().height(236.dp),
+                        contentPadding = PaddingValues(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        wallpaperStyles.forEach { (key, label) ->
+                        items(wallpaperStyles, key = { it.first }) { (key, label) ->
                             val active = selectedWallpaperStyle == key
                             val model = ClockModelCatalog.models.firstOrNull { it.id == key }
                                 ?: ClockModelCatalog.models.first()
                             Column(
-                                Modifier.width(58.dp).clickable {
-                                    selectedWallpaperStyle = key
-                                    context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE)
-                                        .edit().putString("wallpaper_style", key).apply()
-                                },
+                                Modifier.fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(if (active) Accent.copy(alpha = .12f) else Color(0xFF18243A))
+                                    .border(
+                                        if (active) 2.dp else 1.dp,
+                                        if (active) Accent else Color(0xFF52627D),
+                                        RoundedCornerShape(12.dp)
+                                    )
+                                    .clickable {
+                                        selectedWallpaperStyle = key
+                                        context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE)
+                                            .edit().putString("wallpaper_style", key).apply()
+                                    }
+                                    .padding(vertical = 6.dp, horizontal = 3.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(3.dp)
                             ) {
-                                Box(
-                                    Modifier.size(48.dp)
-                                        .clip(CircleShape)
-                                        .background(if (active) Accent.copy(alpha = .22f) else Color(0xFF18243A))
-                                        .border(if (active) 2.dp else 1.dp, if (active) Accent else Color(0xFF52627D), CircleShape),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    ClockStyleThumbnail(model)
-                                }
-                                Text(label.substringAfter("·").substringBefore("—").trim(),
-                                    color = if (active) Accent else Muted, fontSize = 8.sp, maxLines = 1,
-                                    softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                ClockStyleThumbnail(model)
+                                Text(
+                                    label.substringAfter("·").substringBefore("—").trim(),
+                                    color = if (active) Accent else Color.White,
+                                    fontSize = 9.sp,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    key.removePrefix("CLOCK_"),
+                                    color = Muted,
+                                    fontSize = 8.sp,
+                                    maxLines = 1
+                                )
                             }
                         }
                     }
@@ -2675,7 +2822,7 @@ private val supportedTranslationLanguages = translationLanguages.filter {
     it.code in TranslateLanguage.getAllLanguages()
 }
 @Composable
-private fun TranslatorCard(language: String) {
+private fun TranslatorCard(language: String, compact: Boolean = false) {
     var sourceCode by remember { mutableStateOf("en") }
     var targetCode by remember { mutableStateOf("hi") }
     var sourceText by remember { mutableStateOf("") }
@@ -2688,7 +2835,7 @@ private fun TranslatorCard(language: String) {
     var busy by remember { mutableStateOf(false) }
     var listening by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf(false) }
-    var conversationMode by remember { mutableStateOf(true) }
+    var conversationMode by remember { mutableStateOf(!compact) }
     var activeSide by remember { mutableStateOf("A") }
     var speechSourceCode by remember { mutableStateOf("en") }
     var speechTargetCode by remember { mutableStateOf("hi") }
@@ -2883,15 +3030,21 @@ private fun TranslatorCard(language: String) {
         }
     }
 
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(24.dp), elevation = CardDefaults.cardElevation(defaultElevation = 10.dp)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color(0xFF241417)), shape = RoundedCornerShape(24.dp), elevation = CardDefaults.cardElevation(defaultElevation = 16.dp)) {
+        Column(
+            Modifier.fillMaxWidth()
+                .background(Brush.linearGradient(listOf(Color(0xFF51403A), Color(0xFF281B20), Color(0xFF160F16))))
+                .border(2.dp, Brush.linearGradient(listOf(Color(0xFFFFE7A8), Color(0xFF9A593D), Color(0xFFFFD27A))), RoundedCornerShape(24.dp))
+                .padding(if (compact) 8.dp else 14.dp),
+            verticalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 12.dp)
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(appText("conversation_title", language), color = Accent, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, letterSpacing = 1.sp)
+                    Text(appText("conversation_title", language), color = Accent, fontWeight = FontWeight.ExtraBold, fontSize = if (compact) 10.sp else 17.sp, letterSpacing = 1.sp)
                 }
-                Icon(Icons.Default.Translate, contentDescription = null, tint = Accent, modifier = Modifier.size(30.dp))
+                Icon(Icons.Default.Translate, contentDescription = null, tint = Accent, modifier = Modifier.size(if (compact) 17.dp else 30.dp))
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 8.dp)) {
                 FilterChip(selected = conversationMode, onClick = { conversationMode = true }, enabled = !busy && !listening, label = { Text(appText("conversation_mode", language)) })
                 FilterChip(selected = !conversationMode, onClick = { conversationMode = false }, enabled = !busy && !listening, label = { Text(appText("single_mode", language)) })
                 Spacer(Modifier.weight(1f))
@@ -2908,7 +3061,7 @@ private fun TranslatorCard(language: String) {
                     targetOutputLanguage = sourceCode
                 }) { Icon(Icons.Default.SwapHoriz, contentDescription = appText("swap", language), tint = Accent) }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 8.dp)) {
                 LanguagePicker(appText("person_a", language), sourceCode, Modifier.weight(1f), language, enabled = !busy && !listening) { sourceCode = it; sourceOutput = "" }
                 LanguagePicker(appText("person_b", language), targetCode, Modifier.weight(1f), language, enabled = !busy && !listening) { targetCode = it; targetOutput = "" }
             }
@@ -2951,7 +3104,7 @@ private fun TranslatorCard(language: String) {
             } else {
                 OutlinedTextField(
                     value = sourceText, onValueChange = { sourceText = it; sourceOutput = "" },
-                    label = { Text(appText("text_to_translate", language)) }, modifier = Modifier.fillMaxWidth().inputDepth(), minLines = 3, maxLines = 8,
+                    label = { Text(appText("text_to_translate", language)) }, modifier = Modifier.fillMaxWidth().inputDepth(), minLines = if (compact) 1 else 3, maxLines = if (compact) 2 else 8,
                     textStyle = smartInputTextStyle, colors = smartInputColors(),
                     trailingIcon = {
                         Row {
@@ -2970,7 +3123,7 @@ private fun TranslatorCard(language: String) {
                 }
             }
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Accent)
-            Text(status, color = if (error) Color(0xFFFF8A80) else Muted, fontSize = 12.sp)
+            Text(status, color = if (error) Color(0xFFFF8A80) else Muted, fontSize = if (compact) 9.sp else 12.sp, maxLines = if (compact) 1 else 2)
         }
     }
 }
@@ -2982,7 +3135,12 @@ private fun LanguagePicker(label: String, code: String, modifier: Modifier = Mod
     Column(modifier) {
         Text(label, color = Muted, fontSize = 11.sp)
         Box {
-            OutlinedButton(onClick = { expanded = true }, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(
+                onClick = { expanded = true }, enabled = enabled, modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFFE1A0)),
+                border = androidx.compose.foundation.BorderStroke(1.5.dp, Color(0xFFE5B967)),
+                shape = RoundedCornerShape(14.dp)
+            ) {
                 Text(supportedTranslationLanguages.first { it.code == code }.name, maxLines = 1)
             }
             DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
@@ -3012,8 +3170,14 @@ private fun ConversationSideCard(
     enabled: Boolean,
     uiLanguage: String
 ) {
-    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF243450)), shape = RoundedCornerShape(18.dp), elevation = CardDefaults.cardElevation(defaultElevation = 5.dp)) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF26191B)), shape = RoundedCornerShape(18.dp), elevation = CardDefaults.cardElevation(defaultElevation = 12.dp)) {
+        Column(
+            Modifier.fillMaxWidth()
+                .background(Brush.linearGradient(listOf(Color(0xFF49312D), Color(0xFF28191D), Color(0xFF170F14))))
+                .border(1.5.dp, Brush.linearGradient(listOf(Color(0xFFFFE7A8), Color(0xFF9A593D), Color(0xFFFFD27A))), RoundedCornerShape(18.dp))
+                .padding(11.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
             Text(title, color = Accent, fontWeight = FontWeight.Bold, fontSize = 12.sp)
             OutlinedTextField(
                 value = text, onValueChange = onTextChange, label = { Text(placeholder) },
@@ -3041,7 +3205,7 @@ private fun ConversationSideCard(
 @Composable
 private fun ToolsScreen(language: String, initialTool: Int = 0, selectedCountryCode: String = "NP") {
     val context = LocalContext.current
-    var selectedTool by rememberSaveable(initialTool) { mutableIntStateOf(initialTool.coerceIn(0, 2)) }
+    val selectedTool = initialTool.coerceIn(0, 2)
     var amount by remember { mutableStateOf("1") }
     // Keep the selected country independent from its currency code. Multiple countries
     // can share a currency, but each picker must still show the exact chosen country.
@@ -3086,22 +3250,28 @@ private fun ToolsScreen(language: String, initialTool: Int = 0, selectedCountryC
             loadingCurrencies = false
         }
     }
-    // Convert automatically while the user types; the rate cache avoids a request per keystroke.
+    var refreshRequested by remember { mutableStateOf(false) }
+    // Recalculate when amount or either currency changes; explicit refresh bypasses the hourly cache.
     LaunchedEffect(amount, from, to, currencies) {
+        val forceRefresh = refreshRequested
+        refreshRequested = false
         val parsedAmount = amount.trim().replace(",", "").toDoubleOrNull()
-        if (parsedAmount == null || !parsedAmount.isFinite() || parsedAmount < 0.0 ||
-            from !in currencies || to !in currencies) {
+        if (parsedAmount == null || !parsedAmount.isFinite() || parsedAmount < 0.0) {
             result = null
             convertedAmount = ""
             rateDate = ""
+            error = if (amount.isBlank()) null else "Enter a valid non-negative amount."
             return@LaunchedEffect
         }
+        if (currencies.isEmpty() || from.isBlank() || to.isBlank()) return@LaunchedEffect
+        if (from !in currencies || to !in currencies) return@LaunchedEffect
         delay(350)
         loading = true
         error = null
         try {
-            val quote = fetchFxQuote(from, to)
+            val quote = fetchFxQuote(from, to, forceRefresh)
             val converted = parsedAmount * quote.rate
+            require(converted.isFinite()) { "The converted amount is outside the supported numeric range." }
             val fromLabel = fromOption?.displayName() ?: from
             val toLabel = toOption?.displayName() ?: to
             convertedAmount = "%.2f".format(Locale.US, converted)
@@ -3111,37 +3281,13 @@ private fun ToolsScreen(language: String, initialTool: Int = 0, selectedCountryC
             error = e.message ?: "Could not load exchange rates. Check your internet connection."
             result = null
             convertedAmount = ""
+            rateDate = ""
         } finally {
             loading = false
         }
     }
-    val toolLabels = listOf(
-        appText("direction", language),
-        appText("currency", language),
-        appText("translator", language)
-    )
-    val toolIcons = listOf(Icons.Default.Explore, Icons.Default.SwapHoriz, Icons.Default.Translate)
-
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            toolLabels.forEachIndexed { index, label ->
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(if (selectedTool == index) Color(0xFF293B59) else Panel)
-                        .border(1.dp, if (selectedTool == index) Accent else Color(0xFF34435F), RoundedCornerShape(16.dp))
-                        .clickable { selectedTool = index }
-                        .padding(vertical = 13.dp, horizontal = 4.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(7.dp)
-                ) {
-                    Icon(toolIcons[index], contentDescription = label, tint = if (selectedTool == index) Accent else Muted, modifier = Modifier.size(24.dp))
-                    Text(label, color = if (selectedTool == index) Color.White else Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
-                }
-            }
-        }
-
+    // Each feature opens directly from its Home app icon; no duplicate feature strip here.
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         when (selectedTool) {
             0 -> DirectionFinderCard(language, selectedCountryCode)
             1 -> Card(
@@ -3149,28 +3295,52 @@ private fun ToolsScreen(language: String, initialTool: Int = 0, selectedCountryC
                 colors = CardDefaults.cardColors(containerColor = Panel),
                 shape = RoundedCornerShape(20.dp)
             ) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("WORLD CURRENCY CHECKER", color = Accent, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     OutlinedTextField(
                         value = amount,
                         onValueChange = { amount = it; error = null },
                         label = { Text("Amount · ${fromOption?.displayName() ?: from.ifBlank { "…" }}") },
-                        modifier = Modifier.fillMaxWidth().inputDepth(),
-                        textStyle = smartInputTextStyle,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 68.dp).inputDepth(),
+                        textStyle = smartInputTextStyle.copy(fontSize = 20.sp),
                         colors = smartInputColors(),
                         singleLine = true
                     )
-                    OutlinedTextField(
-                        value = convertedAmount,
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Converted amount · ${toOption?.displayName() ?: to.ifBlank { "…" }}") },
-                        placeholder = { Text(if (loading) "Converting…" else "Converted amount appears here") },
-                        modifier = Modifier.fillMaxWidth(),
-                        textStyle = smartInputTextStyle,
-                        colors = smartInputColors(),
-                        singleLine = true
-                    )
+                    // A result panel (rather than a short TextField) prevents large system fonts
+                    // from clipping the converted number on compact Android displays.
+                    Card(
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 104.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF132238)),
+                        border = BorderStroke(2.dp, Accent)
+                    ) {
+                        Column(
+                            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                "Converted amount · ${toOption?.displayName() ?: to.ifBlank { "…" }}",
+                                color = Accent,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            when {
+                                loading -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                                    Text("Converting…", color = Color.White, fontSize = 18.sp)
+                                }
+                                convertedAmount.isNotBlank() -> Text(
+                                    convertedAmount,
+                                    color = Color.White,
+                                    fontSize = 28.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 2,
+                                    softWrap = true
+                                )
+                                else -> Text("Converted amount will appear here", color = Muted, fontSize = 15.sp)
+                            }
+                        }
+                    }
                     if (currencies.isEmpty() && loadingCurrencies) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
@@ -3193,22 +3363,38 @@ private fun ToolsScreen(language: String, initialTool: Int = 0, selectedCountryC
                             }
                         }
                     }
-                    Text(
-                        if (loading) "Getting latest exchange rate…" else "Converted amount updates automatically as you type.",
-                        color = Muted,
-                        fontSize = 11.sp
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            if (loading) "Getting latest exchange rate…" else "Updates automatically as you type.",
+                            color = Muted,
+                            fontSize = 11.sp,
+                            modifier = Modifier.weight(1f)
+                        )
+                        TextButton(
+                            onClick = { refreshRequested = true; result = null; convertedAmount = "" },
+                            enabled = !loading && from.isNotBlank() && to.isNotBlank()
+                        ) {
+                            Icon(Icons.Default.Refresh, contentDescription = null, tint = Accent)
+                            Text("Refresh", color = Accent)
+                        }
+                    }
                     if (currencies.isNotEmpty()) {
                         Text("${currencies.size} currencies available · Popular first, then A–Z", color = Muted, fontSize = 11.sp)
                     }
-                    result?.let { Text(it, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold) }
+                    if (result != null) {
+                        Text(result!!, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    }
                     if (rateDate.isNotBlank() && result != null) Text(rateDate, color = Muted, fontSize = 11.sp)
                     if (loadingCurrencies) Text("Connecting to live exchange-rate service…", color = Muted, fontSize = 11.sp)
                     currencyLoadError?.let { Text(it, color = Color(0xFFFF8A80), fontSize = 12.sp) }
                     error?.let { Text(it, color = Color(0xFFFF8A80), fontSize = 12.sp) }
                 }
             }
-            else -> TranslatorCard(language)
+            else -> TranslatorCard(language, compact = false)
         }
     }
 }
