@@ -1916,6 +1916,10 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
             }
         }
     }
+    Spacer(Modifier.height(8.dp))
+    CalendarReminderCard(selectedDate, appLanguage, selectedTimeZoneId)
+    BirthdayEventsCard(appLanguage)
+
     Text(
         if (appLanguage == "hi") "छुट्टियाँ और त्योहार" else if (appLanguage == "ne") "बिदा र चाडपर्व" else "HOLIDAYS & FESTIVALS",
         modifier = Modifier.fillMaxWidth().padding(start = 4.dp, top = 8.dp),
@@ -1959,9 +1963,6 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
             }
         }
     }
-    Spacer(Modifier.height(8.dp))
-    CalendarReminderCard(selectedDate, appLanguage, selectedTimeZoneId)
-    BirthdayEventsCard(appLanguage)
 
 }
 
