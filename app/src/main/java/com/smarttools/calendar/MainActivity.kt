@@ -1591,7 +1591,8 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
             Locale.Builder().setLocale(Locale.forLanguageTag(appLanguage)).setRegion(countryCode).build()
         }.getOrDefault(Locale.forLanguageTag(appLanguage))
     }
-    var calendarSystem by remember {
+    var calendarSystem by remember(selectedCountryCode) {
+        // Reload the selected country's calendar whenever the country changes.
         mutableStateOf(
             calendarPreferences.getString("calendar_system", countryDefaultCalendarSystem(countryCode))
                 ?: countryDefaultCalendarSystem(countryCode)
@@ -2747,7 +2748,7 @@ private fun FxCurrencyPicker(
     }
     Box(Modifier.fillMaxWidth()) {
         OutlinedTextField(
-            value = selected?.displayName() ?: value,
+            value = selected?.let { "${it.countryCode} · ${it.code}" } ?: value,
             onValueChange = {},
             readOnly = true,
             enabled = enabled,
@@ -2772,7 +2773,7 @@ private fun FxCurrencyPicker(
             filtered.forEach { option ->
                 DropdownMenuItem(
                     text = { Text(option.displayName(), color = Color.White) },
-                    onClick = { onSelected(option.code); expanded = false; query = "" }
+                    onClick = { onSelected(option.countryCode); expanded = false; query = "" }
                 )
             }
             if (filtered.isEmpty()) {
