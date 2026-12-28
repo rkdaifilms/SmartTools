@@ -396,6 +396,7 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
     }
     // Each feature opens at its own top; do not inherit another tab scroll offset.
     val featureScrollState = remember(tab) { androidx.compose.foundation.ScrollState(0) }
+    LaunchedEffect(tab) { featureScrollState.scrollTo(0) }
     var tabHistory by rememberSaveable {
         mutableStateOf(navigationPrefs.getString("tab_history", "") ?: "")
     }
