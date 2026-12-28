@@ -2748,7 +2748,7 @@ private fun FxCurrencyPicker(
     }
     Box(Modifier.fillMaxWidth()) {
         OutlinedTextField(
-            value = selected?.let { "${it.countryCode} · ${it.code}" } ?: value,
+            value = selected?.let { "${it.countryName} · ${it.code}" } ?: value,
             onValueChange = {},
             readOnly = true,
             enabled = enabled,
