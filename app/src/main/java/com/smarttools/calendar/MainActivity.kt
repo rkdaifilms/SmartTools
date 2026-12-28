@@ -3249,22 +3249,28 @@ private fun ToolsScreen(language: String, initialTool: Int = 0, selectedCountryC
             loadingCurrencies = false
         }
     }
-    // Convert automatically while the user types; the rate cache avoids a request per keystroke.
+    var refreshRequested by remember { mutableStateOf(false) }
+    // Recalculate when amount or either currency changes; explicit refresh bypasses the hourly cache.
     LaunchedEffect(amount, from, to, currencies) {
+        val forceRefresh = refreshRequested
+        refreshRequested = false
         val parsedAmount = amount.trim().replace(",", "").toDoubleOrNull()
-        if (parsedAmount == null || !parsedAmount.isFinite() || parsedAmount < 0.0 ||
-            from !in currencies || to !in currencies) {
+        if (parsedAmount == null || !parsedAmount.isFinite() || parsedAmount < 0.0) {
             result = null
             convertedAmount = ""
             rateDate = ""
+            error = if (amount.isBlank()) null else "Enter a valid non-negative amount."
             return@LaunchedEffect
         }
+        if (currencies.isEmpty() || from.isBlank() || to.isBlank()) return@LaunchedEffect
+        if (from !in currencies || to !in currencies) return@LaunchedEffect
         delay(350)
         loading = true
         error = null
         try {
-            val quote = fetchFxQuote(from, to)
+            val quote = fetchFxQuote(from, to, forceRefresh)
             val converted = parsedAmount * quote.rate
+            require(converted.isFinite()) { "The converted amount is outside the supported numeric range." }
             val fromLabel = fromOption?.displayName() ?: from
             val toLabel = toOption?.displayName() ?: to
             convertedAmount = "%.2f".format(Locale.US, converted)
@@ -3274,6 +3280,7 @@ private fun ToolsScreen(language: String, initialTool: Int = 0, selectedCountryC
             error = e.message ?: "Could not load exchange rates. Check your internet connection."
             result = null
             convertedAmount = ""
+            rateDate = ""
         } finally {
             loading = false
         }
@@ -3287,28 +3294,52 @@ private fun ToolsScreen(language: String, initialTool: Int = 0, selectedCountryC
                 colors = CardDefaults.cardColors(containerColor = Panel),
                 shape = RoundedCornerShape(20.dp)
             ) {
-                Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("WORLD CURRENCY CHECKER", color = Accent, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     OutlinedTextField(
                         value = amount,
                         onValueChange = { amount = it; error = null },
                         label = { Text("Amount · ${fromOption?.displayName() ?: from.ifBlank { "…" }}") },
-                        modifier = Modifier.fillMaxWidth().height(54.dp).inputDepth(),
-                        textStyle = smartInputTextStyle,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 68.dp).inputDepth(),
+                        textStyle = smartInputTextStyle.copy(fontSize = 20.sp),
                         colors = smartInputColors(),
                         singleLine = true
                     )
-                    OutlinedTextField(
-                        value = convertedAmount,
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Converted amount · ${toOption?.displayName() ?: to.ifBlank { "…" }}") },
-                        placeholder = { Text(if (loading) "Converting…" else "Converted amount appears here") },
-                        modifier = Modifier.fillMaxWidth().height(54.dp),
-                        textStyle = smartInputTextStyle,
-                        colors = smartInputColors(),
-                        singleLine = true
-                    )
+                    // A result panel (rather than a short TextField) prevents large system fonts
+                    // from clipping the converted number on compact Android displays.
+                    Card(
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 104.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF132238)),
+                        border = BorderStroke(2.dp, Accent)
+                    ) {
+                        Column(
+                            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                "Converted amount · ${toOption?.displayName() ?: to.ifBlank { "…" }}",
+                                color = Accent,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            when {
+                                loading -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                                    Text("Converting…", color = Color.White, fontSize = 18.sp)
+                                }
+                                convertedAmount.isNotBlank() -> Text(
+                                    convertedAmount,
+                                    color = Color.White,
+                                    fontSize = 28.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 2,
+                                    softWrap = true
+                                )
+                                else -> Text("Converted amount will appear here", color = Muted, fontSize = 15.sp)
+                            }
+                        }
+                    }
                     if (currencies.isEmpty() && loadingCurrencies) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
@@ -3331,15 +3362,31 @@ private fun ToolsScreen(language: String, initialTool: Int = 0, selectedCountryC
                             }
                         }
                     }
-                    Text(
-                        if (loading) "Getting latest exchange rate…" else "Converted amount updates automatically as you type.",
-                        color = Muted,
-                        fontSize = 11.sp
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            if (loading) "Getting latest exchange rate…" else "Updates automatically as you type.",
+                            color = Muted,
+                            fontSize = 11.sp,
+                            modifier = Modifier.weight(1f)
+                        )
+                        TextButton(
+                            onClick = { refreshRequested = true; result = null; convertedAmount = "" },
+                            enabled = !loading && from.isNotBlank() && to.isNotBlank()
+                        ) {
+                            Icon(Icons.Default.Refresh, contentDescription = null, tint = Accent)
+                            Text("Refresh", color = Accent)
+                        }
+                    }
                     if (currencies.isNotEmpty()) {
                         Text("${currencies.size} currencies available · Popular first, then A–Z", color = Muted, fontSize = 11.sp)
                     }
-                    result?.let { Text(it, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold) }
+                    if (result != null) {
+                        Text(result!!, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    }
                     if (rateDate.isNotBlank() && result != null) Text(rateDate, color = Muted, fontSize = 11.sp)
                     if (loadingCurrencies) Text("Connecting to live exchange-rate service…", color = Muted, fontSize = 11.sp)
                     currencyLoadError?.let { Text(it, color = Color(0xFFFF8A80), fontSize = 12.sp) }
