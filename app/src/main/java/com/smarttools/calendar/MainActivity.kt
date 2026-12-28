@@ -1679,120 +1679,7 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-
-    }
-
-}
-
-@Composable
-private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, selectedTimeZoneId: String) {
-    val context = LocalContext.current
-    val calendarPreferences = remember(context) {
-        context.getSharedPreferences("smarttools_settings", android.content.Context.MODE_PRIVATE)
-    }
-    var monthAnchorDate by remember(selectedCountryCode, selectedTimeZoneId) { mutableStateOf(java.time.ZonedDateTime.now(java.time.ZoneId.of(selectedTimeZoneId)).toLocalDate()) }
-    val countryZone = remember(selectedCountryCode, selectedTimeZoneId) { java.time.ZoneId.of(selectedTimeZoneId) }
-    val today = java.time.ZonedDateTime.now(countryZone).toLocalDate()
-    var selectedDate by remember { mutableStateOf(today) }
-    val countryCode = selectedCountryCode
-    LaunchedEffect(selectedTimeZoneId) {
-        // Keep the hourly chime aligned with the app-selected regional time zone.
-        ensureHourlyChimeScheduled(context)
-    }
-    LaunchedEffect(selectedCountryCode) {
-        monthAnchorDate = java.time.ZonedDateTime.now(countryZone).toLocalDate()
-        selectedDate = java.time.ZonedDateTime.now(countryZone).toLocalDate()
-    }
-    val calendarLocale = remember(appLanguage, countryCode) {
-        runCatching {
-            Locale.Builder().setLocale(Locale.forLanguageTag(appLanguage)).setRegion(countryCode).build()
-        }.getOrDefault(Locale.forLanguageTag(appLanguage))
-    }
-    var calendarSystem by remember(selectedCountryCode) {
-        // Reload the selected country's calendar whenever the country changes.
-        mutableStateOf(
-            calendarPreferences.getString("calendar_system", countryDefaultCalendarSystem(countryCode))
-                ?: countryDefaultCalendarSystem(countryCode)
-        )
-    }
-    DisposableEffect(calendarPreferences) {
-        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
-            if (key == "calendar_system") {
-                calendarSystem = prefs.getString("calendar_system", "auto") ?: "auto"
-            }
-        }
-        calendarPreferences.registerOnSharedPreferenceChangeListener(listener)
-        onDispose { calendarPreferences.unregisterOnSharedPreferenceChangeListener(listener) }
-    }
-    var calendarSystemMenu by remember { mutableStateOf(false) }
-    var showCalendarDetails by rememberSaveable { mutableStateOf(true) }
-    var countries by remember {
-        mutableStateOf(Locale.getISOCountries().mapNotNull { code ->
-            val name = Locale("", code).getDisplayCountry(calendarLocale)
-            name.takeIf { it.isNotBlank() }?.let { HolidayCountry(code, it) }
-        }.sortedBy { it.name })
-    }
-    var supportedHolidayCountries by remember { mutableStateOf(calendarPreferences.getStringSet("supported_holiday_countries", emptySet())?.toSet().orEmpty()) }
-    var holidayDirectoryReady by remember { mutableStateOf(false) }
-    var publicHolidays by remember { mutableStateOf<Map<String, List<String>>>(emptyMap()) }
-    var holidayStatus by remember { mutableStateOf(calendarStatusText("loading", appLanguage)) }
-    LaunchedEffect(appLanguage) {
-        countries = Locale.getISOCountries().mapNotNull { code ->
-            val name = Locale("", code).getDisplayCountry(calendarLocale)
-            name.takeIf { it.isNotBlank() }?.let { HolidayCountry(code, it) }
-        }.sortedBy { it.name }
-    }
-    LaunchedEffect(Unit) {
-        // Country selection is based on ISO 3166, not on the holiday provider's
-        // country directory. The selected country's feed is requested directly.
-        supportedHolidayCountries = Locale.getISOCountries().toSet()
-        holidayDirectoryReady = true
-    }
-    val firstDayPreference = calendarPreferences.getString("calendar_first_day", "auto") ?: "auto"
-    val localeFirstDay = java.util.Calendar.getInstance(calendarLocale).firstDayOfWeek
-    val firstDayValue = when (firstDayPreference) {
-        "sunday" -> 7
-        "monday" -> 1
-        else -> if (localeFirstDay == java.util.Calendar.SUNDAY) 7 else localeFirstDay - 1
-    }
-    val nepaliCalendarLanguage = if (appLanguage.startsWith("ne", ignoreCase = true)) Lang.NEPALI else Lang.ENGLISH
-    val calendarMonth = remember(monthAnchorDate, calendarSystem, calendarLocale, countryCode, firstDayValue, nepaliCalendarLanguage) {
-        if (calendarSystem == "nepali") {
-            buildNepaliCalendarMonth(monthAnchorDate, firstDayValue, nepaliCalendarLanguage)
-        } else {
-            buildCalendarMonth(monthAnchorDate, calendarSystem, calendarLocale, countryCode, firstDayValue)
-        }
-    }
-    LaunchedEffect(calendarMonth) {
-        if (selectedDate !in calendarMonth.dates) selectedDate = calendarMonth.firstDate
-    }
-    LaunchedEffect(calendarMonth.dates.map { it.year }.distinct(), countryCode, holidayDirectoryReady, appLanguage) {
-        if (!holidayDirectoryReady) {
-            holidayStatus = calendarStatusText("checking", appLanguage)
-            return@LaunchedEffect
-        }
-        holidayStatus = calendarStatusText("loading_country", appLanguage, countries.firstOrNull { it.code == countryCode }?.name ?: countryCode)
-        try {
-            // Try the selected country's holiday endpoint directly. The provider's
-            // directory can lag behind newly supported countries, so it must not
-            // prevent a country such as India from being queried.
-            val combined = linkedMapOf<String, List<String>>()
-            calendarMonth.dates.map { it.year }.distinct().forEach { year ->
-                combined.putAll(fetchCountryHolidays(year, countryCode, appLanguage, calendarPreferences))
-            }
-            publicHolidays = combined
-            holidayStatus = if (combined.isEmpty()) calendarStatusText("none", appLanguage)
-                else calendarStatusText("saved", appLanguage)
-        } catch (error: Exception) {
-            publicHolidays = emptyMap()
-            holidayStatus = if (error is HolidayDataUnavailableException)
-                calendarStatusText("unsupported", appLanguage)
-            else calendarStatusText("offline", appLanguage)
-        }
-    }
-    val showAlternateDates = calendarPreferences.getBoolean("calendar_show_alternate", true)
-    val showHolidayMarkers = calendarPreferences.getBoolean("calendar_show_holiday_markers", true)
-    // Keep the primary month calendar unmistakably separate from the holiday list.
+// Keep the primary month calendar unmistakably separate from the holiday list.
     Text(
         if (appLanguage == "hi") "मुख्य कैलेंडर" else if (appLanguage == "ne") "मुख्य पात्रो" else "MAIN CALENDAR",
         modifier = Modifier.fillMaxWidth().padding(start = 4.dp, top = 8.dp, bottom = 4.dp),
@@ -2079,6 +1966,8 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
                 }
             }
         }
+    }
+
     }
 
 }
