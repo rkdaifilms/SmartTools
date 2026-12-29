@@ -3548,6 +3548,13 @@ private fun ToolsScreen(language: String, initialTool: Int = 0, selectedCountryC
             }
             else -> TranslatorCard(language, compact = false)
         }
+        // Currency conversion is an online-first tool. Keep its banner below the
+        // complete interaction card so it never covers inputs, pickers or results.
+        if (selectedTool == 1) {
+            Spacer(Modifier.height(16.dp))
+            SmartToolsBannerAd()
+            Spacer(Modifier.height(16.dp))
+        }
     }
 }
 
