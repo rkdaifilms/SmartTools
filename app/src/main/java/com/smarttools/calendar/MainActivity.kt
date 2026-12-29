@@ -1573,8 +1573,14 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
     val calendarPreferences = remember(context) {
         context.getSharedPreferences("smarttools_settings", android.content.Context.MODE_PRIVATE)
     }
-    var monthAnchorDate by remember(selectedCountryCode, selectedTimeZoneId) { mutableStateOf(java.time.ZonedDateTime.now(java.time.ZoneId.of(selectedTimeZoneId)).toLocalDate()) }
-    val countryZone = remember(selectedCountryCode, selectedTimeZoneId) { java.time.ZoneId.of(selectedTimeZoneId) }
+    // A stale or invalid saved time-zone must never crash the Calendar screen.
+    val countryZone = remember(selectedCountryCode, selectedTimeZoneId) {
+        runCatching { java.time.ZoneId.of(selectedTimeZoneId) }
+            .getOrDefault(java.time.ZoneId.of("Asia/Kathmandu"))
+    }
+    var monthAnchorDate by remember(selectedCountryCode, selectedTimeZoneId) {
+        mutableStateOf(java.time.ZonedDateTime.now(countryZone).toLocalDate())
+    }
     val today = java.time.ZonedDateTime.now(countryZone).toLocalDate()
     var selectedDate by remember { mutableStateOf(today) }
     val countryCode = selectedCountryCode
