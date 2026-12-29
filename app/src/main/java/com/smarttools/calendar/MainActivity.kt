@@ -441,15 +441,6 @@ class MainActivity : ComponentActivity() {
                 initializeAdsIfConsentAllows()
             }
         )
-        // Check Appwrite availability in the background without blocking the UI.
-        lifecycleScope.launch(Dispatchers.IO) {
-            try {
-                AppwriteBackend.checkHealth()
-                Log.i("SmartToolsBackend", "Appwrite backend is reachable.")
-            } catch (error: Exception) {
-                Log.w("SmartToolsBackend", "Appwrite backend health check failed.", error)
-            }
-        }
         setContent {
             SmartToolsApp(
                 adsInitialized = adsInitialized.value,
