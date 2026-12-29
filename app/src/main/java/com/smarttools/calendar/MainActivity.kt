@@ -1677,7 +1677,7 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
     val showHolidayMarkers = calendarPreferences.getBoolean("calendar_show_holiday_markers", true)
     // A fresh calendar visit must always begin with the month grid, never the
     // lower holiday list. Keep this screen's scroll position local to the visit.
-    val calendarScrollState = remember { rememberScrollState() }
+    val calendarScrollState = rememberScrollState()
     LaunchedEffect(Unit) { calendarScrollState.scrollTo(0) }
     Column(
         modifier = Modifier.fillMaxWidth().verticalScroll(calendarScrollState),
