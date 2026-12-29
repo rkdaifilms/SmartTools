@@ -17,7 +17,7 @@ import java.net.URLEncoder
  */
 object AppwriteBackend {
     const val ENDPOINT = "https://sgp.cloud.appwrite.io/v1"
-    const val PROJECT_ID = "super-coding-ai"
+    const val PROJECT_ID = ""
     const val DATABASE_ID = "smart-tool"
     const val USER_PROFILES_COLLECTION_ID = "user-profiles"
     const val USER_SETTINGS_COLLECTION_ID = "user-settings"
@@ -115,6 +115,9 @@ object AppwriteBackend {
         body: JSONObject? = null,
         sessionCookie: String? = null
     ): HttpResult = withContext(Dispatchers.IO) {
+        check(PROJECT_ID.isNotBlank()) {
+            "Smart Tool Appwrite is not configured. Set its own Project ID before using cloud sync."
+        }
         val connection = (URL(ENDPOINT + path).openConnection() as HttpURLConnection).apply {
             requestMethod = method
             connectTimeout = 12000
