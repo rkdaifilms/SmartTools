@@ -1573,8 +1573,14 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
     val calendarPreferences = remember(context) {
         context.getSharedPreferences("smarttools_settings", android.content.Context.MODE_PRIVATE)
     }
-    var monthAnchorDate by remember(selectedCountryCode, selectedTimeZoneId) { mutableStateOf(java.time.ZonedDateTime.now(java.time.ZoneId.of(selectedTimeZoneId)).toLocalDate()) }
-    val countryZone = remember(selectedCountryCode, selectedTimeZoneId) { java.time.ZoneId.of(selectedTimeZoneId) }
+    // A stale or invalid saved time-zone must never crash the Calendar screen.
+    val countryZone = remember(selectedCountryCode, selectedTimeZoneId) {
+        runCatching { java.time.ZoneId.of(selectedTimeZoneId) }
+            .getOrDefault(java.time.ZoneId.of("Asia/Kathmandu"))
+    }
+    var monthAnchorDate by remember(selectedCountryCode, selectedTimeZoneId) {
+        mutableStateOf(java.time.ZonedDateTime.now(countryZone).toLocalDate())
+    }
     val today = java.time.ZonedDateTime.now(countryZone).toLocalDate()
     var selectedDate by remember { mutableStateOf(today) }
     val countryCode = selectedCountryCode
@@ -1675,7 +1681,15 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
     }
     val showAlternateDates = calendarPreferences.getBoolean("calendar_show_alternate", true)
     val showHolidayMarkers = calendarPreferences.getBoolean("calendar_show_holiday_markers", true)
-    // Keep the primary month calendar unmistakably separate from the holiday list.
+    // A fresh calendar visit must always begin with the month grid, never the
+    // lower holiday list. Keep this screen's scroll position local to the visit.
+    val calendarScrollState = rememberScrollState()
+    LaunchedEffect(Unit) { calendarScrollState.scrollTo(0) }
+    Column(
+        modifier = Modifier.fillMaxWidth().verticalScroll(calendarScrollState),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+// Keep the primary month calendar unmistakably separate from the holiday list.
     Text(
         if (appLanguage == "hi") "मुख्य कैलेंडर" else if (appLanguage == "ne") "मुख्य पात्रो" else "MAIN CALENDAR",
         modifier = Modifier.fillMaxWidth().padding(start = 4.dp, top = 8.dp, bottom = 4.dp),
@@ -1841,6 +1855,17 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
                                             fontWeight = if (gregorianDate == today) FontWeight.Bold else FontWeight.Normal,
                                             fontSize = 13.sp
                                         )
+                                        // Nepal's BS calendar shows the Bikram Sambat date as the
+                                        // main number and the matching Gregorian date beneath it.
+                                        if (calendarSystem == "nepali") {
+                                            Text(
+                                                "AD ${gregorianDate.dayOfMonth}",
+                                                color = if (gregorianDate == today) Ink.copy(alpha = 0.78f) else Color(0xFFFFD27A),
+                                                fontSize = 8.sp,
+                                                maxLines = 1,
+                                                softWrap = false
+                                            )
+                                        }
                                         if (calendarSystem == "nepali" && cell.tithiLabel != null) {
                                             Text(
                                                 cell.tithiLabel,
@@ -1962,6 +1987,8 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
                 }
             }
         }
+    }
+
     }
 
 }
