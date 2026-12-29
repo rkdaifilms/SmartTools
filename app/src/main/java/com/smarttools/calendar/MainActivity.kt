@@ -748,7 +748,7 @@ fun SmartToolsApp(
                                 .edit().putString("selected_timezone", zone).apply()
                             ensureHourlyChimeScheduled(context)
                         })
-                        else -> key(tab) { FeatureScreenFrame { ToolsScreen(appLanguage, toolsSelection, selectedCountryCode) } }
+                        else -> key(tab) { FeatureScreenFrame { ToolsScreen(appLanguage, toolsSelection, selectedCountryCode, adsInitialized) } }
                     }
                 }
             }
@@ -3402,7 +3402,7 @@ private fun ConversationSideCard(
 }
 
 @Composable
-private fun ToolsScreen(language: String, initialTool: Int = 0, selectedCountryCode: String = "NP") {
+private fun ToolsScreen(language: String, initialTool: Int = 0, selectedCountryCode: String = "NP", adsInitialized: Boolean = false) {
     val context = LocalContext.current
     val selectedTool = initialTool.coerceIn(0, 2)
     var amount by remember { mutableStateOf("1") }
@@ -3550,7 +3550,7 @@ private fun ToolsScreen(language: String, initialTool: Int = 0, selectedCountryC
         }
         // Currency conversion is an online-first tool. Keep its banner below the
         // complete interaction card so it never covers inputs, pickers or results.
-        if (selectedTool == 1) {
+        if (selectedTool == 1 && adsInitialized) {
             Spacer(Modifier.height(16.dp))
             SmartToolsBannerAd()
             Spacer(Modifier.height(16.dp))
