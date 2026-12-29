@@ -396,8 +396,10 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
     var tabHistory by rememberSaveable {
         mutableStateOf(navigationPrefs.getString("tab_history", "") ?: "")
     }
-    val mainScrollState = rememberScrollState()
-    LaunchedEffect(tab) { mainScrollState.scrollTo(0) }
+    // Each feature tab owns a fresh, non-saveable scroll position.
+    // This prevents a previously scrolled holiday list or scientific keypad
+    // from reopening halfway down when the app restores its last tab.
+    val mainScrollState = remember(tab) { androidx.compose.foundation.ScrollState(0) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     var toolsSelection by rememberSaveable { mutableIntStateOf(0) }
     LaunchedEffect(tab, tabHistory) {
@@ -1922,17 +1924,19 @@ private fun CalculatorScreen(appLanguage: String) {
             result = "Invalid expression"
         }
     }
-    val keys = listOf(
-        "sin", "cos", "tan", "÷",
-        "7", "8", "9", "×",
-        "4", "5", "6", "−",
-        "1", "2", "3", "+",
-        "C", "⌫", "0", ".", 
-        "(", ")", "√", "^",
-        "asin", "acos", "atan", "!",
-        "log", "ln", "pi", "e",
-        "abs", "%", "=", "exp",
-        "sinh", "cosh", "tanh"
+    val mainKeys = listOf(
+        "7", "8", "9", "÷",
+        "4", "5", "6", "×",
+        "1", "2", "3", "−",
+        "C", "0", ".", "+",
+        "⌫", "(", ")", "="
+    )
+    val scientificKeys = listOf(
+        "sin", "cos", "tan", "√",
+        "asin", "acos", "atan", "^",
+        "log", "ln", "exp", "!",
+        "abs", "sinh", "cosh", "tanh",
+        "pi", "e", "%"
     )
     Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(24.dp)) {
         Column(Modifier.padding(16.dp)) {
@@ -1964,7 +1968,7 @@ private fun CalculatorScreen(appLanguage: String) {
                 }
             }
             Spacer(Modifier.height(8.dp))
-            keys.chunked(4).forEach { row ->
+            mainKeys.chunked(4).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     row.forEach { key ->
                         Button(onClick = {
@@ -1972,14 +1976,34 @@ private fun CalculatorScreen(appLanguage: String) {
                                 "C" -> { expression = ""; result = "0" }
                                 "⌫" -> { expression = expression.dropLast(1); result = "0" }
                                 "=" -> calculate()
-                                "√", "sin", "cos", "tan", "asin", "acos", "atan", "log", "ln", "abs", "exp", "sinh", "cosh", "tanh" -> expression += if (key == "√") "sqrt(" else "$key("
                                 else -> expression += key
                             }
-                        }, modifier = Modifier.weight(1f).height(48.dp), contentPadding = PaddingValues(0.dp),
+                        }, modifier = Modifier.weight(1f).height(50.dp), contentPadding = PaddingValues(0.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = if (key in listOf("=", "C")) Accent else Color(0xFF293854))) {
-                            Text(key, color = if (key in listOf("=", "C")) Ink else Color.White, fontSize = 14.sp)
+                            Text(key, color = if (key in listOf("=", "C")) Ink else Color.White, fontSize = 15.sp)
                         }
                     }
+                }
+                Spacer(Modifier.height(6.dp))
+            }
+            Text(if (appLanguage == "hi") "वैज्ञानिक फ़ंक्शन" else "Scientific functions",
+                color = Accent, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(top = 4.dp, bottom = 2.dp))
+            scientificKeys.chunked(4).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    row.forEach { key ->
+                        Button(onClick = {
+                            when (key) {
+                                "√", "sin", "cos", "tan", "asin", "acos", "atan", "log", "ln", "abs", "exp", "sinh", "cosh", "tanh" -> expression += if (key == "√") "sqrt(" else "$key("
+                                "pi" -> expression += "pi"
+                                else -> expression += key
+                            }
+                        }, modifier = Modifier.weight(1f).height(44.dp), contentPadding = PaddingValues(0.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF293854))) {
+                            Text(key, color = Color.White, fontSize = 12.sp)
+                        }
+                    }
+                    repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
                 }
                 Spacer(Modifier.height(6.dp))
             }
