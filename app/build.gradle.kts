@@ -72,6 +72,8 @@ dependencies {
     implementation("io.github.sanamhub:nepdate:1.0.0")
     implementation("io.github.sanamhub:nepdate-patro:1.0.0")
     implementation("com.google.mlkit:translate:17.0.3")
+    // Keep minSdk 23 compatibility while preparing test-only AdMob banners.
+    implementation("com.google.android.gms:play-services-ads:24.0.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
     testImplementation("junit:junit:4.13.2")
 }
