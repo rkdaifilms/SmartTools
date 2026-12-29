@@ -1785,44 +1785,56 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
                 }
             }
             Spacer(Modifier.height(10.dp))
-            LazyVerticalGrid(columns = GridCells.Fixed(7), modifier = Modifier.height(300.dp), userScrollEnabled = false) {
-                items(calendarMonth.cells) { cell ->
-                    val gregorianDate = cell.date
-                    Box(Modifier.padding(2.dp).aspectRatio(1f).background(
-                        when {
-                            gregorianDate != null && gregorianDate == selectedDate -> Accent
-                            gregorianDate != null && gregorianDate == today -> Color(0xFF52627D)
-                            else -> Color.Transparent
-                        }, RoundedCornerShape(12.dp)).clickable(enabled = gregorianDate != null) {
-                            gregorianDate?.let { selectedDate = it }
-                        },
-                        contentAlignment = Alignment.Center) {
-                        if (gregorianDate != null) {
-                            val dayNumber = cell.dayNumber ?: gregorianDate.dayOfMonth
-                            val nepaliDay = if (calendarSystem != "nepali" && countryCode == "NP" && calendarSystem == "auto") runCatching {
-                                NepaliDate.ofGregorian(gregorianDate.year, gregorianDate.monthValue, gregorianDate.dayOfMonth).dayOfMonth
-                            }.getOrNull() else null
-                            val alternateDay = remember(gregorianDate, calendarSystem, appLanguage, countryCode) {
-                                if (calendarSystem == "auto") formatAlternateCalendarDay(gregorianDate, calendarSystem, calendarLocale, countryCode) else null
-                            }
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("$dayNumber", color = if (gregorianDate == today) Ink else Color.White,
-                                    fontWeight = if (gregorianDate == today) FontWeight.Bold else FontWeight.Normal,
-                                    fontSize = 13.sp)
-                                if (calendarSystem == "nepali" && cell.tithiLabel != null) {
-                                    Text(cell.tithiLabel, color = if (gregorianDate == today) Ink else Color(0xFF9FE3FF),
-                                        fontSize = 6.sp, maxLines = 1, softWrap = false)
-                                } else if (showAlternateDates && nepaliDay != null) {
-                                    Text("$nepaliDay", color = if (gregorianDate == today) Ink else Muted, fontSize = 8.sp)
-                                } else if (showAlternateDates && alternateDay != null) {
-                                    Text(alternateDay, color = if (gregorianDate == today) Ink else Color(0xFF9FE3FF), fontSize = 8.sp)
-                                }
-                                if (showHolidayMarkers && (cell.isPublicHoliday || cell.eventLabels.isNotEmpty() ||
-                                    !publicHolidays[gregorianDate.toString()].isNullOrEmpty())) {
-                                    Text("•", color = Color(0xFFFF8A80), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            // Render every date as a fixed seven-column row. A regular Column is
+            // deliberate here: the whole calendar screen already scrolls vertically,
+            // and a nested lazy grid was clipping the month to only its first cells.
+            Column(Modifier.fillMaxWidth()) {
+                calendarMonth.cells.chunked(7).forEach { week ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        week.forEach { cell ->
+                            val gregorianDate = cell.date
+                            Box(
+                                Modifier.weight(1f).height(46.dp).padding(vertical = 1.dp)
+                                    .background(
+                                        when {
+                                            gregorianDate != null && gregorianDate == selectedDate -> Accent
+                                            gregorianDate != null && gregorianDate == today -> Color(0xFF52627D)
+                                            else -> Color.Transparent
+                                        }, RoundedCornerShape(10.dp)
+                                    ).clickable(enabled = gregorianDate != null) {
+                                        gregorianDate?.let { selectedDate = it }
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (gregorianDate != null) {
+                                    val dayNumber = cell.dayNumber ?: gregorianDate.dayOfMonth
+                                    val nepaliDay = if (calendarSystem != "nepali" && countryCode == "NP" && calendarSystem == "auto") runCatching {
+                                        NepaliDate.ofGregorian(gregorianDate.year, gregorianDate.monthValue, gregorianDate.dayOfMonth).dayOfMonth
+                                    }.getOrNull() else null
+                                    val alternateDay = remember(gregorianDate, calendarSystem, appLanguage, countryCode) {
+                                        if (calendarSystem == "auto") formatAlternateCalendarDay(gregorianDate, calendarSystem, calendarLocale, countryCode) else null
+                                    }
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                                        Text("$dayNumber", color = if (gregorianDate == today) Ink else Color.White,
+                                            fontWeight = if (gregorianDate == today) FontWeight.Bold else FontWeight.Normal,
+                                            fontSize = 13.sp, maxLines = 1)
+                                        if (calendarSystem == "nepali" && cell.tithiLabel != null) {
+                                            Text(cell.tithiLabel, color = if (gregorianDate == today) Ink else Color(0xFF9FE3FF),
+                                                fontSize = 6.sp, maxLines = 1, softWrap = false)
+                                        } else if (showAlternateDates && nepaliDay != null) {
+                                            Text("$nepaliDay", color = if (gregorianDate == today) Ink else Muted, fontSize = 8.sp, maxLines = 1)
+                                        } else if (showAlternateDates && alternateDay != null) {
+                                            Text(alternateDay, color = if (gregorianDate == today) Ink else Color(0xFF9FE3FF), fontSize = 8.sp, maxLines = 1)
+                                        }
+                                        if (showHolidayMarkers && (cell.isPublicHoliday || cell.eventLabels.isNotEmpty() ||
+                                            !publicHolidays[gregorianDate.toString()].isNullOrEmpty())) {
+                                            Text("•", color = Color(0xFFFF8A80), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
                                 }
                             }
                         }
+                        repeat(7 - week.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
             }
