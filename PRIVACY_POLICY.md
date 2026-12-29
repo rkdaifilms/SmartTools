@@ -1,6 +1,6 @@
 # SmartTools Privacy Policy (Draft)
 
-**Last updated: 14 December 2026**
+**Last updated: 29 December 2026**
 
 > **Publication checklist:** This document is a draft based on the SmartTools source code reviewed on 14 December 2026. Before publishing the app, the developer must replace the contact placeholder below, verify every statement against the final release build and the actual third-party SDK/service terms, and publish this policy at a stable public URL. This draft is not legal advice.
 
@@ -52,7 +52,7 @@ You choose a photo through Android's photo picker or gallery flow for the clock 
 
 ## 6. Sharing, advertising and analytics
 
-SmartTools includes the Google Mobile Ads SDK (AdMob) and Google's User Messaging Platform (UMP) consent SDK. The app may request and display ads in designated areas of the Home screen. Ads are not required to use the app's offline tools, and the app does not ask users to click ads. Ad requests are gated by the consent state reported by UMP. Where required by the user's region or consent status, the app provides a privacy-options entry point in Settings.
+SmartTools includes the Google Mobile Ads SDK (AdMob) and Google's User Messaging Platform (UMP) consent SDK. The app may request and display banner ads in designated areas of the Home screen and below the online Currency Converter. A limited-frequency interstitial test ad may also appear at an occasional natural return-to-Home navigation break, subject to its cooldown and load state. Ads are not required to use the app's offline tools, and the app does not ask users to click ads. Ad requests are gated by the consent state reported by UMP. Where required by the user's region or consent status, the app provides a privacy-options entry point in Settings.
 
 When the advertising SDK is active, Google and its advertising partners may process information such as IP address, device or advertising identifiers, app and device information, approximate location inferred from IP, ad impressions, and interactions for purposes described in Google's documentation and privacy policy. The exact data processed can depend on device settings, region, consent choices, and the ad configuration. Review Google's privacy information at https://policies.google.com/privacy and Google's advertising information at https://policies.google.com/technologies/ads.
 
