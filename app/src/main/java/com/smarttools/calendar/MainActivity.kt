@@ -1258,6 +1258,14 @@ private fun SettingsDialog(
                         else -> "• Location is used for direction and distance when you use Direction Finder.\\n• Photos, saved places, reminders and calculator history are stored locally on this phone.\\n• Currency rates, online place search and holiday data need internet access.\\n• You can review or change app permissions in Android settings."
                     }
                     Text(privacyCopy, color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                    val advertisingPrivacy = if (language == "hi") {
+                        """विज्ञापन और Google AdMob
+जब AdMob जोड़ा और सक्रिय किया जाएगा, ऐप में Google के विज्ञापन दिख सकते हैं। विज्ञापन सेवा डिवाइस/विज्ञापन पहचानकर्ता, IP पता, विज्ञापन इंटरैक्शन और संबंधित तकनीकी जानकारी प्रोसेस कर सकती है। क्षेत्र और लागू नियमों के अनुसार विज्ञापन व्यक्तिगत या गैर-व्यक्तिगत हो सकते हैं और जहाँ आवश्यक हो वहाँ सहमति ली जाएगी। Google की डेटा प्रक्रिया उसकी अपनी गोपनीयता नीति के अधीन है। इस रिलीज़ में वास्तविक SDK और डेटा व्यवहार को AdMob एकीकरण के बाद अंतिम रूप से सत्यापित करना आवश्यक है।"""
+                    } else {
+                        """Advertising and Google AdMob
+When AdMob is integrated and enabled, Google ads may appear in the app. The advertising service may process device or advertising identifiers, IP address, ad interactions and related technical information. Depending on region and applicable requirements, ads may be personalized or non-personalized, and consent will be requested where required. Google's processing is governed by Google's privacy policy. The actual SDK configuration and data practices must be verified and this policy finalized after AdMob integration."""
+                    }
+                    Text(advertisingPrivacy, color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
                     OutlinedButton(
                         onClick = {
                             val intent = Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
