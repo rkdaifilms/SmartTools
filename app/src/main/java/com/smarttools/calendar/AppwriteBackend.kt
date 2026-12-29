@@ -12,11 +12,8 @@ import java.net.URL
 import java.net.URLEncoder
 
 /**
- * Small Appwrite REST client for Smart Tool.
- *
- * Uses the public project ID only. Never put an Appwrite API key in the Android app.
- * Session cookies are returned to the caller so the app can store them using its
- * existing secure session strategy when authentication is wired into the UI.
+ * Appwrite REST client for Smart Tool. Only the public project ID is embedded;
+ * never place an Appwrite API key in an Android client.
  */
 object AppwriteBackend {
     const val ENDPOINT = "https://sgp.cloud.appwrite.io/v1"
@@ -25,24 +22,16 @@ object AppwriteBackend {
     const val USER_PROFILES_COLLECTION_ID = "user-profiles"
     const val USER_SETTINGS_COLLECTION_ID = "user-settings"
 
-    data class AnonymousSession(
-        val userId: String,
-        val sessionCookie: String,
-        val response: JSONObject
-    )
+    data class AnonymousSession(val userId: String, val sessionCookie: String)
 
     suspend fun checkHealth(): JSONObject = request("GET", "/health")
 
     suspend fun createAnonymousSession(): AnonymousSession {
-        val result = requestWithHeaders(
-            method = "POST",
-            path = "/account/sessions/anonymous",
-            body = JSONObject()
-        )
+        val result = requestWithHeaders("POST", "/account/sessions/anonymous", JSONObject())
         val userId = result.body.optString("\$id")
         require(userId.isNotBlank()) { "Appwrite did not return a user ID." }
         require(result.cookie.isNotBlank()) { "Appwrite did not return a session cookie." }
-        return AnonymousSession(userId, result.cookie, result.body)
+        return AnonymousSession(userId, result.cookie)
     }
 
     suspend fun getCurrentAccount(sessionCookie: String): JSONObject {
@@ -59,8 +48,7 @@ object AppwriteBackend {
         val data = JSONObject().put("user_id", userId)
         if (!displayName.isNullOrBlank()) data.put("display_name", displayName)
         if (!countryCode.isNullOrBlank()) data.put("country_code", countryCode)
-        val permissions = userPermissions(userId)
-        return createDocument(USER_PROFILES_COLLECTION_ID, sessionCookie, data, permissions)
+        return upsertUserDocument(USER_PROFILES_COLLECTION_ID, sessionCookie, userId, data)
     }
 
     suspend fun saveUserSettings(
@@ -72,33 +60,47 @@ object AppwriteBackend {
         val data = JSONObject()
             .put("user_id", userId)
             .put("settings_json", settingsJson)
-        return createDocument(USER_SETTINGS_COLLECTION_ID, sessionCookie, data, userPermissions(userId))
+        return upsertUserDocument(USER_SETTINGS_COLLECTION_ID, sessionCookie, userId, data)
     }
 
-    private fun userPermissions(userId: String) = JSONArray()
-        .put("read(\"user:$userId\")")
-        .put("update(\"user:$userId\")")
-        .put("delete(\"user:$userId\")")
-
-    private data class HttpResult(val body: JSONObject, val cookie: String)
-
-    private suspend fun createDocument(
-        collectionId: String,
-        sessionCookie: String,
-        data: JSONObject,
-        permissions: JSONArray
-    ): JSONObject {
-        val payload = JSONObject()
-            .put("documentId", "unique()")
-            .put("data", data)
-            .put("permissions", permissions)
+    suspend fun loadUserSettings(sessionCookie: String, userId: String): JSONObject {
         return request(
-            method = "POST",
-            path = "/databases/$DATABASE_ID/collections/${encode(collectionId)}/documents",
-            body = payload,
+            "GET",
+            documentPath(USER_SETTINGS_COLLECTION_ID, userId),
             sessionCookie = sessionCookie
         )
     }
+
+    private suspend fun upsertUserDocument(
+        collectionId: String,
+        sessionCookie: String,
+        userId: String,
+        data: JSONObject
+    ): JSONObject {
+        val permissions = JSONArray()
+            .put("read(\"user:$userId\")")
+            .put("update(\"user:$userId\")")
+            .put("delete(\"user:$userId\")")
+        val payload = JSONObject().put("data", data).put("permissions", permissions)
+        val path = documentPath(collectionId, userId)
+        return try {
+            request("PUT", path, payload, sessionCookie)
+        } catch (error: IllegalStateException) {
+            if (!error.message.orEmpty().contains("HTTP 404")) throw error
+            val createPayload = JSONObject(payload.toString()).put("documentId", userId)
+            request(
+                "POST",
+                "/databases/$DATABASE_ID/collections/${encode(collectionId)}/documents",
+                createPayload,
+                sessionCookie
+            )
+        }
+    }
+
+    private fun documentPath(collectionId: String, documentId: String) =
+        "/databases/$DATABASE_ID/collections/${encode(collectionId)}/documents/${encode(documentId)}"
+
+    private data class HttpResult(val body: JSONObject, val cookie: String)
 
     private suspend fun request(
         method: String,
@@ -137,7 +139,7 @@ object AppwriteBackend {
             val response = if (responseText.isBlank()) JSONObject() else JSONObject(responseText)
             if (status !in 200..299) {
                 val message = response.optString("message").ifBlank { "HTTP $status" }
-                throw IllegalStateException("Appwrite request failed: $message")
+                throw IllegalStateException("Appwrite request failed: HTTP $status: $message")
             }
             val cookie = connection.headerFields
                 ?.filterKeys { it.equals("Set-Cookie", ignoreCase = true) }
