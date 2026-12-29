@@ -1,21 +1,26 @@
 # Smart Tool Appwrite backend
 
-Smart Tool's Appwrite backend currently reuses the existing Appwrite project in the Singapore region.
+Smart Tool must use its own independent Appwrite project. It must never reuse the **Super Coding AI** project or its database, collections, or storage bucket.
 
-- Project ID: `super-coding-ai`
+## Current status
+
+**Not configured yet.** No separate Smart Tool Appwrite Project ID has been supplied, so cloud sync is intentionally disabled.
+
 - Android application ID: `com.smarttools.calendar`
-- Database ID: `smart-tool`
-- Storage bucket ID: `coding-artifacts` (display name: Smart Tool Files)
-- Collections: `user-profiles`, `user-settings`
+- Required: a new Appwrite project created specifically for Smart Tool.
+- Required after project creation: its Project ID, database, collections, and (only if needed) a dedicated storage bucket.
+- The Android client must use the new Smart Tool Project ID only.
 
-The Android client uses the Appwrite REST API so the app can retain its current minimum Android API level (23). Do not embed an Appwrite API key in the Android application. The current client includes a startup health check and REST methods for anonymous sessions and per-user profile/settings documents.
+The Android REST client currently fails closed when the Project ID is blank. This prevents accidental requests to the Super Coding AI project. Do not replace the blank value with `super-coding-ai`.
 
-## Current integration boundary
+## Integration boundary
 
-The backend resources and Android REST client are in place, but account/session persistence and automatic synchronization of the app's existing local preferences have not yet been connected to the UI. Existing local tools remain local-first. Do not treat this setup as completed multi-device sync until those flows and authenticated document permissions have been tested on-device.
+The app remains local-first. Calendar, calculator, clock, compass, currency, translator, reminders, and other local features must continue to work without Appwrite or an account. Do not add a login/signup screen or silently create anonymous accounts. Cloud backup/sync should be implemented only after the separate Smart Tool project is provisioned and the user-facing behavior is agreed and tested.
 
-## Security notes
+## Security requirements
 
-- User documents are assigned per-user read/update/delete permissions.
-- No Appwrite API key or server secret belongs in the APK.
-- Session cookies must be stored only in app-private storage and must never be logged.
+- Never embed an Appwrite API key or server secret in the APK.
+- Use only the public Project ID in the Android client.
+- Keep any session material in app-private storage and never log it.
+- Configure document permissions so one user's data cannot be read or changed by another user.
+- Keep the Super Coding AI project and its resources completely separate and untouched.
