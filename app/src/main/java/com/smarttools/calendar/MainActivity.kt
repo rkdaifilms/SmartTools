@@ -50,6 +50,11 @@ import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.AdSize
 import com.google.android.gms.ads.AdView
 import com.google.android.gms.ads.MobileAds
+import com.google.android.gms.ads.FullScreenContentCallback
+import com.google.android.gms.ads.AdError
+import com.google.android.gms.ads.LoadAdError
+import com.google.android.gms.ads.interstitial.InterstitialAd
+import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
@@ -434,6 +439,43 @@ fun SmartToolsApp(adsInitialized: Boolean, onSpeak: (String) -> Unit) {
     }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     var toolsSelection by rememberSaveable { mutableIntStateOf(0) }
+    var interstitialAd by remember { mutableStateOf<InterstitialAd?>(null) }
+    var homeReturnCount by rememberSaveable { mutableIntStateOf(0) }
+    var lastInterstitialShownAt by rememberSaveable { mutableStateOf(0L) }
+    fun loadTestInterstitial() {
+        val activity = context as? Activity ?: return
+        if (!adsInitialized || interstitialAd != null) return
+        InterstitialAd.load(
+            activity,
+            "ca-app-pub-3940256099942544/1033173712",
+            AdRequest.Builder().build(),
+            object : InterstitialAdLoadCallback() {
+                override fun onAdLoaded(ad: InterstitialAd) { interstitialAd = ad }
+                override fun onAdFailedToLoad(error: LoadAdError) { interstitialAd = null }
+            }
+        )
+    }
+    fun maybeShowInterstitialAtHomeBreak() {
+        homeReturnCount += 1
+        val now = System.currentTimeMillis()
+        val cooldownElapsed = now - lastInterstitialShownAt >= 10 * 60 * 1000L
+        if (homeReturnCount % 5 == 0 && cooldownElapsed) {
+            val activity = context as? Activity
+            val loadedAd = interstitialAd
+            if (activity != null && loadedAd != null) {
+                interstitialAd = null
+                lastInterstitialShownAt = now
+                loadedAd.fullScreenContentCallback = object : FullScreenContentCallback() {
+                    override fun onAdDismissedFullScreenContent() { loadTestInterstitial() }
+                    override fun onAdFailedToShowFullScreenContent(error: AdError) { loadTestInterstitial() }
+                }
+                loadedAd.show(activity)
+            } else {
+                loadTestInterstitial()
+            }
+        }
+    }
+    LaunchedEffect(adsInitialized) { if (adsInitialized) loadTestInterstitial() }
     LaunchedEffect(tab, tabHistory) {
         navigationPrefs.edit()
             .putInt("last_tab", tab)
@@ -443,13 +485,16 @@ fun SmartToolsApp(adsInitialized: Boolean, onSpeak: (String) -> Unit) {
     fun goBackOneTab() {
         val stack = tabHistory.split(",")
             .mapNotNull { it.toIntOrNull()?.takeIf { index -> index in 0..4 } }
+        val nextTab = stack.lastOrNull() ?: 0
+        val returningHome = tab != 0 && nextTab == 0
         if (stack.isNotEmpty()) {
-            tab = stack.last()
+            tab = nextTab
             tabHistory = stack.dropLast(1).joinToString(",")
         } else {
             tab = 0
             tabHistory = ""
         }
+        if (returningHome) maybeShowInterstitialAtHomeBreak()
     }
     fun navigateToTab(nextTab: Int) {
         if (nextTab !in 0..4 || nextTab == tab) return
