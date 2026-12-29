@@ -52,9 +52,13 @@ You choose a photo through Android's photo picker or gallery flow for the clock 
 
 ## 6. Sharing, advertising and analytics
 
-The reviewed project configuration and source-code search did not identify an advertising SDK, analytics SDK, account system, or SmartTools-operated server integration. This statement must be checked again against the final release dependencies and any services added later. SmartTools should not be described as ad-free or analytics-free if a future release adds such components without updating this policy.
+SmartTools includes the Google Mobile Ads SDK (AdMob) and Google's User Messaging Platform (UMP) consent SDK. The app may request and display ads in designated areas of the Home screen. Ads are not required to use the app's offline tools, and the app does not ask users to click ads. Ad requests are gated by the consent state reported by UMP. Where required by the user's region or consent status, the app provides a privacy-options entry point in Settings.
 
-SmartTools does not sell personal information through the reviewed implementation. Third-party services may independently process connection information when you use their features, as described above.
+When the advertising SDK is active, Google and its advertising partners may process information such as IP address, device or advertising identifiers, app and device information, approximate location inferred from IP, ad impressions, and interactions for purposes described in Google's documentation and privacy policy. The exact data processed can depend on device settings, region, consent choices, and the ad configuration. Review Google's privacy information at https://policies.google.com/privacy and Google's advertising information at https://policies.google.com/technologies/ads.
+
+The app currently uses Google's official test ad unit IDs in development builds; test ads do not generate revenue. Any later production advertising configuration must be reviewed and reflected in this policy before release. UMP and AdMob may update their behavior or data handling as their services change.
+
+SmartTools does not sell personal information through its own app implementation. Google and other third-party providers may independently process information under their own terms and privacy policies. No separate SmartTools analytics SDK or user-account system is included in the reviewed build.
 
 ## 7. Data retention and deletion
 
