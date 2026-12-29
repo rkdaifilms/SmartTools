@@ -1,9 +1,6 @@
 package com.smarttools.calendar
 
-/** A named, deterministic design blueprint for the 200-clock collection.
- * Geometry parameters are deliberately distinct per model; this is catalogue metadata,
- * not a claim that the current Canvas renderer already produces finished 3D meshes.
- */
+/** A named, deterministic geometry blueprint for each native OpenGL 3D clock. */
 internal data class ClockModelSpec(
     val id: String,
     val name: String,
@@ -83,6 +80,8 @@ internal object ClockModelCatalog {
         )),
     )
 
+    private val modelPalettes = listOf("GOLD", "JADE", "SAPPHIRE", "RUBY", "COPPER", "SILVER", "VIOLET", "CRIMSON")
+
     val models: List<ClockModelSpec> = collections.flatMapIndexed { collectionIndex, collection ->
         collection.names.mapIndexed { localIndex, name ->
             val index = collectionIndex * 40 + localIndex
@@ -90,12 +89,13 @@ internal object ClockModelCatalog {
                 id = "CLOCK_${(index + 1).toString().padStart(3, '0')}",
                 name = name,
                 collection = collection.title,
-                paletteKey = collection.palette,
+                paletteKey = modelPalettes[(index * 5 + collectionIndex) % modelPalettes.size],
                 layoutCode = index,
                 ringCount = 2 + ((index * 7 + 1) % 5),
                 gearCount = 6 + ((index * 11 + 3) % 19),
                 orbitCount = 1 + ((index * 13 + 2) % 7),
-                mazeTopology = (index * 17 + 9) % 97,
+                // 73 is coprime to 200, so every clock receives its own maze seed.
+                mazeTopology = (index * 73 + 19) % 200,
                 motionProfile = (index * 19 + 5) % 23,
             )
         }
@@ -105,5 +105,6 @@ internal object ClockModelCatalog {
         check(models.size == 200) { "Clock catalogue must contain exactly 200 models" }
         check(models.map { it.id }.toSet().size == 200) { "Clock model IDs must be unique" }
         check(models.map { it.layoutCode }.toSet().size == 200) { "Clock layouts must be unique" }
+        check(models.map { it.mazeTopology }.toSet().size == 200) { "Clock maze topologies must be unique" }
     }
 }
