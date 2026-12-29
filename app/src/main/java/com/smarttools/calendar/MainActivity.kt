@@ -574,7 +574,6 @@ fun SmartToolsApp(adsInitialized: Boolean, onSpeak: (String) -> Unit) {
                             )
                         }
                     }
-                    if (adsInitialized) SmartToolsBannerAd()
                     }
                 }
             }
@@ -624,6 +623,11 @@ fun SmartToolsApp(adsInitialized: Boolean, onSpeak: (String) -> Unit) {
                             onOpenTranslator = { toolsSelection = 2; navigateToTab(4) },
                             onOpenCurrency = { toolsSelection = 1; navigateToTab(4) }
                             )
+                            if (adsInitialized) {
+                                Spacer(Modifier.height(20.dp))
+                                SmartToolsBannerAd()
+                                Spacer(Modifier.height(20.dp))
+                            }
                         }
                         // Each feature gets a fresh scroll state. Reusing one FeatureScreenFrame
                         // across tab changes preserved the previous screen's bottom scroll offset,
@@ -1291,10 +1295,10 @@ private fun SettingsDialog(
                     Text(privacyCopy, color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
                     val advertisingPrivacy = if (language == "hi") {
                         """विज्ञापन और Google AdMob
-जब AdMob जोड़ा और सक्रिय किया जाएगा, ऐप में Google के विज्ञापन दिख सकते हैं। विज्ञापन सेवा डिवाइस/विज्ञापन पहचानकर्ता, IP पता, विज्ञापन इंटरैक्शन और संबंधित तकनीकी जानकारी प्रोसेस कर सकती है। क्षेत्र और लागू नियमों के अनुसार विज्ञापन व्यक्तिगत या गैर-व्यक्तिगत हो सकते हैं और जहाँ आवश्यक हो वहाँ सहमति ली जाएगी। Google की डेटा प्रक्रिया उसकी अपनी गोपनीयता नीति के अधीन है। इस रिलीज़ में वास्तविक SDK और डेटा व्यवहार को AdMob एकीकरण के बाद अंतिम रूप से सत्यापित करना आवश्यक है।"""
+इस बिल्ड में केवल Google के टेस्ट विज्ञापन यूनिट उपयोग हो रहे हैं; इससे कमाई नहीं होती। लाइव विज्ञापन सक्रिय करने से पहले लागू क्षेत्र के लिए सहमति और गोपनीयता व्यवस्था पूरी की जाएगी। विज्ञापन सेवा डिवाइस/विज्ञापन पहचानकर्ता, IP पता, विज्ञापन इंटरैक्शन और संबंधित तकनीकी जानकारी प्रोसेस कर सकती है। विज्ञापन पर क्लिक करना जरूरी नहीं है और ऐप किसी को क्लिक करने के लिए नहीं कहता। Google की डेटा प्रक्रिया उसकी अपनी गोपनीयता नीति के अधीन है।"""
                     } else {
                         """Advertising and Google AdMob
-When AdMob is integrated and enabled, Google ads may appear in the app. The advertising service may process device or advertising identifiers, IP address, ad interactions and related technical information. Depending on region and applicable requirements, ads may be personalized or non-personalized, and consent will be requested where required. Google's processing is governed by Google's privacy policy. The actual SDK configuration and data practices must be verified and this policy finalized after AdMob integration."""
+This build currently uses Google's test ad units only; test ads do not generate earnings. Before live ads are enabled, the required consent and privacy setup for each applicable region must be completed. The advertising service may process device or advertising identifiers, IP address, ad interactions and related technical information. Ad clicks are never required, and the app must never ask users to click ads. Google's processing is governed by Google's privacy policy."""
                     }
                     Text(advertisingPrivacy, color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
                     OutlinedButton(
