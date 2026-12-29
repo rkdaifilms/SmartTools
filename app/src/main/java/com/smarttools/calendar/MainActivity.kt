@@ -751,6 +751,11 @@ private fun FeatureScreenFrame(modifier: Modifier = Modifier, content: @Composab
             .padding(2.dp)
             .background(Color(0xFF1B1010), RoundedCornerShape(24.dp))
             .padding(2.dp)
+            // Give each feature its own bounded vertical viewport. The outer
+            // app column can then scroll the full calendar/keypad instead of
+            // clipping the content at the bottom of the phone screen.
+            .heightIn(max = 720.dp)
+            .verticalScroll(rememberScrollState())
     ) {
         content()
     }
