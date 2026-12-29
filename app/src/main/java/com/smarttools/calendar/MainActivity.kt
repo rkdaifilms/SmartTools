@@ -580,10 +580,11 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
                 }
                 if (tab != 0) Spacer(Modifier.height(4.dp))
                 Column(
-                    Modifier.fillMaxWidth().weight(1f).verticalScroll(mainScrollState)
+                    Modifier.fillMaxWidth().weight(1f)
                 ) {
                     when (tab) {
-                        0 -> SmartToolsHomeScreen(
+                        0 -> Column(Modifier.fillMaxSize().verticalScroll(mainScrollState)) {
+                            SmartToolsHomeScreen(
                             language = appLanguage,
                             onOpenClock = { navigateToTab(3) },
                             onOpenCalendar = { navigateToTab(1) },
@@ -591,7 +592,8 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
                             onOpenCompass = { toolsSelection = 0; navigateToTab(4) },
                             onOpenTranslator = { toolsSelection = 2; navigateToTab(4) },
                             onOpenCurrency = { toolsSelection = 1; navigateToTab(4) }
-                        )
+                            )
+                        }
                         1 -> FeatureScreenFrame { CalendarScreen(appLanguage, selectedCountryCode, selectedTimeZoneId) }
                         2 -> FeatureScreenFrame { CalculatorScreen(appLanguage) }
                         3 -> ClockScreen(onSpeak, appLanguage, selectedCountryCode, selectedTimeZoneId, onTimeZoneChange = { zone ->
@@ -751,13 +753,13 @@ private fun FeatureScreenFrame(modifier: Modifier = Modifier, content: @Composab
             .padding(2.dp)
             .background(Color(0xFF1B1010), RoundedCornerShape(24.dp))
             .padding(2.dp)
-            // Give each feature its own bounded vertical viewport. The outer
-            // app column can then scroll the full calendar/keypad instead of
-            // clipping the content at the bottom of the phone screen.
-            .heightIn(max = 720.dp)
-            .verticalScroll(rememberScrollState())
+            .fillMaxHeight()
     ) {
-        content()
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+        ) {
+            content()
+        }
     }
 }
 
