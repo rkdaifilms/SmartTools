@@ -31,10 +31,7 @@ object AppwriteBackend {
         val response: JSONObject
     )
 
-    suspend fun checkHealth(): JSONObject = request(
-        method = "GET",
-        path = "/health"
-    )
+    suspend fun checkHealth(): JSONObject = request("GET", "/health")
 
     suspend fun createAnonymousSession(): AnonymousSession {
         val result = requestWithHeaders(
@@ -42,7 +39,7 @@ object AppwriteBackend {
             path = "/account/sessions/anonymous",
             body = JSONObject()
         )
-        val userId = result.body.optString("$id")
+        val userId = result.body.optString("\$id")
         require(userId.isNotBlank()) { "Appwrite did not return a user ID." }
         require(result.cookie.isNotBlank()) { "Appwrite did not return a session cookie." }
         return AnonymousSession(userId, result.cookie, result.body)
@@ -50,11 +47,7 @@ object AppwriteBackend {
 
     suspend fun getCurrentAccount(sessionCookie: String): JSONObject {
         require(sessionCookie.isNotBlank()) { "A valid Appwrite session is required." }
-        return request(
-            method = "GET",
-            path = "/account",
-            sessionCookie = sessionCookie
-        )
+        return request("GET", "/account", sessionCookie = sessionCookie)
     }
 
     suspend fun createUserProfile(
@@ -66,16 +59,8 @@ object AppwriteBackend {
         val data = JSONObject().put("user_id", userId)
         if (!displayName.isNullOrBlank()) data.put("display_name", displayName)
         if (!countryCode.isNullOrBlank()) data.put("country_code", countryCode)
-        val permissions = JSONArray()
-            .put("read(\"user:$userId\")")
-            .put("update(\"user:$userId\")")
-            .put("delete(\"user:$userId\")")
-        return createDocument(
-            collectionId = USER_PROFILES_COLLECTION_ID,
-            sessionCookie = sessionCookie,
-            data = data,
-            permissions = permissions
-        )
+        val permissions = userPermissions(userId)
+        return createDocument(USER_PROFILES_COLLECTION_ID, sessionCookie, data, permissions)
     }
 
     suspend fun saveUserSettings(
@@ -87,17 +72,13 @@ object AppwriteBackend {
         val data = JSONObject()
             .put("user_id", userId)
             .put("settings_json", settingsJson)
-        val permissions = JSONArray()
-            .put("read(\"user:$userId\")")
-            .put("update(\"user:$userId\")")
-            .put("delete(\"user:$userId\")")
-        return createDocument(
-            collectionId = USER_SETTINGS_COLLECTION_ID,
-            sessionCookie = sessionCookie,
-            data = data,
-            permissions = permissions
-        )
+        return createDocument(USER_SETTINGS_COLLECTION_ID, sessionCookie, data, userPermissions(userId))
     }
+
+    private fun userPermissions(userId: String) = JSONArray()
+        .put("read(\"user:$userId\")")
+        .put("update(\"user:$userId\")")
+        .put("delete(\"user:$userId\")")
 
     private data class HttpResult(val body: JSONObject, val cookie: String)
 
@@ -138,9 +119,7 @@ object AppwriteBackend {
             readTimeout = 12000
             setRequestProperty("X-Appwrite-Project", PROJECT_ID)
             setRequestProperty("Accept", "application/json")
-            if (!sessionCookie.isNullOrBlank()) {
-                setRequestProperty("Cookie", sessionCookie)
-            }
+            if (!sessionCookie.isNullOrBlank()) setRequestProperty("Cookie", sessionCookie)
             if (body != null) {
                 doOutput = true
                 setRequestProperty("Content-Type", "application/json")
@@ -148,9 +127,7 @@ object AppwriteBackend {
         }
         try {
             if (body != null) {
-                OutputStreamWriter(connection.outputStream, Charsets.UTF_8).use {
-                    it.write(body.toString())
-                }
+                OutputStreamWriter(connection.outputStream, Charsets.UTF_8).use { it.write(body.toString()) }
             }
             val status = connection.responseCode
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
