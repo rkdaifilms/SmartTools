@@ -594,15 +594,18 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
                             onOpenCurrency = { toolsSelection = 1; navigateToTab(4) }
                             )
                         }
-                        1 -> FeatureScreenFrame { CalendarScreen(appLanguage, selectedCountryCode, selectedTimeZoneId) }
-                        2 -> FeatureScreenFrame { CalculatorScreen(appLanguage) }
+                        // Each feature gets a fresh scroll state. Reusing one FeatureScreenFrame
+                        // across tab changes preserved the previous screen's bottom scroll offset,
+                        // so Calendar reopened at the holiday list and hid its month grid.
+                        1 -> key(tab) { FeatureScreenFrame { CalendarScreen(appLanguage, selectedCountryCode, selectedTimeZoneId) } }
+                        2 -> key(tab) { FeatureScreenFrame { CalculatorScreen(appLanguage) } }
                         3 -> ClockScreen(onSpeak, appLanguage, selectedCountryCode, selectedTimeZoneId, onTimeZoneChange = { zone ->
                             selectedTimeZoneId = zone
                             context.getSharedPreferences("smarttools_settings", android.content.Context.MODE_PRIVATE)
                                 .edit().putString("selected_timezone", zone).apply()
                             ensureHourlyChimeScheduled(context)
                         })
-                        else -> FeatureScreenFrame { ToolsScreen(appLanguage, toolsSelection, selectedCountryCode) }
+                        else -> key(tab) { FeatureScreenFrame { ToolsScreen(appLanguage, toolsSelection, selectedCountryCode) } }
                     }
                 }
             }
