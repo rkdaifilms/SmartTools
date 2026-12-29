@@ -1488,9 +1488,10 @@ This build currently uses Google's test ad units only; test ads do not generate 
 • आप अपने डिवाइस पर सेव की गई जानकारी और चुनी गई अनुमतियों के लिए जिम्मेदार हैं।
 
 विज्ञापन
-• ऐप में Google AdMob विज्ञापन दिखाए जा सकते हैं। विज्ञापन उपलब्धता, प्रारूप और आवृत्ति Google तथा लागू नीतियों पर निर्भर करेंगे।
+• इस परीक्षण बिल्ड में Google AdMob के केवल टेस्ट विज्ञापन उपयोग होते हैं; इनसे कमाई नहीं होती। बैनर Home और Currency Converter के नीचे दिख सकते हैं; सीमित इंटरस्टिशियल केवल कभी-कभार Home पर लौटने के समय दिख सकता है।
+• विज्ञापन अनुरोध UMP की सहमति अनुमति के बाद ही शुरू होते हैं। जहाँ आवश्यक हो, Settings में विज्ञापन गोपनीयता विकल्प उपलब्ध होते हैं।
 • विज्ञापन पर क्लिक करना अनिवार्य नहीं है। गलत क्लिक, विज्ञापन में हेरफेर या विज्ञापन को धोखे से क्लिक करवाना निषिद्ध है।
-• विज्ञापन और सहमति विकल्प उपयोगकर्ता की उम्र, क्षेत्र और लागू कानूनों के अनुसार लागू होंगे। बच्चों को लक्षित विज्ञापन के लिए अतिरिक्त नियम लागू हो सकते हैं।
+• विज्ञापन और सहमति विकल्प उपयोगकर्ता की उम्र, क्षेत्र और लागू नीतियों के अनुसार लागू होंगे।
 
 उचित उपयोग और अस्वीकरण
 • ऐप को गैरकानूनी, हानिकारक या दूसरों के अधिकारों का उल्लंघन करने वाले काम में उपयोग न करें।
@@ -1505,9 +1506,10 @@ This build currently uses Google's test ad units only; test ads do not generate 
 • You are responsible for information saved on your device and permissions you grant.
 
 Advertising
-• Google AdMob ads may be shown in the app. Ad availability, format and frequency depend on Google and applicable policies.
+• This test build uses Google's AdMob test ads only; they do not generate earnings. Banners may appear on Home and below Currency Converter; a limited interstitial may appear occasionally at a natural return-to-Home break.
+• Ad requests start only when UMP permits consent-based requests. Where required, ad privacy options are available in Settings.
 • Ad clicks are never required. Invalid clicks, manipulation, or encouraging deceptive clicks are prohibited.
-• Ads and consent choices must follow the user's age, region and applicable law. Additional requirements may apply to child-directed services.
+• Ads and consent choices must follow the user's age, region and applicable policies.
 
 Acceptable use and disclaimer
 • Do not use the app for unlawful, harmful or rights-infringing activities.
