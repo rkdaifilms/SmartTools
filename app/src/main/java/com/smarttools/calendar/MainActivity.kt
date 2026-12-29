@@ -2,6 +2,7 @@ package com.smarttools.calendar
 
 import android.app.Activity
 import android.os.Bundle
+import android.util.Log
 import android.Manifest
 import android.content.Intent
 import android.content.Context
@@ -11,6 +12,7 @@ import android.content.pm.PackageManager
 import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
 import androidx.activity.ComponentActivity
+import androidx.lifecycle.lifecycleScope
 import androidx.activity.compose.setContent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -363,6 +365,15 @@ class MainActivity : ComponentActivity() {
             .getString("app_language", "en") ?: "en"
         Locale.setDefault(Locale.forLanguageTag(savedLanguage))
         speaker = TextToSpeech(this) { }
+        // Check Appwrite availability in the background without blocking the UI.
+        lifecycleScope.launch(Dispatchers.IO) {
+            try {
+                AppwriteBackend.checkHealth()
+                Log.i("SmartToolsBackend", "Appwrite backend is reachable.")
+            } catch (error: Exception) {
+                Log.w("SmartToolsBackend", "Appwrite backend health check failed.", error)
+            }
+        }
         setContent {
             SmartToolsApp(onSpeak = { spokenText ->
                 val selectedLanguage = getSharedPreferences("smarttools_settings", MODE_PRIVATE)
