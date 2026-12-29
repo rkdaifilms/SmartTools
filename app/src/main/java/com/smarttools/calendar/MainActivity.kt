@@ -55,6 +55,9 @@ import com.google.android.gms.ads.AdError
 import com.google.android.gms.ads.LoadAdError
 import com.google.android.gms.ads.interstitial.InterstitialAd
 import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback
+import com.google.android.ump.ConsentInformation
+import com.google.android.ump.ConsentRequestParameters
+import com.google.android.ump.UserMessagingPlatform
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
@@ -369,15 +372,14 @@ internal fun appText(key: String, language: String): String {
 class MainActivity : ComponentActivity() {
     private var speaker: TextToSpeech? = null
     private val adsInitialized = mutableStateOf(false)
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        // Apply the saved app locale before the first Compose frame so every
-        // Locale.getDefault()-based date, number and language lookup is consistent.
-        val savedLanguage = getSharedPreferences("smarttools_settings", MODE_PRIVATE)
-            .getString("app_language", "en") ?: "en"
-        Locale.setDefault(Locale.forLanguageTag(savedLanguage))
-        speaker = TextToSpeech(this) { }
-        // Initialize Google Mobile Ads off the main thread. Only Google test ads are configured.
+    private var consentInformation: ConsentInformation? = null
+    private val privacyOptionsRequired = mutableStateOf(false)
+    private var adsInitializationStarted = false
+
+    private fun initializeAdsIfConsentAllows() {
+        val consent = consentInformation ?: return
+        if (!consent.canRequestAds() || adsInitializationStarted) return
+        adsInitializationStarted = true
         lifecycleScope.launch(Dispatchers.IO) {
             try {
                 MobileAds.initialize(applicationContext) {
@@ -387,6 +389,58 @@ class MainActivity : ComponentActivity() {
                 Log.w("SmartToolsAds", "Ad SDK initialization failed; app continues without ads.", error)
             }
         }
+    }
+
+    private fun showPrivacyOptions() {
+        val consent = consentInformation ?: return
+        if (consent.privacyOptionsRequirementStatus != ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED) return
+        UserMessagingPlatform.showPrivacyOptionsForm(this) { formError ->
+            if (formError != null) {
+                Log.w("SmartToolsAds", "Privacy options form could not be shown: ${formError.message}")
+            }
+            privacyOptionsRequired.value =
+                consent.privacyOptionsRequirementStatus == ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED
+            initializeAdsIfConsentAllows()
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        // Apply the saved app locale before the first Compose frame so every
+        // Locale.getDefault()-based date, number and language lookup is consistent.
+        val savedLanguage = getSharedPreferences("smarttools_settings", MODE_PRIVATE)
+            .getString("app_language", "en") ?: "en"
+        Locale.setDefault(Locale.forLanguageTag(savedLanguage))
+        speaker = TextToSpeech(this) { }
+        // Refresh consent on every launch. Ads remain disabled unless UMP allows requests.
+        consentInformation = UserMessagingPlatform.getConsentInformation(this)
+        val consentParameters = ConsentRequestParameters.Builder().build()
+        consentInformation?.requestConsentInfoUpdate(
+            this,
+            consentParameters,
+            {
+                val consent = consentInformation
+                privacyOptionsRequired.value =
+                    consent?.privacyOptionsRequirementStatus == ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED
+                // A previously valid consent may permit requests while any new form is checked.
+                initializeAdsIfConsentAllows()
+                UserMessagingPlatform.loadAndShowConsentFormIfRequired(this) { formError ->
+                    if (formError != null) {
+                        Log.w("SmartToolsAds", "Consent form could not be completed: ${formError.message}")
+                    }
+                    privacyOptionsRequired.value =
+                        consentInformation?.privacyOptionsRequirementStatus == ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED
+                    initializeAdsIfConsentAllows()
+                }
+            },
+            { requestError ->
+                Log.w("SmartToolsAds", "Consent information update failed: ${requestError.message}")
+                privacyOptionsRequired.value =
+                    consentInformation?.privacyOptionsRequirementStatus == ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED
+                // UMP may still have a valid previous-session choice after a network failure.
+                initializeAdsIfConsentAllows()
+            }
+        )
         // Check Appwrite availability in the background without blocking the UI.
         lifecycleScope.launch(Dispatchers.IO) {
             try {
@@ -397,7 +451,11 @@ class MainActivity : ComponentActivity() {
             }
         }
         setContent {
-            SmartToolsApp(adsInitialized = adsInitialized.value, onSpeak = { spokenText ->
+            SmartToolsApp(
+                adsInitialized = adsInitialized.value,
+                privacyOptionsRequired = privacyOptionsRequired.value,
+                onShowPrivacyOptions = { showPrivacyOptions() },
+                onSpeak = { spokenText ->
                 val selectedLanguage = getSharedPreferences("smarttools_settings", MODE_PRIVATE)
                     .getString("app_language", "en") ?: "en"
                 speaker?.setLanguage(Locale.forLanguageTag(selectedLanguage))
@@ -418,7 +476,12 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun SmartToolsApp(adsInitialized: Boolean, onSpeak: (String) -> Unit) {
+fun SmartToolsApp(
+    adsInitialized: Boolean,
+    privacyOptionsRequired: Boolean,
+    onShowPrivacyOptions: () -> Unit,
+    onSpeak: (String) -> Unit
+) {
     val context = LocalContext.current
     val navigationPrefs = remember {
         context.getSharedPreferences("smarttools_navigation", android.content.Context.MODE_PRIVATE)
@@ -693,6 +756,8 @@ fun SmartToolsApp(adsInitialized: Boolean, onSpeak: (String) -> Unit) {
         if (settingsOpen) {
             SettingsDialog(
                 language = appLanguage,
+                privacyOptionsRequired = privacyOptionsRequired,
+                onShowPrivacyOptions = onShowPrivacyOptions,
                 selectedCountryCode = selectedCountryCode,
                 selectedTimeZoneId = selectedTimeZoneId,
                 onTimeZoneChange = { zone ->
@@ -906,6 +971,8 @@ private fun HomeToolCard(
 @Composable
 private fun SettingsDialog(
     language: String,
+    privacyOptionsRequired: Boolean,
+    onShowPrivacyOptions: () -> Unit,
     selectedCountryCode: String,
     selectedTimeZoneId: String,
     onTimeZoneChange: (String) -> Unit,
@@ -1346,6 +1413,20 @@ private fun SettingsDialog(
 This build currently uses Google's test ad units only; test ads do not generate earnings. Before live ads are enabled, the required consent and privacy setup for each applicable region must be completed. The advertising service may process device or advertising identifiers, IP address, ad interactions and related technical information. Ad clicks are never required, and the app must never ask users to click ads. Google's processing is governed by Google's privacy policy."""
                     }
                     Text(advertisingPrivacy, color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                    if (privacyOptionsRequired) {
+                        OutlinedButton(
+                            onClick = onShowPrivacyOptions,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Default.PrivacyTip, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text(when (language) {
+                                "hi" -> "विज्ञापन गोपनीयता विकल्प"
+                                "ne" -> "विज्ञापन गोपनीयता विकल्प"
+                                else -> "Ad privacy options"
+                            })
+                        }
+                    }
                     OutlinedButton(
                         onClick = {
                             val intent = Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
