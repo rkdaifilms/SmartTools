@@ -44,6 +44,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.runtime.DisposableEffect
+import com.google.android.gms.ads.AdRequest
+import com.google.android.gms.ads.AdSize
+import com.google.android.gms.ads.AdView
+import com.google.android.gms.ads.MobileAds
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
@@ -357,6 +363,7 @@ internal fun appText(key: String, language: String): String {
 
 class MainActivity : ComponentActivity() {
     private var speaker: TextToSpeech? = null
+    private val adsInitialized = mutableStateOf(false)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Apply the saved app locale before the first Compose frame so every
@@ -365,6 +372,16 @@ class MainActivity : ComponentActivity() {
             .getString("app_language", "en") ?: "en"
         Locale.setDefault(Locale.forLanguageTag(savedLanguage))
         speaker = TextToSpeech(this) { }
+        // Initialize Google Mobile Ads off the main thread. Only Google test ads are configured.
+        lifecycleScope.launch(Dispatchers.IO) {
+            try {
+                MobileAds.initialize(applicationContext) {
+                    runOnUiThread { adsInitialized.value = true }
+                }
+            } catch (error: Exception) {
+                Log.w("SmartToolsAds", "Ad SDK initialization failed; app continues without ads.", error)
+            }
+        }
         // Check Appwrite availability in the background without blocking the UI.
         lifecycleScope.launch(Dispatchers.IO) {
             try {
@@ -375,7 +392,7 @@ class MainActivity : ComponentActivity() {
             }
         }
         setContent {
-            SmartToolsApp(onSpeak = { spokenText ->
+            SmartToolsApp(adsInitialized = adsInitialized.value, onSpeak = { spokenText ->
                 val selectedLanguage = getSharedPreferences("smarttools_settings", MODE_PRIVATE)
                     .getString("app_language", "en") ?: "en"
                 speaker?.setLanguage(Locale.forLanguageTag(selectedLanguage))
@@ -396,7 +413,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun SmartToolsApp(onSpeak: (String) -> Unit) {
+fun SmartToolsApp(adsInitialized: Boolean, onSpeak: (String) -> Unit) {
     val context = LocalContext.current
     val navigationPrefs = remember {
         context.getSharedPreferences("smarttools_navigation", android.content.Context.MODE_PRIVATE)
@@ -523,6 +540,7 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
             containerColor = Ink,
             bottomBar = {
                 if (tab == 0) {
+                    Column {
                     val dockLabels = if (appLanguage == "hi")
                         listOf("कैलेंडर", "कैलकुलेटर", "कम्पास", "अनुवादक", "मुद्रा")
                     else listOf("Calendar", "Calculator", "Compass", "Translator", "Currency")
@@ -555,6 +573,8 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
                                 )
                             )
                         }
+                    }
+                    if (adsInitialized) SmartToolsBannerAd()
                     }
                 }
             }
@@ -3662,4 +3682,24 @@ private fun InteractiveClockWallpaperPreview(
             }
         }
     }
+}
+
+
+@Composable
+private fun SmartToolsBannerAd() {
+    val context = LocalContext.current
+    val adView = remember(context) {
+        AdView(context).apply {
+            adUnitId = "ca-app-pub-3940256099942544/9214589741"
+            setAdSize(AdSize.BANNER)
+            loadAd(AdRequest.Builder().build())
+        }
+    }
+    DisposableEffect(adView) {
+        onDispose { adView.destroy() }
+    }
+    AndroidView(
+        factory = { adView },
+        modifier = Modifier.fillMaxWidth().wrapContentHeight()
+    )
 }
