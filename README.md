@@ -14,7 +14,7 @@ SmartTools is a native Android application built with Kotlin, Jetpack Compose, a
 ## Android compatibility
 
 - Minimum Android API: 23
-- Target Android API: 35
+- Target Android API: 36
 - Java/Kotlin target: 17
 
 Some features depend on device capabilities, permissions, internet access, Android system settings, or installed speech services. The CI build does not replace testing on a physical device.
@@ -27,7 +27,7 @@ The **Android Debug APK** GitHub Actions workflow runs the Android unit-test tas
 2. Select **Android Debug APK**.
 3. Open a successful run and download **SmartTools-debug-apk** from Artifacts.
 
-To build locally with the configured Gradle 8.9 toolchain:
+The CI workflow uses Gradle 8.13 and Java 17. To build locally, use a compatible Gradle 8.13 installation:
 
 ```bash
 gradle --no-daemon :app:testDebugUnitTest
