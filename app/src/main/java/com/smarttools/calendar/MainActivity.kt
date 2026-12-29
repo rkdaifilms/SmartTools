@@ -1611,7 +1611,6 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
         onDispose { calendarPreferences.unregisterOnSharedPreferenceChangeListener(listener) }
     }
     var calendarSystemMenu by remember { mutableStateOf(false) }
-    var showCalendarDetails by rememberSaveable { mutableStateOf(true) }
     var countries by remember {
         mutableStateOf(Locale.getISOCountries().mapNotNull { code ->
             val name = Locale("", code).getDisplayCountry(calendarLocale)
@@ -1854,30 +1853,22 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
             }
         }
     }
-    TextButton(
-        onClick = { showCalendarDetails = !showCalendarDetails },
-        modifier = Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
-    ) {
-        Icon(
-            if (showCalendarDetails) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-            contentDescription = null,
-            tint = Accent
-        )
-        Spacer(Modifier.width(6.dp))
-        Text(calendarStatusText("festivals", appLanguage), color = Accent, modifier = Modifier.weight(1f))
-    }
-    if (showCalendarDetails) {
-        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
-            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (festivalItems.isEmpty()) {
-                    Text(calendarStatusText("none", appLanguage), color = Muted, fontSize = 12.sp)
-                } else {
-                    festivalItems.forEach { (date, name, _) ->
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text(date.format(java.time.format.DateTimeFormatter.ofPattern("dd MMM")), color = Accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(62.dp))
-                            Text(name, color = Color.White, fontSize = 13.sp)
-                        }
+    Text(
+        calendarStatusText("festivals", appLanguage),
+        color = Accent,
+        fontSize = 13.sp,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 4.dp)
+    )
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (festivalItems.isEmpty()) {
+                Text(calendarStatusText("none", appLanguage), color = Muted, fontSize = 12.sp)
+            } else {
+                festivalItems.forEach { (date, name, _) ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(date.format(java.time.format.DateTimeFormatter.ofPattern("dd MMM")), color = Accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(62.dp))
+                        Text(name, color = Color.White, fontSize = 13.sp)
                     }
                 }
             }
@@ -1929,17 +1920,20 @@ private fun CalculatorScreen(appLanguage: String) {
             result = "Invalid expression"
         }
     }
-    val keys = listOf(
-        "sin", "cos", "tan", "÷",
-        "7", "8", "9", "×",
-        "4", "5", "6", "−",
-        "1", "2", "3", "+",
-        "C", "⌫", "0", ".", 
-        "(", ")", "√", "^",
-        "asin", "acos", "atan", "!",
-        "log", "ln", "pi", "e",
-        "abs", "%", "=", "exp",
-        "sinh", "cosh", "tanh"
+    // Keep the everyday calculator keypad first; scientific functions are grouped below it.
+    val mainKeys = listOf(
+        "7", "8", "9", "÷",
+        "4", "5", "6", "×",
+        "1", "2", "3", "−",
+        "C", "0", ".", "+",
+        "⌫", "(", ")", "="
+    )
+    val scientificKeys = listOf(
+        "sin", "cos", "tan", "√",
+        "asin", "acos", "atan", "^",
+        "log", "ln", "exp", "!",
+        "abs", "sinh", "cosh", "tanh",
+        "pi", "e", "%"
     )
     Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(24.dp)) {
         Column(Modifier.padding(16.dp)) {
@@ -1971,7 +1965,7 @@ private fun CalculatorScreen(appLanguage: String) {
                 }
             }
             Spacer(Modifier.height(8.dp))
-            keys.chunked(4).forEach { row ->
+            mainKeys.chunked(4).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     row.forEach { key ->
                         Button(onClick = {
@@ -1979,14 +1973,34 @@ private fun CalculatorScreen(appLanguage: String) {
                                 "C" -> { expression = ""; result = "0" }
                                 "⌫" -> { expression = expression.dropLast(1); result = "0" }
                                 "=" -> calculate()
-                                "√", "sin", "cos", "tan", "asin", "acos", "atan", "log", "ln", "abs", "exp", "sinh", "cosh", "tanh" -> expression += if (key == "√") "sqrt(" else "$key("
                                 else -> expression += key
                             }
-                        }, modifier = Modifier.weight(1f).height(48.dp), contentPadding = PaddingValues(0.dp),
+                        }, modifier = Modifier.weight(1f).height(50.dp), contentPadding = PaddingValues(0.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = if (key in listOf("=", "C")) Accent else Color(0xFF293854))) {
-                            Text(key, color = if (key in listOf("=", "C")) Ink else Color.White, fontSize = 14.sp)
+                            Text(key, color = if (key in listOf("=", "C")) Ink else Color.White, fontSize = 15.sp)
                         }
                     }
+                }
+                Spacer(Modifier.height(6.dp))
+            }
+            Text(if (appLanguage == "hi") "वैज्ञानिक फ़ंक्शन" else "Scientific functions",
+                color = Accent, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(top = 4.dp, bottom = 2.dp))
+            scientificKeys.chunked(4).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    row.forEach { key ->
+                        Button(onClick = {
+                            when (key) {
+                                "√", "sin", "cos", "tan", "asin", "acos", "atan", "log", "ln", "abs", "exp", "sinh", "cosh", "tanh" -> expression += if (key == "√") "sqrt(" else "$key("
+                                "pi" -> expression += "pi"
+                                else -> expression += key
+                            }
+                        }, modifier = Modifier.weight(1f).height(44.dp), contentPadding = PaddingValues(0.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF293854))) {
+                            Text(key, color = Color.White, fontSize = 12.sp)
+                        }
+                    }
+                    repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
                 }
                 Spacer(Modifier.height(6.dp))
             }
