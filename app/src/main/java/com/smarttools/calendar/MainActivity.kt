@@ -399,7 +399,11 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
     // Each feature tab owns a fresh, non-saveable scroll position.
     // This prevents a previously scrolled holiday list or scientific keypad
     // from reopening halfway down when the app restores its last tab.
-    val mainScrollState = remember(tab) { androidx.compose.foundation.ScrollState(0) }
+    val mainScrollState = rememberScrollState()
+    LaunchedEffect(tab) {
+        // Always reopen a feature at its first item, including after process recreation.
+        mainScrollState.scrollTo(0)
+    }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     var toolsSelection by rememberSaveable { mutableIntStateOf(0) }
     LaunchedEffect(tab, tabHistory) {
@@ -544,7 +548,11 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
                 }
             }
         ) { padding ->
-            Column(Modifier.fillMaxWidth().verticalScroll(mainScrollState).padding(padding).imePadding().background(Ink).padding(horizontal = if (tab == 0) 10.dp else 8.dp, vertical = if (tab == 0) 2.dp else 4.dp)) {
+            Column(
+                Modifier.fillMaxSize().padding(padding).imePadding().background(Ink)
+                    .padding(horizontal = if (tab == 0) 10.dp else 8.dp, vertical = if (tab == 0) 2.dp else 4.dp)
+            ) {
+                // Keep navigation fixed; only the selected feature content scrolls.
                 if (tab == 0) {
                     Row(
                         modifier = Modifier.fillMaxWidth().height(26.dp),
@@ -571,25 +579,29 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
                     }
                 }
                 if (tab != 0) Spacer(Modifier.height(4.dp))
-                when (tab) {
-                    0 -> SmartToolsHomeScreen(
-                        language = appLanguage,
-                        onOpenClock = { navigateToTab(3) },
-                        onOpenCalendar = { navigateToTab(1) },
-                        onOpenCalculator = { navigateToTab(2) },
-                        onOpenCompass = { toolsSelection = 0; navigateToTab(4) },
-                        onOpenTranslator = { toolsSelection = 2; navigateToTab(4) },
-                        onOpenCurrency = { toolsSelection = 1; navigateToTab(4) }
-                    )
-                    1 -> FeatureScreenFrame { CalendarScreen(appLanguage, selectedCountryCode, selectedTimeZoneId) }
-                    2 -> FeatureScreenFrame { CalculatorScreen(appLanguage) }
-                    3 -> ClockScreen(onSpeak, appLanguage, selectedCountryCode, selectedTimeZoneId, onTimeZoneChange = { zone ->
-                        selectedTimeZoneId = zone
-                        context.getSharedPreferences("smarttools_settings", android.content.Context.MODE_PRIVATE)
-                            .edit().putString("selected_timezone", zone).apply()
-                        ensureHourlyChimeScheduled(context)
-                    })
-                    else -> FeatureScreenFrame { ToolsScreen(appLanguage, toolsSelection, selectedCountryCode) }
+                Column(
+                    Modifier.fillMaxWidth().weight(1f).verticalScroll(mainScrollState)
+                ) {
+                    when (tab) {
+                        0 -> SmartToolsHomeScreen(
+                            language = appLanguage,
+                            onOpenClock = { navigateToTab(3) },
+                            onOpenCalendar = { navigateToTab(1) },
+                            onOpenCalculator = { navigateToTab(2) },
+                            onOpenCompass = { toolsSelection = 0; navigateToTab(4) },
+                            onOpenTranslator = { toolsSelection = 2; navigateToTab(4) },
+                            onOpenCurrency = { toolsSelection = 1; navigateToTab(4) }
+                        )
+                        1 -> FeatureScreenFrame { CalendarScreen(appLanguage, selectedCountryCode, selectedTimeZoneId) }
+                        2 -> FeatureScreenFrame { CalculatorScreen(appLanguage) }
+                        3 -> ClockScreen(onSpeak, appLanguage, selectedCountryCode, selectedTimeZoneId, onTimeZoneChange = { zone ->
+                            selectedTimeZoneId = zone
+                            context.getSharedPreferences("smarttools_settings", android.content.Context.MODE_PRIVATE)
+                                .edit().putString("selected_timezone", zone).apply()
+                            ensureHourlyChimeScheduled(context)
+                        })
+                        else -> FeatureScreenFrame { ToolsScreen(appLanguage, toolsSelection, selectedCountryCode) }
+                    }
                 }
             }
         }
@@ -1924,8 +1936,10 @@ private fun CalculatorScreen(appLanguage: String) {
             result = "Invalid expression"
         }
     }
+    // Keep the first numeric row explicit so it cannot be lost when a
+    // restored scroll position or a small display clips the calculator panel.
+    val firstMainKeyRow = listOf("7", "8", "9", "÷")
     val mainKeys = listOf(
-        "7", "8", "9", "÷",
         "4", "5", "6", "×",
         "1", "2", "3", "−",
         "C", "0", ".", "+",
@@ -1968,6 +1982,16 @@ private fun CalculatorScreen(appLanguage: String) {
                 }
             }
             Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                firstMainKeyRow.forEach { key ->
+                    Button(onClick = { expression += key }, modifier = Modifier.weight(1f).height(50.dp),
+                        contentPadding = PaddingValues(0.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF293854))) {
+                        Text(key, color = Color.White, fontSize = 15.sp)
+                    }
+                }
+            }
+            Spacer(Modifier.height(6.dp))
             mainKeys.chunked(4).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     row.forEach { key ->
