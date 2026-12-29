@@ -860,6 +860,7 @@ private fun SettingsDialog(
     var reminderCount by remember { mutableIntStateOf(reminderStore.getAll().size) }
     var clearRemindersDialog by remember { mutableStateOf(false) }
     var privacyExpanded by remember { mutableStateOf(false) }
+    var termsExpanded by remember { mutableStateOf(false) }
     var aboutExpanded by remember { mutableStateOf(false) }
     // Show every ISO country with its flag and the language selected for that country.
     // Language names are always displayed in English, never in native scripts.
@@ -1298,6 +1299,54 @@ private fun SettingsDialog(
                         else -> "SmartTools brings together a calendar, reminders, birthdays, scientific calculator, smart clock, live clock wallpaper, global time zones, direction finder, currency converter and voice translator.\\n\\nOffline tools work without a connection. Online search and currency rates require internet.\\n\\nVersion $versionName"
                     }
                     Text(aboutCopy, color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                }
+                Divider(color = Color(0xFF34435F))
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { termsExpanded = !termsExpanded }.padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Default.Description, contentDescription = null, tint = Accent)
+                    Spacer(Modifier.width(10.dp))
+                    Text(if (language == "hi") "नियम और शर्तें" else if (language == "ne") "नियम र सर्तहरू" else "Terms & Conditions", color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    Icon(if (termsExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, contentDescription = null, tint = Muted)
+                }
+                if (termsExpanded) {
+                    val termsCopy = if (language == "hi") {
+                        """SmartTools का उपयोग
+• ऐप के कैलेंडर, छुट्टियों, रिमाइंडर, जन्मदिन, कैलकुलेटर, घड़ी, वॉलपेपर, विश्व समय, दिशा खोजक, मुद्रा कन्वर्टर और अनुवाद सुविधाओं का उपयोग अपनी जिम्मेदारी से करें।
+• ऑनलाइन सेवाओं के लिए इंटरनेट और संबंधित सेवा की उपलब्धता जरूरी है। मुद्रा दरें केवल जानकारी के लिए हैं; लेन-देन से पहले दर की पुष्टि करें।
+• दिशा, दूरी, समय और छुट्टियों के परिणाम अनुमानित या बाहरी डेटा पर आधारित हो सकते हैं। इन्हें आपातकालीन, कानूनी या वित्तीय निर्णय का एकमात्र आधार न बनाएँ।
+• आप अपने डिवाइस पर सेव की गई जानकारी और चुनी गई अनुमतियों के लिए जिम्मेदार हैं।
+
+विज्ञापन
+• ऐप में Google AdMob विज्ञापन दिखाए जा सकते हैं। विज्ञापन उपलब्धता, प्रारूप और आवृत्ति Google तथा लागू नीतियों पर निर्भर करेंगे।
+• विज्ञापन पर क्लिक करना अनिवार्य नहीं है। गलत क्लिक, विज्ञापन में हेरफेर या विज्ञापन को धोखे से क्लिक करवाना निषिद्ध है।
+• विज्ञापन और सहमति विकल्प उपयोगकर्ता की उम्र, क्षेत्र और लागू कानूनों के अनुसार लागू होंगे। बच्चों को लक्षित विज्ञापन के लिए अतिरिक्त नियम लागू हो सकते हैं।
+
+उचित उपयोग और अस्वीकरण
+• ऐप को गैरकानूनी, हानिकारक या दूसरों के अधिकारों का उल्लंघन करने वाले काम में उपयोग न करें।
+• ऐप और इसकी सुविधाएँ उपलब्धता के आधार पर प्रदान की जाती हैं। सेवा में रुकावट, डेटा में अंतर या बाहरी सेवा की विफलता हो सकती है।
+• लागू कानून द्वारा अनुमत सीमा तक, डेवलपर अप्रत्यक्ष नुकसान या बाहरी सेवाओं के कार्य/नीतियों के लिए जिम्मेदार नहीं है।
+• इन शर्तों या ऐप की सुविधाओं में बदलाव होने पर यह जानकारी अपडेट की जा सकती है।"""
+                    } else {
+                        """Using SmartTools
+• Use the calendar, holidays, reminders, birthdays, calculator, clock, wallpaper, world time, direction finder, currency converter and translation features responsibly.
+• Online features require internet access and availability of their respective providers. Currency rates are informational; verify rates before making a transaction.
+• Direction, distance, time and holiday results may be estimates or depend on third-party data. Do not rely on them as the sole basis for emergency, legal or financial decisions.
+• You are responsible for information saved on your device and permissions you grant.
+
+Advertising
+• Google AdMob ads may be shown in the app. Ad availability, format and frequency depend on Google and applicable policies.
+• Ad clicks are never required. Invalid clicks, manipulation, or encouraging deceptive clicks are prohibited.
+• Ads and consent choices must follow the user's age, region and applicable law. Additional requirements may apply to child-directed services.
+
+Acceptable use and disclaimer
+• Do not use the app for unlawful, harmful or rights-infringing activities.
+• The app and its features are provided subject to availability. Interruptions, data differences and third-party service failures may occur.
+• To the extent permitted by law, the developer is not responsible for indirect losses or the operation and policies of external providers.
+• These terms and app features may be updated when necessary."""
+                    }
+                    Text(termsCopy, color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
                 }
             }
         },
