@@ -215,6 +215,9 @@ class Native3DClockWallpaperService : WallpaperService() {
                 renderer?.clockMode = prefs.getString("clock_mode", "ANALOG")
                     ?.takeIf { it == "DIGITAL" } ?: "ANALOG"
                 renderer?.exportScale = prefs.getFloat("wallpaper_clock_scale", 1f).coerceIn(0.45f, 1.35f)
+                renderer?.backgroundPhotoZoom = prefs.getFloat("photo_zoom", 1f).coerceIn(1f, 4f)
+                renderer?.backgroundPhotoPanX = prefs.getFloat("photo_pan_x", 0f).coerceIn(-1.5f, 1.5f)
+                renderer?.backgroundPhotoPanY = prefs.getFloat("photo_pan_y", 0f).coerceIn(-1.5f, 1.5f)
                 val clockX = prefs.getFloat("wallpaper_clock_x", 0.5f).coerceIn(0.12f, 0.88f)
                 val clockY = prefs.getFloat("wallpaper_clock_y", 0.39f).coerceIn(0.16f, 0.84f)
                 // Convert normalized screen coordinates to camera-space units. The old

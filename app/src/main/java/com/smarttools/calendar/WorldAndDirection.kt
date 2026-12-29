@@ -18,6 +18,8 @@ import android.view.WindowManager
 import android.os.SystemClock
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -27,6 +29,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material.icons.filled.WifiOff
@@ -81,8 +84,8 @@ fun WorldClockCard(language: String = Locale.getDefault().language, selectedCoun
     val datePattern = remember(displayLocale) { DateTimeFormatter.ofPattern("EEE, dd MMM", displayLocale) }
     val timePattern = remember(displayLocale) { DateTimeFormatter.ofPattern("HH:mm:ss", displayLocale) }
 
-    LaunchedEffect(context) {
-        cities = withContext(Dispatchers.IO) { OfflineCityDatabase.load(context) }
+    LaunchedEffect(context, selectedCountryCode) {
+        cities = withContext(Dispatchers.IO) { OfflineCityDatabase.load(context, selectedCountryCode) }
     }
     LaunchedEffect(Unit) {
         while (true) {
@@ -202,48 +205,68 @@ private object GlobalPlaceSearchPolicy {
         }
     }
 
-    suspend fun awaitRequestSlot() {
-        requestMutex.withLock {
-            val elapsed = SystemClock.elapsedRealtime() - lastRequestAt
-            if (lastRequestAt != 0L && elapsed < MIN_REQUEST_GAP_MS) delay(MIN_REQUEST_GAP_MS - elapsed)
-            lastRequestAt = SystemClock.elapsedRealtime()
+    suspend fun <T> withRequestSlot(block: suspend () -> T): T = requestMutex.withLock {
+        val elapsed = SystemClock.elapsedRealtime() - lastRequestAt
+        if (lastRequestAt != 0L && elapsed < MIN_REQUEST_GAP_MS) {
+            delay(MIN_REQUEST_GAP_MS - elapsed)
         }
+        lastRequestAt = SystemClock.elapsedRealtime()
+        // Keep the mutex for the complete HTTP request, not only until it starts.
+        // This prevents simultaneous searches from violating the public geocoder limit.
+        block()
     }
 }
 
-private suspend fun searchGlobalPlaces(query: String, language: String): List<PlacePoint> = withContext(Dispatchers.IO) {
-    val cacheKey = query.trim().lowercase(Locale.ROOT) + "|" + language.lowercase(Locale.ROOT)
+private suspend fun searchWorldwidePlaces(query: String, language: String, countryCode: String): List<PlacePoint> = withContext(Dispatchers.IO) {
+    val normalizedQuery = query.trim().replace(Regex("\\s+"), " ")
+    if (normalizedQuery.isBlank()) return@withContext emptyList()
+    val normalizedCountry = countryCode.trim().uppercase(Locale.ROOT)
+    val cacheKey = normalizedQuery.lowercase(Locale.ROOT) + "|" + language.lowercase(Locale.ROOT) + "|" + normalizedCountry
     GlobalPlaceSearchPolicy.getCached(cacheKey)?.let { return@withContext it }
-    GlobalPlaceSearchPolicy.awaitRequestSlot()
-    val q = URLEncoder.encode(query, "UTF-8")
-    val lang = URLEncoder.encode(language.ifBlank { "en" }, "UTF-8")
-    val connection = (URL("https://nominatim.openstreetmap.org/search?q=" + q + "&format=jsonv2&addressdetails=1&limit=6&accept-language=" + lang).openConnection() as HttpURLConnection)
-    connection.requestMethod = "GET"
-    connection.connectTimeout = 10000
-    connection.readTimeout = 12000
-    connection.setRequestProperty("User-Agent", "SmartTools-Android/1.0")
-    connection.setRequestProperty("Accept", "application/json")
-    try {
-        if (connection.responseCode !in 200..299) return@withContext emptyList()
-        val array = JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
-        buildList {
-            for (i in 0 until array.length()) {
-                val item = array.optJSONObject(i) ?: continue
-                val lat = item.optString("lat").toDoubleOrNull() ?: continue
-                val lon = item.optString("lon").toDoubleOrNull() ?: continue
-                val address = item.optJSONObject("address")
-                val displayAddress = item.optString("display_name").takeIf { it.isNotBlank() && it != "null" }.orEmpty()
-                val name = item.optString("name").takeIf { it.isNotBlank() && it != "null" }
-                    ?: displayAddress.substringBefore(",").takeIf { it.isNotBlank() }
-                    ?: query
-                val country = address?.optString("country")?.takeIf { it.isNotBlank() && it != "null" } ?: "Unknown country"
-                add(PlacePoint(name, country, lat, lon, displayAddress))
+    GlobalPlaceSearchPolicy.withRequestSlot {
+        GlobalPlaceSearchPolicy.getCached(cacheKey)?.let { return@withRequestSlot it }
+        val q = URLEncoder.encode(normalizedQuery, "UTF-8")
+        val lang = URLEncoder.encode(language.ifBlank { "en" }, "UTF-8")
+        val url = URL("https://nominatim.openstreetmap.org/search?q=" + q +
+            "&format=jsonv2&addressdetails=1&namedetails=1&limit=20&dedupe=1&countrycodes=" +
+            URLEncoder.encode(normalizedCountry.lowercase(Locale.ROOT), "UTF-8") + "&accept-language=" + lang)
+        val connection = (url.openConnection() as HttpURLConnection)
+        connection.requestMethod = "GET"
+        connection.connectTimeout = 7000
+        connection.readTimeout = 9000
+        connection.instanceFollowRedirects = true
+        connection.setRequestProperty("User-Agent", "SmartTools-Android/1.1 (place search)")
+        connection.setRequestProperty("Accept", "application/json")
+        connection.setRequestProperty("Accept-Language", language.ifBlank { "en" })
+        try {
+            val responseCode = connection.responseCode
+            if (responseCode !in 200..299) {
+                connection.errorStream?.close()
+                return@withRequestSlot emptyList()
             }
-        }.distinctBy { it.lat to it.lon }.also { places ->
-            GlobalPlaceSearchPolicy.putCached(cacheKey, places)
+            val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            val array = JSONArray(body)
+            buildList {
+                for (i in 0 until array.length()) {
+                    val item = array.optJSONObject(i) ?: continue
+                    val lat = item.optString("lat").toDoubleOrNull() ?: continue
+                    val lon = item.optString("lon").toDoubleOrNull() ?: continue
+                    if (lat !in -90.0..90.0 || lon !in -180.0..180.0) continue
+                    val address = item.optJSONObject("address")
+                    val displayAddress = item.optString("display_name").takeIf { it.isNotBlank() && it != "null" }.orEmpty()
+                    val name = item.optString("name").takeIf { it.isNotBlank() && it != "null" }
+                        ?: item.optJSONObject("namedetails")?.optString("name")?.takeIf { it.isNotBlank() && it != "null" }
+                        ?: displayAddress.substringBefore(",").takeIf { it.isNotBlank() }
+                        ?: normalizedQuery
+                    val country = address?.optString("country")?.takeIf { it.isNotBlank() && it != "null" } ?: "Unknown country"
+                    add(PlacePoint(name, country, lat, lon, displayAddress))
+                }
+            }.distinctBy { (it.lat to it.lon) }.also { places ->
+                GlobalPlaceSearchPolicy.putCached(cacheKey, places)
+            }
+        } finally {
+            connection.disconnect()
         }
-    } finally {
-        connection.disconnect()
     }
 }
 
@@ -258,13 +281,16 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
             ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED)
     }
     var currentLocation by remember { mutableStateOf<Location?>(null) }
+    var locationRefreshToken by remember { mutableIntStateOf(0) }
     var trackingEnabled by remember { mutableStateOf(hasLocationPermission) }
     var locationStatus by remember { mutableStateOf(appText("location_wait", language)) }
     var destination by remember { mutableStateOf<PlacePoint?>(null) }
+    // North mode always points to geographic north; destination mode points to the selected place. Both modes share the same live sensor heading.
+    var compassMode by remember { mutableStateOf("north") }
     var onlineResults by remember { mutableStateOf(emptyList<PlacePoint>()) }
     var offlineCities by remember { mutableStateOf(emptyList<OfflineCity>()) }
-    LaunchedEffect(context) {
-        offlineCities = withContext(Dispatchers.IO) { OfflineCityDatabase.load(context) }
+    LaunchedEffect(context, selectedCountryCode) {
+        offlineCities = withContext(Dispatchers.IO) { OfflineCityDatabase.load(context, selectedCountryCode) }
     }
     var query by remember { mutableStateOf("") }
     var searchStatus by remember { mutableStateOf(appText("offline_search_hint", language)) }
@@ -314,11 +340,28 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
         }
     }
 
-    DisposableEffect(context, hasLocationPermission, trackingEnabled) {
+    DisposableEffect(context, hasLocationPermission, trackingEnabled, locationRefreshToken) {
         val locationManager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        fun acceptLocationFix(candidate: Location): Boolean {
+            // Do not let a poor network fix repeatedly replace a precise GPS fix.
+            if (!candidate.latitude.isFinite() || !candidate.longitude.isFinite() ||
+                candidate.latitude !in -90.0..90.0 || candidate.longitude !in -180.0..180.0 ||
+                !candidate.accuracy.isFinite() || candidate.accuracy > 100f ||
+                !isLocationFixFresh(candidate.time, System.currentTimeMillis())
+            ) return false
+            val previous = currentLocation
+            if (previous != null && isLocationFixFresh(previous.time, System.currentTimeMillis())) {
+                val isOlder = candidate.time < previous.time
+                val muchLessAccurate = candidate.accuracy > previous.accuracy * 1.5f &&
+                    candidate.time - previous.time < 10_000L
+                if (isOlder || muchLessAccurate) return false
+            }
+            currentLocation = candidate
+            return true
+        }
         val listener = object : LocationListener {
             override fun onLocationChanged(location: Location) {
-                currentLocation = location
+                if (!acceptLocationFix(location)) return
                 val source = if (location.provider == LocationManager.GPS_PROVIDER) "GPS" else "अन्य Location provider"
                 locationStatus = when {
                     location.accuracy > 50f -> appText("gps_source_weak", language).replace("{source}", source).replace("{accuracy}", location.accuracy.toInt().toString())
@@ -336,14 +379,30 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
                     val allowedProviders = buildList {
                         if (fineGranted && LocationManager.GPS_PROVIDER in enabledProviders) add(LocationManager.GPS_PROVIDER)
                         if ((fineGranted || coarseGranted) && LocationManager.NETWORK_PROVIDER in enabledProviders) add(LocationManager.NETWORK_PROVIDER)
+                        // Android 12+ may expose the fused provider even when GPS is weak or indoors.
+                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S &&
+                            (fineGranted || coarseGranted) &&
+                            LocationManager.FUSED_PROVIDER in enabledProviders
+                        ) add(LocationManager.FUSED_PROVIDER)
                     }
                     allowedProviders.forEach { provider ->
                         runCatching {
                             locationManager.getLastKnownLocation(provider)?.let { cached ->
-                                val latestFix = currentLocation
-                                if (latestFix == null || cached.time > latestFix.time) currentLocation = cached
+                                acceptLocationFix(cached)
                             }
-                            locationManager.requestLocationUpdates(provider, 10000L, 10f, listener)
+                            // Keep receiving fixes even when the phone is stationary.
+                            locationManager.requestLocationUpdates(provider, 2000L, 0f, listener)
+                            // Actively request a fresh one-shot location on Android 11+.
+                            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                                locationManager.getCurrentLocation(provider, null, context.mainExecutor) { fresh ->
+                                    if (fresh != null && acceptLocationFix(fresh)) {
+                                        val source = if (fresh.provider == LocationManager.GPS_PROVIDER) "GPS" else "Network"
+                                        locationStatus = appText("gps_source_good", language)
+                                            .replace("{source}", source)
+                                            .replace("{accuracy}", fresh.accuracy.toInt().toString())
+                                    }
+                                }
+                            }
                         }
                     }
                     locationStatus = when {
@@ -365,32 +424,148 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
         onDispose { runCatching { locationManager.removeUpdates(listener) } }
     }
 
-    DisposableEffect(context) {
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(context, lifecycleOwner) {
         val manager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
-        val sensor = manager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
-        compassAvailable = sensor != null
+        val rotationVector = manager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
+        val accelerometer = manager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+        val magnetometer = manager.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD)
+        compassAvailable = rotationVector != null || (accelerometer != null && magnetometer != null)
+
+        val gravity = FloatArray(3)
+        val magnetic = FloatArray(3)
+        // Keep the smoothing accumulator inside this sensor registration. Reading Compose
+        // state from this long-lived listener would capture the initial value forever.
+        var smoothedAzimuth = azimuth
+        var hasHeadingSample = false
+        var lastRotationVectorAt = 0L
+        var hasGravity = false
+        var hasMagnetic = false
+        val rotationMatrix = FloatArray(9)
+        val remappedMatrix = FloatArray(9)
+        val orientation = FloatArray(3)
+
+        fun publishHeading(rawAzimuth: Float) {
+            if (!rawAzimuth.isFinite()) return
+            val target = ((rawAzimuth % 360f) + 360f) % 360f
+            if (!hasHeadingSample) {
+                smoothedAzimuth = target
+                hasHeadingSample = true
+                azimuth = target
+                return
+            }
+            // Circular low-pass filtering avoids jitter at 0°/360° without slowing real turns excessively.
+            val delta = ((target - smoothedAzimuth + 540f) % 360f) - 180f
+            if (abs(delta) < 0.8f) return
+            smoothedAzimuth = (smoothedAzimuth + delta * 0.16f + 360f) % 360f
+            azimuth = smoothedAzimuth
+        }
+
+        fun screenAxes(): Pair<Int, Int> {
+            @Suppress("DEPRECATION")
+            val displayRotation = (context.getSystemService(Context.WINDOW_SERVICE) as WindowManager).defaultDisplay.rotation
+            return when (displayRotation) {
+                android.view.Surface.ROTATION_90 -> SensorManager.AXIS_Y to SensorManager.AXIS_MINUS_X
+                android.view.Surface.ROTATION_180 -> SensorManager.AXIS_MINUS_X to SensorManager.AXIS_MINUS_Y
+                android.view.Surface.ROTATION_270 -> SensorManager.AXIS_MINUS_Y to SensorManager.AXIS_X
+                else -> SensorManager.AXIS_X to SensorManager.AXIS_Y
+            }
+        }
+
         val listener = object : SensorEventListener {
             override fun onSensorChanged(event: SensorEvent) {
-                val matrix = FloatArray(9)
-                val orientation = FloatArray(3)
-                SensorManager.getRotationMatrixFromVector(matrix, event.values)
-                val remapped = FloatArray(9)
-                @Suppress("DEPRECATION")
-                val rotation = (context.getSystemService(Context.WINDOW_SERVICE) as WindowManager).defaultDisplay.rotation
-                val axes = when (rotation) {
-                    android.view.Surface.ROTATION_90 -> SensorManager.AXIS_Y to SensorManager.AXIS_MINUS_X
-                    android.view.Surface.ROTATION_180 -> SensorManager.AXIS_MINUS_X to SensorManager.AXIS_MINUS_Y
-                    android.view.Surface.ROTATION_270 -> SensorManager.AXIS_MINUS_Y to SensorManager.AXIS_X
-                    else -> SensorManager.AXIS_X to SensorManager.AXIS_Y
+                // Ignore samples explicitly marked unreliable; they can cause sudden
+                // north jumps when the phone is near magnetic interference.
+                if (event.accuracy == SensorManager.SENSOR_STATUS_UNRELIABLE) {
+                    compassAccuracy = event.accuracy
+                    return
                 }
-                SensorManager.remapCoordinateSystem(matrix, axes.first, axes.second, remapped)
-                SensorManager.getOrientation(remapped, orientation)
-                azimuth = ((Math.toDegrees(orientation[0].toDouble()).toFloat() + 360f) % 360f)
+                if (event.accuracy >= SensorManager.SENSOR_STATUS_ACCURACY_LOW) {
+                    compassAccuracy = event.accuracy
+                }
+                when (event.sensor.type) {
+                    Sensor.TYPE_ROTATION_VECTOR -> {
+                        SensorManager.getRotationMatrixFromVector(rotationMatrix, event.values)
+                        val axes = screenAxes()
+                        SensorManager.remapCoordinateSystem(rotationMatrix, axes.first, axes.second, remappedMatrix)
+                        SensorManager.getOrientation(remappedMatrix, orientation)
+                        publishHeading(Math.toDegrees(orientation[0].toDouble()).toFloat())
+                    }
+                    Sensor.TYPE_ACCELEROMETER -> {
+                        for (i in 0..2) gravity[i] = gravity[i] * 0.88f + event.values[i] * 0.12f
+                        hasGravity = true
+                        updateFallbackHeading()
+                    }
+                    Sensor.TYPE_MAGNETIC_FIELD -> {
+                        for (i in 0..2) magnetic[i] = magnetic[i] * 0.88f + event.values[i] * 0.12f
+                        hasMagnetic = true
+                        updateFallbackHeading()
+                    }
+                }
             }
-            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) { compassAccuracy = accuracy }
+
+            private fun updateFallbackHeading() {
+                // The fallback is used only on devices without a rotation-vector sensor.
+                // Never switch between two live heading streams: that creates apparent
+                // direction reversals on devices with intermittent rotation-vector updates.
+                if (rotationVector == null && hasGravity && hasMagnetic &&
+                    SensorManager.getRotationMatrix(rotationMatrix, null, gravity, magnetic)
+                ) {
+                    val axes = screenAxes()
+                    SensorManager.remapCoordinateSystem(rotationMatrix, axes.first, axes.second, remappedMatrix)
+                    SensorManager.getOrientation(remappedMatrix, orientation)
+                    publishHeading(Math.toDegrees(orientation[0].toDouble()).toFloat())
+                }
+            }
+
+            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {
+                if (sensor?.type == Sensor.TYPE_ROTATION_VECTOR ||
+                    (rotationVector == null && sensor?.type == Sensor.TYPE_MAGNETIC_FIELD)
+                ) {
+                    compassAccuracy = accuracy
+                }
+            }
         }
-        if (sensor != null) manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
-        onDispose { manager.unregisterListener(listener) }
+
+        var sensorsRegistered = false
+        fun registerSensors() {
+            if (sensorsRegistered) return
+            // Use exactly one heading source. Rotation vector is preferred; the
+            // accelerometer + magnetometer pair is registered only when it is absent.
+            val registered = if (rotationVector != null) {
+                manager.registerListener(listener, rotationVector, SensorManager.SENSOR_DELAY_UI)
+            } else {
+                val gravityRegistered = accelerometer?.let {
+                    manager.registerListener(listener, it, SensorManager.SENSOR_DELAY_UI)
+                } ?: false
+                val magneticRegistered = magnetometer?.let {
+                    manager.registerListener(listener, it, SensorManager.SENSOR_DELAY_UI)
+                } ?: false
+                gravityRegistered && magneticRegistered
+            }
+            sensorsRegistered = registered
+            compassAvailable = registered
+        }
+
+        val lifecycleObserver = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            when (event) {
+                androidx.lifecycle.Lifecycle.Event.ON_RESUME -> registerSensors()
+                androidx.lifecycle.Lifecycle.Event.ON_PAUSE -> {
+                    manager.unregisterListener(listener)
+                    sensorsRegistered = false
+                }
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(lifecycleObserver)
+        if (lifecycleOwner.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) {
+            registerSensors()
+        }
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(lifecycleObserver)
+            manager.unregisterListener(listener)
+            sensorsRegistered = false
+        }
     }
 
     LaunchedEffect(currentLocation?.time, trackingEnabled) {
@@ -403,15 +578,16 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
         }
     }
 
-        // Destination search is global: the selected app country must not block
-        // places across the border (for example, Sonauli in India while Nepal is selected).
-        val filtered = remember(offlineCities, query, language) {
+        // Offline suggestions follow the selected country. Typed online searches are worldwide.
+        val filtered = remember(offlineCities, query, language, selectedCountryCode) {
             val term = query.trim()
             offlineCities.asSequence()
+                .filter { it.countryCode.equals(selectedCountryCode, ignoreCase = true) }
                 .filter { city ->
                     term.isBlank() ||
                         city.name.contains(term, true) ||
                         city.asciiName.contains(term, true) ||
+                        city.alternateNames.contains(term, true) ||
                         city.countryCode.contains(term, true) ||
                         city.countryName(language).contains(term, true)
                 }
@@ -456,7 +632,18 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
     // Without a usable location fix, the sensor reports magnetic north, not true north.
     val northReference = if (hasTrueNorthReference) "True North" else "Magnetic North"
     // Cardinal abbreviations are language-neutral and avoid showing Hindi labels in other locales.
-    val directionName = bearing?.let { compassPoint(it) }
+    val directionName = if (compassMode == "destination" && bearing != null) compassPoint(bearing) else phoneDirection
+    var compassRotationTarget by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(compassMode, bearing, displayedHeading, relativeArrow) {
+        val requested = if (compassMode == "destination" && bearing != null) relativeArrow else -displayedHeading
+        val shortestDelta = ((requested - compassRotationTarget + 540f) % 360f) - 180f
+        compassRotationTarget += shortestDelta
+    }
+    val animatedCompassRotation by animateFloatAsState(
+        targetValue = compassRotationTarget,
+        animationSpec = tween(durationMillis = 90),
+        label = "compass-needle"
+    )
 
     Card(colors = CardDefaults.cardColors(containerColor = WorldPanel), shape = RoundedCornerShape(22.dp)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -477,6 +664,7 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
                         TextButton(
                             onClick = {
                                 destination = PlacePoint(saved.name, saved.country, saved.latitude, saved.longitude, saved.displayAddress)
+                                compassMode = "destination"
                                 searchStatus = appText("saved_place_selected", language)
                             },
                             modifier = Modifier.weight(1f)
@@ -530,41 +718,77 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
                     Text(if (trackingEnabled) appText("stop_gps", language) else appText("start_gps", language))
                 }
                 if (trackingEnabled) {
-                    OutlinedButton(onClick = { currentLocation = null; locationStatus = appText("searching_location", language) }) {
+                    OutlinedButton(onClick = { currentLocation = null; locationRefreshToken++; locationStatus = appText("searching_location", language) }) {
                         Text(appText("refresh", language))
                     }
                 }
             }
             Text(locationStatus, color = if (locationFix == null || !trackingEnabled) WorldGold else Color(0xFF75D69A), fontSize = 12.sp, softWrap = true)
+            var searchRequestId by remember { mutableIntStateOf(0) }
+            var placeSearchJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
             fun searchDestination(searchText: String = query) {
-                val searchTerm = searchText.trim()
-                if (searchTerm.isBlank() || searching) return
+                val searchTerm = searchText.trim().replace(Regex("\\s+"), " ")
+                if (searchTerm.isBlank()) return
+                placeSearchJob?.cancel()
+                val requestId = ++searchRequestId
                 searching = true
-                searchStatus = if (language == "hi") "दुनिया भर में जगह खोजी जा रही है…" else "Searching places worldwide…"
-                scope.launch {
+                onlineResults = emptyList()
+                destination = null
+                searchStatus = when (language) {
+                    "hi" -> "पूरी दुनिया में जगह खोजी जा रही है…"
+                    "ne" -> "विश्वभर ठाउँ खोजिँदैछ…"
+                    else -> "Searching places worldwide…"
+                }
+                placeSearchJob = scope.launch {
                     try {
-                        val results = try { searchGlobalPlaces(searchTerm, language) } catch (_: Exception) { emptyList() }
+                        val results = try {
+                            searchWorldwidePlaces(searchTerm, language, selectedCountryCode)
+                        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            emptyList()
+                        }
                         val resolved = if (results.isNotEmpty()) results else withContext(Dispatchers.IO) {
                             if (!Geocoder.isPresent()) emptyList() else {
                                 @Suppress("DEPRECATION")
-                                Geocoder(context, Locale.forLanguageTag(language)).getFromLocationName(searchTerm, 6).orEmpty().map { address ->
-                                    PlacePoint(address.featureName?.takeIf { it.isNotBlank() } ?: searchTerm,
-                                        address.countryName ?: "Unknown country", address.latitude, address.longitude)
+                                runCatching {
+                                    Geocoder(context, Locale.forLanguageTag(language)).getFromLocationName(searchTerm, 20).orEmpty()
+                                        .filter { it.latitude.isFinite() && it.longitude.isFinite() }
+                                        .filter { it.countryCode.equals(selectedCountryCode, ignoreCase = true) }
+                                        .map { address ->
+                                            PlacePoint(address.featureName?.takeIf { it.isNotBlank() } ?: searchTerm,
+                                                address.countryName ?: "Unknown country", address.latitude, address.longitude,
+                                                listOfNotNull(address.subLocality, address.locality, address.adminArea, address.countryName)
+                                                    .filter { it.isNotBlank() }.distinct().joinToString(", "))
+                                        }
+                                }.getOrDefault(emptyList())
+                            }
+                        }.distinctBy { it.lat to it.lon }.take(20)
+                        if (requestId == searchRequestId && query.trim().replace(Regex("\\s+"), " ") == searchTerm) {
+                            onlineResults = resolved
+                            destination = if (resolved.size == 1) resolved.first() else null
+                            if (resolved.size == 1) compassMode = "destination"
+                            searchStatus = when {
+                                resolved.isEmpty() -> when (language) {
+                                    "hi" -> "जगह नहीं मिली। शहर के साथ राज्य या देश का नाम भी लिखकर खोजें।"
+                                    "ne" -> "स्थान भेटिएन। सहरसँगै प्रदेश वा देशको नाम पनि लेखेर खोज्नुहोस्।"
+                                    else -> "No place found. Try adding the state, region, or country."
+                                }
+                                resolved.size == 1 -> appText("destination_compass", language)
+                                else -> when (language) {
+                                    "hi" -> "कई जगहें मिलीं—सूची से सही जगह चुनें।"
+                                    "ne" -> "धेरै स्थान भेटिए—सूचीबाट सही स्थान छान्नुहोस्।"
+                                    else -> "Multiple places found — choose the correct result."
                                 }
                             }
                         }
-                        if (query.trim() == searchTerm) {
-                            onlineResults = resolved
-                            destination = if (resolved.size == 1) resolved.first() else null
-                            searchStatus = when {
-                                resolved.isEmpty() -> if (language == "hi") "जगह नहीं मिली। शहर/देश का नाम जोड़कर खोजें।" else "No match found. Add a city or country and search again."
-                                resolved.size == 1 -> appText("destination_compass", language)
-                                else -> if (language == "hi") "कई जगहें मिलीं—सही जगह चुनें।" else "Several matches found—select the correct place."
-                            }
-                        }
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                        throw cancelled
                     } catch (_: Exception) {
-                        if (query.trim() == searchTerm) searchStatus = appText("online_search_unavailable", language)
-                    } finally { searching = false }
+                        if (requestId == searchRequestId) searchStatus = appText("online_search_unavailable", language)
+                    } finally {
+                        if (requestId == searchRequestId) searching = false
+                    }
                 }
             }
             OutlinedTextField(
@@ -584,10 +808,12 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
                     }
                 }
             )
-            Text(appText("offline_places", language) + if (offlineCities.isNotEmpty()) " · ${offlineCities.size}" else "", color = WorldGold, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+            Text(appText("offline_places", language) + if (offlineCities.isNotEmpty()) " · ${offlineCities.count { it.countryCode.equals(selectedCountryCode, true) }}" else "", color = WorldGold, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
             onlineResults.forEach { place ->
                 TextButton(onClick = {
                     destination = place
+                    compassMode = "destination"
+                    query = place.name
                     searchStatus = appText("destination_compass", language)
                 }, modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.Start) {
@@ -598,13 +824,34 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
                 }
             }
             filtered.take(6).forEach { place ->
-                TextButton(onClick = { destination = place; query = place.name; searchStatus = appText("offline_place_selected", language).replace("{place}", "${place.name}, ${place.country}") }, modifier = Modifier.fillMaxWidth()) {
+                TextButton(onClick = { destination = place; compassMode = "destination"; query = place.name; searchStatus = appText("offline_place_selected", language).replace("{place}", "${place.name}, ${place.country}") }, modifier = Modifier.fillMaxWidth()) {
                     Text("${place.name}, ${place.country}", color = if (destination == place) WorldGold else Color.White)
                     Spacer(Modifier.weight(1f))
                     if (destination == place) Text(appText("selected", language), color = WorldGold, fontSize = 10.sp)
                 }
             }
             Text(searchStatus, color = WorldMuted, fontSize = 11.sp, softWrap = true)
+            // Explicitly separate the two compass jobs: geographic north or a selected destination.
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (compassMode == "north") {
+                    Button(onClick = { compassMode = "north" }, modifier = Modifier.weight(1f)) {
+                        Text(if (language == "hi") "उत्तर दिशा" else if (language == "ne") "उत्तर दिशा" else "North")
+                    }
+                } else {
+                    OutlinedButton(onClick = { compassMode = "north" }, modifier = Modifier.weight(1f)) {
+                        Text(if (language == "hi") "उत्तर दिशा" else if (language == "ne") "उत्तर दिशा" else "North")
+                    }
+                }
+                if (compassMode == "destination") {
+                    Button(onClick = { compassMode = "destination" }, enabled = destination != null, modifier = Modifier.weight(1f)) {
+                        Text(if (language == "hi") "चुनी जगह" else if (language == "ne") "छानिएको स्थान" else "Destination")
+                    }
+                } else {
+                    OutlinedButton(onClick = { if (destination != null) compassMode = "destination" }, enabled = destination != null, modifier = Modifier.weight(1f)) {
+                        Text(if (language == "hi") "चुनी जगह" else if (language == "ne") "छानिएको स्थान" else "Destination")
+                    }
+                }
+            }
             // Always-visible compass: it works from the phone sensor even without GPS or a selected destination.
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Box(Modifier.size(112.dp).background(WorldInk, RoundedCornerShape(56.dp)), contentAlignment = Alignment.Center) {
@@ -613,15 +860,15 @@ fun DirectionFinderCard(language: String = Locale.getDefault().language, selecte
                     Text("W", color = WorldMuted, modifier = Modifier.align(Alignment.CenterStart).padding(start = 7.dp), fontSize = 12.sp)
                     Text("E", color = WorldMuted, modifier = Modifier.align(Alignment.CenterEnd).padding(end = 7.dp), fontSize = 12.sp)
                     Icon(
-                        Icons.Default.Explore,
-                        contentDescription = "Compass direction",
+                        Icons.Default.Navigation,
+                        contentDescription = "Direction to selected place",
                         tint = alignmentColor,
-                        modifier = Modifier.size(58.dp).graphicsLayer(rotationZ = if (bearing != null) relativeArrow else -displayedHeading)
+                        modifier = Modifier.size(58.dp).graphicsLayer(rotationZ = animatedCompassRotation)
                     )
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text(directionName ?: phoneDirection, color = WorldGold, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 2)
-                    Text("Phone: $phoneDirection · ${displayedHeading.toInt()}° · $northReference", color = Color(0xFF9FE3FF), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text(if (compassMode == "destination" && destination != null) (directionName ?: phoneDirection) else phoneDirection, color = WorldGold, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+                    Text(if (compassMode == "north") "North: ${compassPoint(displayedHeading)} · Phone: $phoneDirection · ${displayedHeading.toInt()}° · $northReference" else "Target: ${destination?.name ?: "—"} · Phone: $phoneDirection · ${displayedHeading.toInt()}° · $northReference", color = Color(0xFF9FE3FF), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     if (compassAccuracy == SensorManager.SENSOR_STATUS_UNRELIABLE || compassAccuracy == SensorManager.SENSOR_STATUS_ACCURACY_LOW) {
                         Text(if (language == "hi") "दिशा की सटीकता कम है—फोन को धीरे-धीरे 8 की आकृति में घुमाकर कैलिब्रेट करें।" else "Low sensor accuracy — slowly move the phone in a figure-eight to calibrate.", color = WorldGold, fontSize = 11.sp)
                     }
