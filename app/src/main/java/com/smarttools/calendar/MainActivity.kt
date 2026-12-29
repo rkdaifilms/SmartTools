@@ -2964,7 +2964,7 @@ private fun FxCurrencyPicker(
             filtered.forEach { option ->
                 DropdownMenuItem(
                     text = { Text(option.displayName(), color = Color.White) },
-                    onClick = { onSelected(option.code); expanded = false; query = "" }
+                    onClick = { onSelected(option.countryCode); expanded = false; query = "" }
                 )
             }
             if (filtered.isEmpty()) {
