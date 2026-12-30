@@ -3777,14 +3777,26 @@ private fun InteractiveClockWallpaperPreview(
 private fun SmartToolsBannerAd() {
     val context = LocalContext.current
     val adView = remember(context) {
+        val density = context.resources.displayMetrics.density.coerceAtLeast(1f)
+        val availableWidthDp = (context.resources.displayMetrics.widthPixels / density)
+            .toInt()
+            .coerceAtLeast(1)
         AdView(context).apply {
             adUnitId = "ca-app-pub-3940256099942544/9214589741"
-            setAdSize(AdSize.BANNER)
-            loadAd(AdRequest.Builder().build())
+            setAdSize(
+                AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(
+                    context,
+                    availableWidthDp
+                )
+            )
         }
     }
     DisposableEffect(adView) {
-        onDispose { adView.destroy() }
+        adView.loadAd(AdRequest.Builder().build())
+        onDispose {
+            adView.pause()
+            adView.destroy()
+        }
     }
     AndroidView(
         factory = { adView },
