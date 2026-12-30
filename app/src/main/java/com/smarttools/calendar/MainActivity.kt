@@ -50,11 +50,6 @@ import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.AdSize
 import com.google.android.gms.ads.AdView
 import com.google.android.gms.ads.MobileAds
-import com.google.android.gms.ads.FullScreenContentCallback
-import com.google.android.gms.ads.AdError
-import com.google.android.gms.ads.LoadAdError
-import com.google.android.gms.ads.interstitial.InterstitialAd
-import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback
 import com.google.android.ump.ConsentInformation
 import com.google.android.ump.ConsentRequestParameters
 import com.google.android.ump.UserMessagingPlatform
@@ -493,43 +488,8 @@ fun SmartToolsApp(
     }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     var toolsSelection by rememberSaveable { mutableIntStateOf(0) }
-    var interstitialAd by remember { mutableStateOf<InterstitialAd?>(null) }
-    var homeReturnCount by rememberSaveable { mutableIntStateOf(0) }
-    var lastInterstitialShownAt by rememberSaveable { mutableStateOf(0L) }
-    fun loadTestInterstitial() {
-        val activity = context as? Activity ?: return
-        if (!adsInitialized || interstitialAd != null) return
-        InterstitialAd.load(
-            activity,
-            "ca-app-pub-3940256099942544/1033173712",
-            AdRequest.Builder().build(),
-            object : InterstitialAdLoadCallback() {
-                override fun onAdLoaded(ad: InterstitialAd) { interstitialAd = ad }
-                override fun onAdFailedToLoad(error: LoadAdError) { interstitialAd = null }
-            }
-        )
-    }
-    fun maybeShowInterstitialAtHomeBreak() {
-        homeReturnCount += 1
-        val now = System.currentTimeMillis()
-        val cooldownElapsed = now - lastInterstitialShownAt >= 10 * 60 * 1000L
-        if (homeReturnCount % 5 == 0 && cooldownElapsed) {
-            val activity = context as? Activity
-            val loadedAd = interstitialAd
-            if (activity != null && loadedAd != null) {
-                interstitialAd = null
-                lastInterstitialShownAt = now
-                loadedAd.fullScreenContentCallback = object : FullScreenContentCallback() {
-                    override fun onAdDismissedFullScreenContent() { loadTestInterstitial() }
-                    override fun onAdFailedToShowFullScreenContent(error: AdError) { loadTestInterstitial() }
-                }
-                loadedAd.show(activity)
-            } else {
-                loadTestInterstitial()
-            }
-        }
-    }
-    LaunchedEffect(adsInitialized) { if (adsInitialized) loadTestInterstitial() }
+    // Full-screen ads stay disabled until the app's actual target-audience and consent
+    // configuration has been reviewed for every supported age group and region.
     LaunchedEffect(tab, tabHistory) {
         navigationPrefs.edit()
             .putInt("last_tab", tab)
@@ -540,7 +500,6 @@ fun SmartToolsApp(
         val stack = tabHistory.split(",")
             .mapNotNull { it.toIntOrNull()?.takeIf { index -> index in 0..4 } }
         val nextTab = stack.lastOrNull() ?: 0
-        val returningHome = tab != 0 && nextTab == 0
         if (stack.isNotEmpty()) {
             tab = nextTab
             tabHistory = stack.dropLast(1).joinToString(",")
@@ -548,7 +507,6 @@ fun SmartToolsApp(
             tab = 0
             tabHistory = ""
         }
-        if (returningHome) maybeShowInterstitialAtHomeBreak()
     }
     fun navigateToTab(nextTab: Int) {
         if (nextTab !in 0..4 || nextTab == tab) return
@@ -1479,7 +1437,7 @@ This build currently uses Google's test ad units only; test ads do not generate 
 • आप अपने डिवाइस पर सेव की गई जानकारी और चुनी गई अनुमतियों के लिए जिम्मेदार हैं।
 
 विज्ञापन
-• इस परीक्षण बिल्ड में Google AdMob के केवल टेस्ट विज्ञापन उपयोग होते हैं; इनसे कमाई नहीं होती। बैनर Home और Currency Converter के नीचे दिख सकते हैं; सीमित इंटरस्टिशियल केवल कभी-कभार Home पर लौटने के समय दिख सकता है।
+• इस परीक्षण बिल्ड में Google AdMob के केवल टेस्ट विज्ञापन उपयोग होते हैं; इनसे कमाई नहीं होती। बैनर Home और Currency Converter के नीचे दिख सकते हैं; फुल-स्क्रीन इंटरस्टिशियल विज्ञापन अभी बंद हैं।
 • विज्ञापन अनुरोध UMP की सहमति अनुमति के बाद ही शुरू होते हैं। जहाँ आवश्यक हो, Settings में विज्ञापन गोपनीयता विकल्प उपलब्ध होते हैं।
 • विज्ञापन पर क्लिक करना अनिवार्य नहीं है। गलत क्लिक, विज्ञापन में हेरफेर या विज्ञापन को धोखे से क्लिक करवाना निषिद्ध है।
 • विज्ञापन और सहमति विकल्प उपयोगकर्ता की उम्र, क्षेत्र और लागू नीतियों के अनुसार लागू होंगे।
@@ -1497,7 +1455,7 @@ This build currently uses Google's test ad units only; test ads do not generate 
 • You are responsible for information saved on your device and permissions you grant.
 
 Advertising
-• This test build uses Google's AdMob test ads only; they do not generate earnings. Banners may appear on Home and below Currency Converter; a limited interstitial may appear occasionally at a natural return-to-Home break.
+• This test build uses Google's AdMob test ads only; they do not generate earnings. Banners may appear on Home and below Currency Converter; full-screen interstitial ads are currently disabled.
 • Ad requests start only when UMP permits consent-based requests. Where required, ad privacy options are available in Settings.
 • Ad clicks are never required. Invalid clicks, manipulation, or encouraging deceptive clicks are prohibited.
 • Ads and consent choices must follow the user's age, region and applicable policies.
