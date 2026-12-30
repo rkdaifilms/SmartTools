@@ -2,7 +2,7 @@
 
 **Last updated: 30 December 2026**
 
-> **Publication checklist:** This document is a draft based on the SmartTools source code reviewed on 14 December 2026. Before publishing the app, the developer must replace the contact placeholder below, verify every statement against the final release build and the actual third-party SDK/service terms, and publish this policy at a stable public URL. This draft is not legal advice.
+> **Publication checklist:** This document is a draft based on the SmartTools source code reviewed on 30 December 2026. Before publishing the app, the developer must replace the contact placeholder below, verify every statement against the final release build and the actual third-party SDK/service terms, and publish this policy at a stable public URL. This draft is not legal advice.
 
 ## 1. Who operates SmartTools
 
