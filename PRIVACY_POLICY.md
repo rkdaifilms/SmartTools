@@ -1,6 +1,6 @@
 # SmartTools Privacy Policy (Draft)
 
-**Last updated: 29 December 2026**
+**Last updated: 30 December 2026**
 
 > **Publication checklist:** This document is a draft based on the SmartTools source code reviewed on 14 December 2026. Before publishing the app, the developer must replace the contact placeholder below, verify every statement against the final release build and the actual third-party SDK/service terms, and publish this policy at a stable public URL. This draft is not legal advice.
 
@@ -52,11 +52,11 @@ You choose a photo through Android's photo picker or gallery flow for the clock 
 
 ## 6. Sharing, advertising and analytics
 
-SmartTools includes the Google Mobile Ads SDK (AdMob) and Google's User Messaging Platform (UMP) consent SDK. The app may request and display banner ads in designated areas of the Home screen and below the online Currency Converter. A limited-frequency interstitial test ad may also appear at an occasional natural return-to-Home navigation break, subject to its cooldown and load state. Ads are not required to use the app's offline tools, and the app does not ask users to click ads. Ad requests are gated by the consent state reported by UMP. Where required by the user's region or consent status, the app provides a privacy-options entry point in Settings.
+SmartTools includes the Google Mobile Ads SDK (AdMob) and Google's User Messaging Platform (UMP) consent SDK. The app may request and display banner ads in designated areas of the Home screen and below the online Currency Converter. Full-screen interstitial ads are currently disabled. The current test configuration is limited to banner placements. Ads are not required to use the app's offline tools, and the app does not ask users to click ads. Ad requests are gated by the consent state reported by UMP. Where required by the user's region or consent status, the app provides a privacy-options entry point in Settings.
 
 When the advertising SDK is active, Google and its advertising partners may process information such as IP address, device or advertising identifiers, app and device information, approximate location inferred from IP, ad impressions, and interactions for purposes described in Google's documentation and privacy policy. The exact data processed can depend on device settings, region, consent choices, and the ad configuration. Review Google's privacy information at https://policies.google.com/privacy and Google's advertising information at https://policies.google.com/technologies/ads.
 
-The app currently uses Google's official test ad unit IDs in development builds; test ads do not generate revenue. Any later production advertising configuration must be reviewed and reflected in this policy before release. UMP and AdMob may update their behavior or data handling as their services change.
+The current development configuration uses Google's official test banner ad unit only; test ads do not generate revenue. Full-screen interstitial ads are disabled. Any later production advertising configuration must be reviewed against the app's accurately declared target audience, regional consent requirements, and Google Play policies, then reflected in this policy before release. UMP and AdMob may update their behavior or data handling as their services change.
 
 SmartTools does not sell personal information through its own app implementation. Google and other third-party providers may independently process information under their own terms and privacy policies. No separate SmartTools analytics SDK or user-account system is included in the reviewed build.
 
