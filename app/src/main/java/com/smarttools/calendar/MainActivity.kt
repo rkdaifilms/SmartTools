@@ -3513,9 +3513,9 @@ private fun ToolsScreen(language: String, initialTool: Int = 0, selectedCountryC
             }
             else -> TranslatorCard(language, compact = false)
         }
-        // Currency conversion is an online-first tool. Keep its banner below the
-        // complete interaction card so it never covers inputs, pickers or results.
-        if (selectedTool != 1 && adsInitialized) {
+        // Show one banner only after the complete selected tool. This keeps
+        // ads outside active calculator-like controls, translator input and GPS UI.
+        if (adsInitialized) {
             Spacer(Modifier.height(16.dp))
             SmartToolsBannerAd()
             Spacer(Modifier.height(16.dp))
