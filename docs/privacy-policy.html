@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="index,follow">
+<title>SmartTools Privacy Policy</title>
+<style>
+:root{color-scheme:light dark;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+body{margin:0;background:#101827;color:#edf2fa;line-height:1.65}
+main{max-width:850px;margin:0 auto;padding:32px 20px 56px}
+article{background:#172337;border:1px solid #30425d;border-radius:18px;padding:clamp(20px,4vw,38px)}
+h1,h2{line-height:1.25;color:#fff}h1{font-size:2rem}h2{margin-top:1.8em;font-size:1.25rem}
+a{color:#8bc5ff;overflow-wrap:anywhere}
+.notice{padding:14px 16px;border-left:4px solid #e4b45e;background:#2b2a25;border-radius:8px}
+small,.muted{color:#b7c4d6}
+li{margin:.35em 0}
+</style>
+</head>
+<body><main><article>
+<h1>SmartTools Privacy Policy</h1>
+<p class="muted">Last updated: 30 December 2026</p>
+<div class="notice"><strong>Publication checklist:</strong> This policy is a draft based on the SmartTools source code reviewed on 30 December 2026. Before public release, the developer must replace the contact placeholders, verify every statement against the final release build and the actual third-party SDK/service terms, and publish this page at a stable public HTTPS URL. This draft is not legal advice.</div>
+<h2>1. Who operates SmartTools</h2>
+<p>SmartTools is maintained by <strong>[Developer / legal entity name]</strong>.</p>
+<p>Privacy contact: <strong>[Add an official, monitored privacy contact email or postal address before release]</strong>.</p>
+<p>The privacy-policy contact should be a channel the developer is authorized to publish and can regularly monitor. A personal phone number does not need to be placed in this policy by default. Google Play Console developer-account and store-listing contact fields are separate; complete those fields according to the account type and Google's current verification requirements.</p>
+<h2>2. Information stored on your device</h2>
+<p>SmartTools does not require an account to use its current features. The app stores feature settings and information you choose to enter or select on your device, including:</p>
+<ul><li>App language, country, time-zone, display and clock preferences.</li><li>Calculator memory and calculation history.</li><li>Saved places and destination details.</li><li>Reminder titles and scheduled dates/times.</li><li>Birthday names and dates you choose to save.</li><li>The clock photo you select, plus its display settings.</li></ul>
+<p>The reviewed implementation stores these items in app-private preferences or app-private files. The Android manifest currently sets <code>allowBackup=false</code>. Uninstalling the app or clearing its app data can remove locally stored information. Do not use the app to store information you do not want available to someone with access to your unlocked device.</p>
+<h2>3. Location</h2>
+<p>If you grant location permission and use Direction Finder, SmartTools reads the device's location to calculate direction and straight-line distance to a selected destination. Location updates are stopped when tracking is disabled or the feature is no longer active.</p>
+<p>The app's place-search request sends the place-search text and selected language to OpenStreetMap Nominatim; the reviewed request does not include the device's GPS coordinates. If you choose <strong>Open route in map</strong>, SmartTools opens an external Google Maps URL that can include your current coordinates (if available) and the selected destination. Google Maps is a separate service governed by Google's terms and privacy policy.</p>
+<p>You can deny or revoke location permission in Android settings. Direction and distance features may then be unavailable.</p>
+<h2>4. Online services</h2>
+<ul><li><strong>OpenStreetMap Nominatim:</strong> searches for a place using the search text and language. The service provider may receive normal connection information such as your IP address.</li><li><strong>Nager.Date:</strong> retrieves public-holiday country lists and holiday data for the selected country and year.</li><li><strong>ExchangeRate-API (open.er-api.com):</strong> retrieves currency rates for the selected base currency. The app caches rate data for up to 24 hours.</li><li><strong>Google Maps:</strong> opened only when you choose to open a route. The map link may contain the origin and destination coordinates described above.</li><li><strong>Google ML Kit Translation:</strong> translation models may be downloaded when needed. Once the required model is available, the reviewed translation feature performs text translation on the device.</li><li><strong>Android speech recognition and text-to-speech:</strong> speech recognition is launched through the device's Android speech-recognition service. Audio and recognition results may be handled according to the speech provider selected on your device. Text-to-speech uses the device's configured engine.</li></ul>
+<p>These services are operated by their respective providers, not by SmartTools. Their handling of connection data or information they receive is governed by their own policies and terms. Online features may not work when internet access is unavailable.</p>
+<h2>5. Microphone and photos</h2>
+<p>Microphone permission is used when you choose speech input in the translator. SmartTools launches the Android speech-recognition interface; the speech provider's handling of audio is outside SmartTools' control.</p>
+<p>You choose a photo through Android's photo picker or gallery flow for the clock face. The selected image is copied into SmartTools' app-private storage for the clock wallpaper. The reviewed code does not upload that photo to a SmartTools server.</p>
+<h2>6. Sharing, advertising and analytics</h2>
+<p>SmartTools includes the Google Mobile Ads SDK (AdMob) and Google's User Messaging Platform (UMP) consent SDK. The app may request and display banner ads in designated areas of the Home screen, Calendar, Calculator, Clock, Compass/Direction Finder (GPS), Translator, and Currency Converter. Banners are placed outside active controls and text-entry areas so they do not cover feature controls. Full-screen interstitial ads are currently disabled. Ad requests are gated by the consent state reported by UMP. Where required by the user's region or consent status, the app provides a privacy-options entry point in Settings.</p>
+<p>When the advertising SDK is active, Google and its advertising partners may process information such as IP address, device or advertising identifiers, app and device information, approximate location inferred from IP, ad impressions, and interactions for purposes described in Google's documentation and privacy policy. The exact data processed can depend on device settings, region, consent choices, and ad configuration. See <a href="https://policies.google.com/privacy">Google's Privacy Policy</a> and <a href="https://policies.google.com/technologies/ads">Google's advertising information</a>.</p>
+<p>The current development configuration uses Google's official test banner ad unit only; test ads do not generate revenue. Full-screen interstitial ads are disabled. Any later production advertising configuration must be reviewed against the app's accurately declared target audience, regional consent requirements, and Google Play policies, then reflected in this policy before release. UMP and AdMob may update their behavior or data handling as their services change.</p>
+<p>SmartTools does not sell personal information through its own app implementation. Google and other third-party providers may independently process information under their own terms and privacy policies. No separate SmartTools analytics SDK or user-account system is included in the reviewed build.</p>
+<h2>7. Data retention and deletion</h2>
+<p>Information saved by the app remains in the app's private storage until you delete it in the app (where a delete option is provided), clear SmartTools' app data, or uninstall SmartTools. Third-party providers may retain information under their own policies. SmartTools cannot delete data held by those providers on your behalf.</p>
+<h2>8. Children's privacy</h2>
+<p>The developer must accurately declare SmartTools' target audience in Google Play. If the app is directed to, or made available to, children, the developer must comply with applicable child-privacy and Families requirements. No advertising or child-directed data practice should be introduced without a separate policy and compliance review.</p>
+<h2>9. Security</h2>
+<p>The reviewed implementation stores app data in app-private local storage and uses HTTPS endpoints for the listed online services. No method of electronic storage or transmission is completely secure. Keep your device protected and install app updates from trusted sources.</p>
+<h2>10. Your choices</h2>
+<ul><li>Deny or revoke location and microphone permissions in Android settings.</li><li>Choose whether to use online place search, currency conversion, holiday lookup, speech input, or external map navigation.</li><li>Delete saved items using the app's available controls, or clear the app's data/uninstall it to remove local app data.</li></ul>
+<h2>11. Changes to this policy</h2>
+<p>This policy must be updated when the app's data practices, SDKs, permissions, or third-party services change. The latest version should be available at the public policy URL shown in the app and in the Google Play listing.</p>
+<h2>12. Contact</h2>
+<p>For privacy questions or requests, contact:</p>
+<p><strong>[Add the same official, monitored privacy contact email or postal address listed in Section 1 before release]</strong></p>
+</article></main></body></html>
