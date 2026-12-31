@@ -691,7 +691,7 @@ fun SmartToolsApp(
                         // so Calendar reopened at the holiday list and hid its month grid.
                         1 -> key(tab) { FeatureScreenFrame(showBannerAd = adsInitialized) { CalendarScreen(appLanguage, selectedCountryCode, selectedTimeZoneId) } }
                         2 -> key(tab) { FeatureScreenFrame(showBannerAd = adsInitialized) { CalculatorScreen(appLanguage) } }
-                        3 -> ClockScreen(onSpeak, appLanguage, selectedCountryCode, selectedTimeZoneId, onTimeZoneChange = { zone ->
+                        3 -> ClockScreen(onSpeak, appLanguage, selectedCountryCode, selectedTimeZoneId, adsInitialized, onTimeZoneChange = { zone ->
                             selectedTimeZoneId = zone
                             context.getSharedPreferences("smarttools_settings", android.content.Context.MODE_PRIVATE)
                                 .edit().putString("selected_timezone", zone).apply()
@@ -2257,7 +2257,7 @@ private fun CalculatorScreen(appLanguage: String) {
 }
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selectedCountryCode: String, selectedTimeZoneId: String, onTimeZoneChange: (String) -> Unit) {
+private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selectedCountryCode: String, selectedTimeZoneId: String, adsInitialized: Boolean, onTimeZoneChange: (String) -> Unit) {
     val clockLocale = remember(appLanguage, selectedCountryCode) {
         runCatching { Locale.Builder().setLocale(Locale.forLanguageTag(appLanguage)).setRegion(selectedCountryCode).build() }
             .getOrDefault(Locale.forLanguageTag(appLanguage))
@@ -2810,6 +2810,11 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
     }
     Spacer(Modifier.height(16.dp))
     WorldClockCard(appLanguage, selectedCountryCode)
+    if (adsInitialized) {
+        Spacer(Modifier.height(16.dp))
+        SmartToolsBannerAd()
+        Spacer(Modifier.height(16.dp))
+    }
     }
 }
 
@@ -2866,11 +2871,6 @@ private suspend fun fetchFxRates(baseCode: String, forceRefresh: Boolean = false
             response
         } finally {
             connection.disconnect()
-        }
-        if (adsInitialized) {
-            Spacer(Modifier.height(16.dp))
-            SmartToolsBannerAd()
-            Spacer(Modifier.height(16.dp))
         }
     }
 }
