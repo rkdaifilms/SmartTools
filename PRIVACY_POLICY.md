@@ -8,7 +8,9 @@
 
 SmartTools is maintained by **[Developer / legal entity name]**.
 
-Privacy contact: **[Add a monitored privacy contact email or postal address before release]**.
+Privacy contact: **[Add an official, monitored privacy contact email or postal address before release]**.
+
+The privacy-policy contact should be a channel the developer is authorized to publish and can regularly monitor. A personal phone number does not need to be placed in this policy by default. Google Play Console's developer-account and store-listing contact fields are separate; complete those fields according to the account type and Google's current verification requirements.
 
 ## 2. Information stored on your device
 
@@ -87,4 +89,4 @@ This policy must be updated when the app's data practices, SDKs, permissions, or
 
 For privacy questions or requests, contact:
 
-**[Add developer privacy contact before release]**
+**[Add the same official, monitored privacy contact email or postal address listed in Section 1 before release]**
