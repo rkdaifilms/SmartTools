@@ -2808,13 +2808,14 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
             if (wallpaperActionStatus.isNotBlank()) Text(wallpaperActionStatus, color = Muted, fontSize = 11.sp)
         }
     }
-    Spacer(Modifier.height(16.dp))
-    WorldClockCard(appLanguage, selectedCountryCode)
+    // Keep the clock banner below wallpaper/design controls, never inside the
+    // wallpaper launch action or the interactive clock editor.
     if (adsInitialized) {
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(12.dp))
         SmartToolsBannerAd()
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(12.dp))
     }
+    WorldClockCard(appLanguage, selectedCountryCode)
     }
 }
 
