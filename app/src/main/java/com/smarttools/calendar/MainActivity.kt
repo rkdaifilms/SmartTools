@@ -1210,6 +1210,24 @@ private fun SettingsDialog(
                             else -> "Manage app permissions"
                         })
                     }
+                    Spacer(Modifier.height(6.dp))
+                    OutlinedButton(
+                        onClick = {
+                            val policyIntent = Intent(Intent.ACTION_VIEW, Uri.parse("https://rkdaifilms.github.io/SmartTools/"))
+                            runCatching { context.startActivity(policyIntent) }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Default.OpenInNew, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text(when (language) {
+                            "hi" -> "पूरी Privacy Policy पढ़ें"
+                            "ne" -> "पूरा गोपनीयता नीति पढ्नुहोस्"
+                            "bn" -> "সম্পূর্ণ গোপনীয়তা নীতি পড়ুন"
+                            "ur" -> "مکمل رازداری پالیسی پڑھیں"
+                            else -> "Read full Privacy Policy"
+                        })
+                    }
                 }
                 Divider(color = Color(0xFF34435F))
                 Row(
