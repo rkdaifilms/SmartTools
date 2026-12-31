@@ -1442,7 +1442,7 @@ This build currently uses Google's test banner ads only; test ads do not generat
 • आप अपने डिवाइस पर सेव की गई जानकारी और चुनी गई अनुमतियों के लिए जिम्मेदार हैं।
 
 विज्ञापन
-• इस परीक्षण बिल्ड में Google AdMob के केवल टेस्ट विज्ञापन उपयोग होते हैं; इनसे कमाई नहीं होती। बैनर Home और Currency Converter के नीचे दिख सकते हैं; फुल-स्क्रीन इंटरस्टिशियल विज्ञापन अभी बंद हैं।
+• इस परीक्षण बिल्ड में Google AdMob के केवल टेस्ट विज्ञापन उपयोग होते हैं; इनसे कमाई नहीं होती। बैनर Home, Calendar, Calculator, Clock, Compass/GPS, Translator और Currency Converter स्क्रीन पर कंट्रोल व इनपुट से अलग दिख सकते हैं; फुल-स्क्रीन इंटरस्टिशियल विज्ञापन अभी बंद हैं।
 • विज्ञापन अनुरोध UMP की सहमति अनुमति के बाद ही शुरू होते हैं। जहाँ आवश्यक हो, Settings में विज्ञापन गोपनीयता विकल्प उपलब्ध होते हैं।
 • विज्ञापन पर क्लिक करना अनिवार्य नहीं है। गलत क्लिक, विज्ञापन में हेरफेर या विज्ञापन को धोखे से क्लिक करवाना निषिद्ध है।
 • विज्ञापन और सहमति विकल्प उपयोगकर्ता की उम्र, क्षेत्र और लागू नीतियों के अनुसार लागू होंगे।
@@ -1460,7 +1460,7 @@ This build currently uses Google's test banner ads only; test ads do not generat
 • You are responsible for information saved on your device and permissions you grant.
 
 Advertising
-• This test build uses Google's AdMob test ads only; they do not generate earnings. Banners may appear on Home and below Currency Converter; full-screen interstitial ads are currently disabled.
+• This test build uses Google's AdMob test ads only; they do not generate earnings. Banners may appear on Home, Calendar, Calculator, Clock, Compass/GPS, Translator and Currency Converter screens, away from controls and input fields; full-screen interstitial ads are currently disabled.
 • Ad requests start only when UMP permits consent-based requests. Where required, ad privacy options are available in Settings.
 • Ad clicks are never required. Invalid clicks, manipulation, or encouraging deceptive clicks are prohibited.
 • Ads and consent choices must follow the user's age, region and applicable policies.
