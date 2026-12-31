@@ -2150,11 +2150,31 @@ private fun CalculatorScreen(appLanguage: String) {
     )
     Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(24.dp)) {
         Column(Modifier.padding(16.dp)) {
-            Column(
-                Modifier.fillMaxWidth().heightIn(min = 36.dp, max = 132.dp)
-                    .verticalScroll(rememberScrollState())
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(expression.ifBlank { " " }, color = Muted, fontSize = 20.sp)
+                Column(
+                    Modifier.weight(1f).heightIn(min = 36.dp, max = 132.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    Text(expression.ifBlank { " " }, color = Muted, fontSize = 20.sp)
+                }
+                IconButton(
+                    onClick = {
+                        if (expression.isNotBlank()) {
+                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            clipboard.setPrimaryClip(ClipData.newPlainText("SmartTools calculation", expression))
+                        }
+                    },
+                    enabled = expression.isNotBlank()
+                ) {
+                    Icon(
+                        Icons.Default.ContentCopy,
+                        contentDescription = appText("ui_copy", appLanguage),
+                        tint = if (expression.isNotBlank()) Accent else Muted
+                    )
+                }
             }
             Text(result, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold, maxLines = 2, softWrap = true)
             Spacer(Modifier.height(8.dp))
