@@ -689,8 +689,8 @@ fun SmartToolsApp(
                         // Each feature gets a fresh scroll state. Reusing one FeatureScreenFrame
                         // across tab changes preserved the previous screen's bottom scroll offset,
                         // so Calendar reopened at the holiday list and hid its month grid.
-                        1 -> key(tab) { FeatureScreenFrame { CalendarScreen(appLanguage, selectedCountryCode, selectedTimeZoneId) } }
-                        2 -> key(tab) { FeatureScreenFrame { CalculatorScreen(appLanguage) } }
+                        1 -> key(tab) { FeatureScreenFrame(showBannerAd = adsInitialized) { CalendarScreen(appLanguage, selectedCountryCode, selectedTimeZoneId) } }
+                        2 -> key(tab) { FeatureScreenFrame(showBannerAd = adsInitialized) { CalculatorScreen(appLanguage) } }
                         3 -> ClockScreen(onSpeak, appLanguage, selectedCountryCode, selectedTimeZoneId, onTimeZoneChange = { zone ->
                             selectedTimeZoneId = zone
                             context.getSharedPreferences("smarttools_settings", android.content.Context.MODE_PRIVATE)
@@ -829,7 +829,7 @@ private fun SmartToolsHomeScreen(
 }
 
 @Composable
-private fun FeatureScreenFrame(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+private fun FeatureScreenFrame(modifier: Modifier = Modifier, showBannerAd: Boolean = false, content: @Composable () -> Unit) {
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -856,6 +856,11 @@ private fun FeatureScreenFrame(modifier: Modifier = Modifier, content: @Composab
             Modifier.fillMaxSize().verticalScroll(rememberScrollState())
         ) {
             content()
+            if (showBannerAd) {
+                Spacer(Modifier.height(16.dp))
+                SmartToolsBannerAd()
+                Spacer(Modifier.height(16.dp))
+            }
         }
     }
 }
@@ -2862,6 +2867,11 @@ private suspend fun fetchFxRates(baseCode: String, forceRefresh: Boolean = false
         } finally {
             connection.disconnect()
         }
+        if (adsInitialized) {
+            Spacer(Modifier.height(16.dp))
+            SmartToolsBannerAd()
+            Spacer(Modifier.height(16.dp))
+        }
     }
 }
 
@@ -3505,7 +3515,7 @@ private fun ToolsScreen(language: String, initialTool: Int = 0, selectedCountryC
         }
         // Currency conversion is an online-first tool. Keep its banner below the
         // complete interaction card so it never covers inputs, pickers or results.
-        if (selectedTool == 1 && adsInitialized) {
+        if (selectedTool != 1 && adsInitialized) {
             Spacer(Modifier.height(16.dp))
             SmartToolsBannerAd()
             Spacer(Modifier.height(16.dp))
