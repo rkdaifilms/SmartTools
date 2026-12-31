@@ -2434,6 +2434,9 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
         }
     }
 
+    // The entire Watch screen (including wallpaper controls and World Clock)
+    // must scroll as one page; the inner clock-style grid keeps its own bounded scroll.
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
     Card(
         Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = Color(0xFF101827)),
@@ -2802,6 +2805,7 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
     }
     Spacer(Modifier.height(16.dp))
     WorldClockCard(appLanguage, selectedCountryCode)
+    }
 }
 
 
