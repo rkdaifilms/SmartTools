@@ -1605,7 +1605,7 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
         onDispose { calendarPreferences.unregisterOnSharedPreferenceChangeListener(listener) }
     }
     var calendarSystemMenu by remember { mutableStateOf(false) }
-    var showCalendarDetails by rememberSaveable { mutableStateOf(true) }
+    var showCalendarDetails by rememberSaveable { mutableStateOf(false) }
     var countries by remember {
         mutableStateOf(Locale.getISOCountries().mapNotNull { code ->
             val name = Locale("", code).getDisplayCountry(calendarLocale)
