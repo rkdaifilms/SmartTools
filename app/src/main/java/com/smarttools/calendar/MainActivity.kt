@@ -3,6 +3,7 @@ package com.smarttools.calendar
 import android.app.Activity
 import android.os.Bundle
 import android.os.SystemClock
+import android.util.Log
 import android.Manifest
 import android.content.Intent
 import android.content.Context
@@ -113,8 +114,14 @@ private fun loadCalendarInterstitial(activity: Activity, onLoaded: (Interstitial
         CALENDAR_INTERSTITIAL_AD_UNIT_ID,
         AdRequest.Builder().build(),
         object : InterstitialAdLoadCallback() {
-            override fun onAdLoaded(ad: InterstitialAd) = onLoaded(ad)
-            override fun onAdFailedToLoad(error: LoadAdError) = onLoaded(null)
+            override fun onAdLoaded(ad: InterstitialAd) {
+                Log.i("CalendarAds", "Interstitial loaded")
+                onLoaded(ad)
+            }
+            override fun onAdFailedToLoad(error: LoadAdError) {
+                Log.e("CalendarAds", "Interstitial failed: code=${error.code}, domain=${error.domain}, message=${error.message}")
+                onLoaded(null)
+            }
         }
     )
 }
@@ -424,14 +431,20 @@ class MainActivity : ComponentActivity() {
                     privacyOptionsRequired =
                         consentInformation.privacyOptionsRequirementStatus ==
                             ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED
-                    if (consentInformation.canRequestAds()) initializeAdsAfterConsent()
+                    val canRequest = consentInformation.canRequestAds()
+                    Log.i("CalendarAds", "Consent form completed; canRequestAds=$canRequest")
+                    if (canRequest) initializeAdsAfterConsent()
+                    else Log.w("CalendarAds", "Ads not initialized: UMP consent does not currently allow ad requests")
                 }
             },
-            { _ ->
+            { error ->
                 privacyOptionsRequired =
                     consentInformation.privacyOptionsRequirementStatus ==
                         ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED
-                if (consentInformation.canRequestAds()) initializeAdsAfterConsent()
+                val canRequest = consentInformation.canRequestAds()
+                Log.e("CalendarAds", "Consent info update failed: ${error.message}; canRequestAds=$canRequest")
+                if (canRequest) initializeAdsAfterConsent()
+                else Log.w("CalendarAds", "Ads not initialized after consent update failure")
             }
         )
     }
@@ -439,9 +452,11 @@ class MainActivity : ComponentActivity() {
     private fun initializeAdsAfterConsent() {
         if (adsInitializationStarted) return
         adsInitializationStarted = true
-        CoroutineScope(Dispatchers.IO).launch {
-            MobileAds.initialize(this@MainActivity) {
-                runOnUiThread { adsInitialized = true }
+        Log.i("CalendarAds", "Initializing Google Mobile Ads SDK")
+        MobileAds.initialize(this@MainActivity) {
+            runOnUiThread {
+                adsInitialized = true
+                Log.i("CalendarAds", "Google Mobile Ads SDK initialization completed; banner requests enabled")
             }
         }
     }
@@ -882,6 +897,15 @@ private fun CalendarWatchBannerAd() {
             AdView(viewContext).apply {
                 adUnitId = CALENDAR_BANNER_AD_UNIT_ID
                 setAdSize(AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(viewContext, widthDp))
+                adListener = object : com.google.android.gms.ads.AdListener() {
+                    override fun onAdLoaded() {
+                        Log.i("CalendarAds", "Banner loaded")
+                    }
+                    override fun onAdFailedToLoad(error: LoadAdError) {
+                        Log.e("CalendarAds", "Banner failed: code=${error.code}, domain=${error.domain}, message=${error.message}")
+                    }
+                }
+                Log.i("CalendarAds", "Requesting banner ad")
                 loadAd(AdRequest.Builder().build())
             }
         },
