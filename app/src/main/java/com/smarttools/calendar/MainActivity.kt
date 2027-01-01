@@ -618,7 +618,10 @@ fun SmartToolsApp(
                 Column {
                     // Keep the adaptive banner in its own reserved area above the
                     // navigation dock so it can never overlap or cover a feature button.
-                    if (tab == 0 && adsReady) {
+                    // One reserved adaptive banner slot on every screen.
+                    // Scaffold includes this height in its insets, keeping all
+                    // feature controls clear of the ad.
+                    if (adsReady) {
                         CalendarWatchBannerAd()
                     }
                     if (tab == 0) {
@@ -705,10 +708,6 @@ fun SmartToolsApp(
                         ensureHourlyChimeScheduled(context)
                     })
                     else -> FeatureScreenFrame { ToolsScreen(appLanguage, toolsSelection, selectedCountryCode) }
-                }
-                if (tab == 0 && adsReady) {
-                    Spacer(Modifier.height(5.dp))
-                    CalendarWatchBannerAd()
                 }
             }
         }
