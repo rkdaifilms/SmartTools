@@ -1605,7 +1605,7 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
         onDispose { calendarPreferences.unregisterOnSharedPreferenceChangeListener(listener) }
     }
     var calendarSystemMenu by remember { mutableStateOf(false) }
-    var showCalendarDetails by rememberSaveable { mutableStateOf(false) }
+    var showCalendarDetails by rememberSaveable { mutableStateOf(true) }
     var countries by remember {
         mutableStateOf(Locale.getISOCountries().mapNotNull { code ->
             val name = Locale("", code).getDisplayCountry(calendarLocale)
@@ -1916,7 +1916,7 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
         }
     }
     Text(
-        if (appLanguage == "hi") "छुट्टियाँ और त्योहार" else if (appLanguage == "ne") "बिदा र चाडपर्व" else "HOLIDAYS & FESTIVALS",
+        if (appLanguage == "hi") "छुट्टियाँ और त्योहार (${festivalItems.size})" else if (appLanguage == "ne") "बिदा र चाडपर्व (${festivalItems.size})" else "HOLIDAYS & FESTIVALS (${festivalItems.size})",
         modifier = Modifier.fillMaxWidth().padding(start = 4.dp, top = 8.dp),
         color = Accent,
         fontSize = 14.sp,
