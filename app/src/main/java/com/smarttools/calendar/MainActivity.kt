@@ -988,7 +988,7 @@ private fun CalendarWatchBannerAd() {
             }
         },
         onRelease = {
-            it.adListener = AdListener()
+            it.adListener = object : AdListener() {}
             it.destroy()
         }
     )
