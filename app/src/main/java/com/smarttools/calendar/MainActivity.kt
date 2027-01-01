@@ -1891,31 +1891,6 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
     val festivalItems = (patroMonthEvents + monthPublicHolidays + sundayItems)
         .distinctBy { it.first.toString() + "|" + it.second }
         .sortedBy { it.first }
-    Spacer(Modifier.height(12.dp))
-    Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text(appText("selected_date", appLanguage), color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
-            Text(selectedDate.dayOfWeek.getDisplayName(TextStyle.FULL, calendarLocale), color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-            Text(selectedDate.format(java.time.format.DateTimeFormatter.ofPattern("dd MMMM yyyy", calendarLocale)), color = Muted)
-            val alternateDate = remember(selectedDate, calendarSystem, appLanguage, countryCode) {
-                formatAlternateCalendarDate(selectedDate, calendarSystem, calendarLocale, countryCode)
-            }
-            if (showAlternateDates && alternateDate != null) {
-                Text(alternateDate, color = Color(0xFF9FE3FF), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-            }
-            if (showHolidayMarkers) publicHolidays[selectedDate.toString()].orEmpty().forEach { Text("• " + it.substringBefore(" · "), color = Accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
-            if (selectedBs != null) {
-                Text((if (nepaliCalendarLanguage == Lang.NEPALI) "विक्रम संवत: " else "Bikram Sambat: ") +
-                    selectedBs.toLongString(lang = nepaliCalendarLanguage), color = Color.White, fontSize = 16.sp)
-                selectedPatro?.tithi?.let { Text((if (nepaliCalendarLanguage == Lang.NEPALI) "तिथि: " else "Tithi: ") +
-                    it.name(nepaliCalendarLanguage), color = Muted, fontSize = 12.sp) }
-                if (selectedPatro?.isPublicHoliday == true) Text(
-                    if (nepaliCalendarLanguage == Lang.NEPALI) "आज सार्वजनिक बिदा हो" else "Public holiday",
-                    color = Accent, fontWeight = FontWeight.Bold)
-                selectedPatro?.events?.map { it.name(nepaliCalendarLanguage) }?.take(5)?.forEach { Text("• " + it, color = Muted, fontSize = 12.sp) }
-            }
-        }
-    }
     Text(
         if (appLanguage == "hi") "छुट्टियाँ और त्योहार (${festivalItems.size})" else if (appLanguage == "ne") "बिदा र चाडपर्व (${festivalItems.size})" else "HOLIDAYS & FESTIVALS (${festivalItems.size})",
         modifier = Modifier.fillMaxWidth().padding(start = 4.dp, top = 8.dp),
@@ -1942,6 +1917,31 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
                         Text(name, color = Color.White, fontSize = 13.sp)
                     }
                 }
+            }
+        }
+    }
+    Spacer(Modifier.height(12.dp))
+    Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text(appText("selected_date", appLanguage), color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+            Text(selectedDate.dayOfWeek.getDisplayName(TextStyle.FULL, calendarLocale), color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+            Text(selectedDate.format(java.time.format.DateTimeFormatter.ofPattern("dd MMMM yyyy", calendarLocale)), color = Muted)
+            val alternateDate = remember(selectedDate, calendarSystem, appLanguage, countryCode) {
+                formatAlternateCalendarDate(selectedDate, calendarSystem, calendarLocale, countryCode)
+            }
+            if (showAlternateDates && alternateDate != null) {
+                Text(alternateDate, color = Color(0xFF9FE3FF), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            }
+            if (showHolidayMarkers) publicHolidays[selectedDate.toString()].orEmpty().forEach { Text("• " + it.substringBefore(" · "), color = Accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
+            if (selectedBs != null) {
+                Text((if (nepaliCalendarLanguage == Lang.NEPALI) "विक्रम संवत: " else "Bikram Sambat: ") +
+                    selectedBs.toLongString(lang = nepaliCalendarLanguage), color = Color.White, fontSize = 16.sp)
+                selectedPatro?.tithi?.let { Text((if (nepaliCalendarLanguage == Lang.NEPALI) "तिथि: " else "Tithi: ") +
+                    it.name(nepaliCalendarLanguage), color = Muted, fontSize = 12.sp) }
+                if (selectedPatro?.isPublicHoliday == true) Text(
+                    if (nepaliCalendarLanguage == Lang.NEPALI) "आज सार्वजनिक बिदा हो" else "Public holiday",
+                    color = Accent, fontWeight = FontWeight.Bold)
+                selectedPatro?.events?.map { it.name(nepaliCalendarLanguage) }?.take(5)?.forEach { Text("• " + it, color = Muted, fontSize = 12.sp) }
             }
         }
     }
