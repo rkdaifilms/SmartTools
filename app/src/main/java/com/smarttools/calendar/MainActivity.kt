@@ -57,6 +57,16 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.viewinterop.AndroidView
+import com.google.android.gms.ads.AdRequest
+import com.google.android.gms.ads.AdSize
+import com.google.android.gms.ads.AdView
+import com.google.android.gms.ads.FullScreenContentCallback
+import com.google.android.gms.ads.LoadAdError
+import com.google.android.gms.ads.MobileAds
+import com.google.android.gms.ads.AdError
+import com.google.android.gms.ads.interstitial.InterstitialAd
+import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback
 import androidx.compose.foundation.border
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -85,6 +95,21 @@ import java.net.URL
 import io.github.sanamhub.nepdate.NepaliDate
 import io.github.sanamhub.nepdate.Lang
 import io.github.sanamhub.nepdate.patro.Patro
+
+private const val CALENDAR_BANNER_AD_UNIT_ID = "ca-app-pub-4754305181729175/7370884165"
+private const val CALENDAR_INTERSTITIAL_AD_UNIT_ID = "ca-app-pub-4754305181729175/3758942217"
+
+private fun loadCalendarInterstitial(activity: Activity, onLoaded: (InterstitialAd?) -> Unit) {
+    InterstitialAd.load(
+        activity,
+        CALENDAR_INTERSTITIAL_AD_UNIT_ID,
+        AdRequest.Builder().build(),
+        object : InterstitialAdLoadCallback() {
+            override fun onAdLoaded(ad: InterstitialAd) = onLoaded(ad)
+            override fun onAdFailedToLoad(error: LoadAdError) = onLoaded(null)
+        }
+    )
+}
 
 private val Ink = Color(0xFF10172A)
 private val Panel = Color(0xFF1B2740)
@@ -364,6 +389,10 @@ class MainActivity : ComponentActivity() {
             .getString("app_language", "en") ?: "en"
         Locale.setDefault(Locale.forLanguageTag(savedLanguage))
         speaker = TextToSpeech(this) { }
+        // Initialize Google Mobile Ads away from the UI thread.
+        CoroutineScope(Dispatchers.IO).launch {
+            MobileAds.initialize(this@MainActivity) {}
+        }
         setContent {
             SmartToolsApp(onSpeak = { spokenText ->
                 val selectedLanguage = getSharedPreferences("smarttools_settings", MODE_PRIVATE)
@@ -393,6 +422,41 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
     }
     var tab by rememberSaveable {
         mutableIntStateOf(navigationPrefs.getInt("last_tab", 0).coerceIn(0, 4))
+    }
+    var interstitialAd by remember { mutableStateOf<InterstitialAd?>(null) }
+    var homeReturnCount by rememberSaveable { mutableIntStateOf(0) }
+    var lastInterstitialAt by rememberSaveable { mutableLongStateOf(0L) }
+    var previousTab by remember { mutableIntStateOf(tab) }
+    val adActivity = context as? Activity
+    LaunchedEffect(adActivity) {
+        adActivity?.let { activity -> loadCalendarInterstitial(activity) { interstitialAd = it } }
+    }
+    LaunchedEffect(tab) {
+        val returnedToHome = previousTab != 0 && tab == 0
+        previousTab = tab
+        if (returnedToHome) {
+            homeReturnCount += 1
+            val now = System.currentTimeMillis()
+            if (homeReturnCount >= 5 && now - lastInterstitialAt >= 10 * 60 * 1000L) {
+                val readyAd = interstitialAd
+                if (readyAd != null && adActivity != null) {
+                    interstitialAd = null
+                    homeReturnCount = 0
+                    lastInterstitialAt = now
+                    readyAd.fullScreenContentCallback = object : FullScreenContentCallback() {
+                        override fun onAdDismissedFullScreenContent() {
+                            loadCalendarInterstitial(adActivity) { interstitialAd = it }
+                        }
+                        override fun onAdFailedToShowFullScreenContent(error: AdError) {
+                            loadCalendarInterstitial(adActivity) { interstitialAd = it }
+                        }
+                    }
+                    readyAd.show(adActivity)
+                } else if (adActivity != null && interstitialAd == null) {
+                    loadCalendarInterstitial(adActivity) { interstitialAd = it }
+                }
+            }
+        }
     }
     // Each feature opens at its own top; do not inherit another tab scroll offset.
     val featureScrollState = remember(tab) { androidx.compose.foundation.ScrollState(0) }
@@ -590,6 +654,10 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
                     })
                     else -> FeatureScreenFrame { ToolsScreen(appLanguage, toolsSelection, selectedCountryCode) }
                 }
+                if (tab == 0) {
+                    Spacer(Modifier.height(5.dp))
+                    CalendarWatchBannerAd()
+                }
             }
         }
         if (settingsOpen) {
@@ -714,6 +782,24 @@ private fun SmartToolsHomeScreen(
         // The live two-way interpreter is part of the home screen, not hidden behind another tab.
         TranslatorCard(language, compact = false)
     }
+}
+
+@Composable
+private fun CalendarWatchBannerAd() {
+    val context = LocalContext.current
+    AndroidView(
+        modifier = Modifier.fillMaxWidth().wrapContentHeight(),
+        factory = { viewContext ->
+            val metrics = viewContext.resources.displayMetrics
+            val widthDp = (metrics.widthPixels / metrics.density).toInt().coerceAtLeast(320)
+            AdView(viewContext).apply {
+                adUnitId = CALENDAR_BANNER_AD_UNIT_ID
+                setAdSize(AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(viewContext, widthDp))
+                loadAd(AdRequest.Builder().build())
+            }
+        },
+        onRelease = { it.destroy() }
+    )
 }
 
 @Composable
