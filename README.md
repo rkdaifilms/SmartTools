@@ -1,6 +1,6 @@
-# SmartTools — Native Android Utility App
+# Watch &Translator Smart Tool — Native Android Utility App
 
-SmartTools is a native Android application built with Kotlin, Jetpack Compose, and Material 3. It does not use a WebView or Trusted Web Activity.
+Watch &Translator Smart Tool is a native Android application built with Kotlin, Jetpack Compose, and Material 3. It does not use a WebView or Trusted Web Activity.
 
 ## Current tools
 
