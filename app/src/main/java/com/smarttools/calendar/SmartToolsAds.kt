@@ -78,7 +78,7 @@ internal fun rememberSmartToolsInterstitialShow(): () -> Unit {
     val context = LocalContext.current
     val activity = context as? Activity
     var interstitial by remember { mutableStateOf<InterstitialAd?>(null) }
-    var lastShownAt by remember { mutableLongStateOf(0L) }
+    var lastShownAt by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
 
     DisposableEffect(context) {
         var disposed = false
