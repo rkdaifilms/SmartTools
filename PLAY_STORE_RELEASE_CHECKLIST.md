@@ -1,4 +1,4 @@
-# SmartTools Google Play release checklist
+# Watch &Translator Smart Tool Google Play release checklist
 
 ## Build
 - [x] Preserve the 200-model clock catalogue and per-clock thumbnails/previews from the restored feature branch.
