@@ -65,6 +65,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.viewinterop.AndroidView
+import com.google.android.gms.ads.AdListener
 import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.AdSize
 import com.google.android.gms.ads.AdView
@@ -973,7 +974,7 @@ private fun CalendarWatchBannerAd() {
             }
         },
         onRelease = {
-            it.adListener = null
+            it.adListener = AdListener()
             it.destroy()
         }
     )
