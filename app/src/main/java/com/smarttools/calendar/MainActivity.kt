@@ -381,6 +381,7 @@ internal fun appText(key: String, language: String): String {
 
 class MainActivity : ComponentActivity() {
     private var speaker: TextToSpeech? = null
+    private var adsInitialized by mutableStateOf(false)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Apply the saved app locale before the first Compose frame so every
@@ -391,10 +392,12 @@ class MainActivity : ComponentActivity() {
         speaker = TextToSpeech(this) { }
         // Initialize Google Mobile Ads away from the UI thread.
         CoroutineScope(Dispatchers.IO).launch {
-            MobileAds.initialize(this@MainActivity) {}
+            MobileAds.initialize(this@MainActivity) {
+                runOnUiThread { adsInitialized = true }
+            }
         }
         setContent {
-            SmartToolsApp(onSpeak = { spokenText ->
+            SmartToolsApp(adsReady = adsInitialized, onSpeak = { spokenText ->
                 val selectedLanguage = getSharedPreferences("smarttools_settings", MODE_PRIVATE)
                     .getString("app_language", "en") ?: "en"
                 speaker?.setLanguage(Locale.forLanguageTag(selectedLanguage))
@@ -415,7 +418,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun SmartToolsApp(onSpeak: (String) -> Unit) {
+fun SmartToolsApp(adsReady: Boolean, onSpeak: (String) -> Unit) {
     val context = LocalContext.current
     val navigationPrefs = remember {
         context.getSharedPreferences("smarttools_navigation", android.content.Context.MODE_PRIVATE)
@@ -428,8 +431,8 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
     var lastInterstitialAt by rememberSaveable { mutableLongStateOf(0L) }
     var previousTab by remember { mutableIntStateOf(tab) }
     val adActivity = context as? Activity
-    LaunchedEffect(adActivity) {
-        adActivity?.let { activity -> loadCalendarInterstitial(activity) { interstitialAd = it } }
+    LaunchedEffect(adActivity, adsReady) {
+        if (adsReady) adActivity?.let { activity -> loadCalendarInterstitial(activity) { interstitialAd = it } }
     }
     LaunchedEffect(tab) {
         val returnedToHome = previousTab != 0 && tab == 0
@@ -654,7 +657,7 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
                     })
                     else -> FeatureScreenFrame { ToolsScreen(appLanguage, toolsSelection, selectedCountryCode) }
                 }
-                if (tab == 0) {
+                if (tab == 0 && adsReady) {
                     Spacer(Modifier.height(5.dp))
                     CalendarWatchBannerAd()
                 }
