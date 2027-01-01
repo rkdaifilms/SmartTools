@@ -2,6 +2,8 @@ package com.smarttools.calendar
 
 import android.app.Activity
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import android.Manifest
@@ -527,7 +529,7 @@ fun SmartToolsApp(
     var interstitialAd by remember { mutableStateOf<InterstitialAd?>(null) }
     var interstitialLoading by remember { mutableStateOf(false) }
     // Count foreground use only; background time is excluded.
-    // First interstitial is due after 1 minute, then every 5 minutes.
+    // First interstitial is due after 30 seconds, then every 5 minutes.
     var foregroundUseMs by remember { mutableLongStateOf(0L) }
     var nextInterstitialDueAt by remember { mutableLongStateOf(30_000L) }
     val adActivity = context as? Activity
@@ -925,28 +927,49 @@ private fun SmartToolsHomeScreen(
 
 @Composable
 private fun CalendarWatchBannerAd() {
-    val context = LocalContext.current
     AndroidView(
         modifier = Modifier.fillMaxWidth().wrapContentHeight(),
         factory = { viewContext ->
             val metrics = viewContext.resources.displayMetrics
             val widthDp = (metrics.widthPixels / metrics.density).toInt().coerceAtLeast(320)
+            val retryHandler = Handler(Looper.getMainLooper())
+            var retryCount = 0
+            var retryRunnable: Runnable? = null
             AdView(viewContext).apply {
                 adUnitId = CALENDAR_BANNER_AD_UNIT_ID
                 setAdSize(AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(viewContext, widthDp))
                 adListener = object : com.google.android.gms.ads.AdListener() {
                     override fun onAdLoaded() {
-                        Log.i("CalendarAds", "Banner loaded")
+                        retryCount = 0
+                        retryRunnable?.let(retryHandler::removeCallbacks)
+                        retryRunnable = null
+                        Log.i("CalendarAds", "Banner loaded; responseInfo=$responseInfo")
                     }
                     override fun onAdFailedToLoad(error: LoadAdError) {
-                        Log.e("CalendarAds", "Banner failed: code=${error.code}, domain=${error.domain}, message=${error.message}")
+                        Log.e("CalendarAds", "Banner failed: code=${error.code}, domain=${error.domain}, message=${error.message}, responseInfo=${error.responseInfo}")
+                        // Retry transient no-fill/network failures with bounded backoff.
+                        // Never create a second AdView or overlap app controls.
+                        if (retryCount < 8) {
+                            retryCount += 1
+                            val delayMs = (15_000L * retryCount).coerceAtMost(120_000L)
+                            retryRunnable?.let(retryHandler::removeCallbacks)
+                            retryRunnable = Runnable {
+                                Log.i("CalendarAds", "Retrying banner request #$retryCount")
+                                loadAd(AdRequest.Builder().build())
+                            }.also { retryHandler.postDelayed(it, delayMs) }
+                        } else {
+                            Log.w("CalendarAds", "Banner retry limit reached; waiting for next app view recreation")
+                        }
                     }
                 }
-                Log.i("CalendarAds", "Requesting banner ad")
+                Log.i("CalendarAds", "Requesting adaptive banner ad; widthDp=$widthDp, unit=$adUnitId")
                 loadAd(AdRequest.Builder().build())
             }
         },
-        onRelease = { it.destroy() }
+        onRelease = {
+            it.adListener = null
+            it.destroy()
+        }
     )
 }
 
