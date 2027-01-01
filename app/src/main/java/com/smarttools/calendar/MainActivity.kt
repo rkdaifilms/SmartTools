@@ -72,6 +72,10 @@ import com.google.android.gms.ads.MobileAds
 import com.google.android.gms.ads.AdError
 import com.google.android.gms.ads.interstitial.InterstitialAd
 import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback
+import com.google.android.gms.ads.appopen.AppOpenAd
+import com.google.android.gms.ads.appopen.AppOpenAdLoadCallback
+import com.google.android.gms.ads.rewarded.RewardedAd
+import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback
 import com.google.android.ump.ConsentInformation
 import com.google.android.ump.ConsentRequestParameters
 import com.google.android.ump.UserMessagingPlatform
@@ -105,8 +109,10 @@ import io.github.sanamhub.nepdate.NepaliDate
 import io.github.sanamhub.nepdate.Lang
 import io.github.sanamhub.nepdate.patro.Patro
 
-private const val CALENDAR_BANNER_AD_UNIT_ID = "ca-app-pub-4754305181729175/7370884165"
-private const val CALENDAR_INTERSTITIAL_AD_UNIT_ID = "ca-app-pub-4754305181729175/3758942217"
+private const val CALENDAR_BANNER_AD_UNIT_ID = "ca-app-pub-4754305181729175/1707441980"
+private const val CALENDAR_INTERSTITIAL_AD_UNIT_ID = "ca-app-pub-4754305181729175/6216844273"
+private const val WATCH_WALLPAPER_REWARDED_AD_UNIT_ID = "ca-app-pub-4754305181729175/8041750190"
+private const val CALENDAR_APP_OPEN_AD_UNIT_ID = "ca-app-pub-4754305181729175/9710055086"
 
 private fun loadCalendarInterstitial(activity: Activity, onLoaded: (InterstitialAd?) -> Unit) {
     InterstitialAd.load(
@@ -399,6 +405,7 @@ class MainActivity : ComponentActivity() {
     private var adsInitialized by mutableStateOf(false)
     private var privacyOptionsRequired by mutableStateOf(false)
     private var adsInitializationStarted = false
+    private var appOpenAdShownThisLaunch = false
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Apply the saved app locale before the first Compose frame so every
@@ -456,9 +463,40 @@ class MainActivity : ComponentActivity() {
         MobileAds.initialize(this@MainActivity) {
             runOnUiThread {
                 adsInitialized = true
-                Log.i("CalendarAds", "Google Mobile Ads SDK initialization completed; banner requests enabled")
+                Log.i("CalendarAds", "Google Mobile Ads SDK initialization completed; ad requests enabled")
+                loadAppOpenAdForLaunch()
             }
         }
+    }
+
+    private fun loadAppOpenAdForLaunch() {
+        if (appOpenAdShownThisLaunch || isFinishing) return
+        AppOpenAd.load(
+            this,
+            CALENDAR_APP_OPEN_AD_UNIT_ID,
+            AdRequest.Builder().build(),
+            object : AppOpenAdLoadCallback() {
+                override fun onAdLoaded(ad: AppOpenAd) {
+                    if (isFinishing || isDestroyed || appOpenAdShownThisLaunch) return
+                    appOpenAdShownThisLaunch = true
+                    ad.fullScreenContentCallback = object : FullScreenContentCallback() {
+                        override fun onAdShowedFullScreenContent() {
+                            Log.i("CalendarAds", "App open ad shown")
+                        }
+                        override fun onAdDismissedFullScreenContent() {
+                            Log.i("CalendarAds", "App open ad dismissed")
+                        }
+                        override fun onAdFailedToShowFullScreenContent(error: AdError) {
+                            Log.e("CalendarAds", "App open ad failed to show: ${error.message}")
+                        }
+                    }
+                    ad.show(this@MainActivity)
+                }
+                override fun onAdFailedToLoad(error: LoadAdError) {
+                    Log.e("CalendarAds", "App open ad failed: code=${error.code}, domain=${error.domain}, message=${error.message}")
+                }
+            }
+        )
     }
 
     override fun onResume() {
@@ -2784,29 +2822,65 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
                                     label = { Text(if (appLanguage == "hi") "दोनों" else "Both") }
                                 )
                             }
+                            val openWallpaperSetup = {
+                                val prefs = context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE)
+                                wallpaperClockScale = draftClockScale
+                                wallpaperClockX = draftClockX
+                                wallpaperClockY = draftClockY
+                                prefs.edit()
+                                    .putString("wallpaper_target", wallpaperTarget)
+                                    .putFloat("wallpaper_clock_scale", draftClockScale)
+                                    .putFloat("wallpaper_clock_x", draftClockX)
+                                    .putFloat("wallpaper_clock_y", draftClockY)
+                                    .putFloat("photo_zoom", photoZoom)
+                                    .putFloat("photo_pan_x", photoPanX)
+                                    .putFloat("photo_pan_y", photoPanY)
+                                    .putString("wallpaper_style", selectedWallpaperStyle)
+                                    .apply()
+                                photoEditMode = false
+                                val intent = Intent(android.app.WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).apply {
+                                    putExtra(android.app.WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT,
+                                        android.content.ComponentName(context, Native3DClockWallpaperService::class.java))
+                                }
+                                runCatching { context.startActivity(intent) }
+                                    .onFailure { wallpaperActionStatus = appText("wallpaper_open_failed", appLanguage) }
+                            }
                             Button(
                                 onClick = {
-                                    val prefs = context.getSharedPreferences("smarttools_clock", android.content.Context.MODE_PRIVATE)
-                                    wallpaperClockScale = draftClockScale
-                                    wallpaperClockX = draftClockX
-                                    wallpaperClockY = draftClockY
-                                    prefs.edit()
-                                        .putString("wallpaper_target", wallpaperTarget)
-                                        .putFloat("wallpaper_clock_scale", draftClockScale)
-                                        .putFloat("wallpaper_clock_x", draftClockX)
-                                        .putFloat("wallpaper_clock_y", draftClockY)
-                                        .putFloat("photo_zoom", photoZoom)
-                                        .putFloat("photo_pan_x", photoPanX)
-                                        .putFloat("photo_pan_y", photoPanY)
-                                        .putString("wallpaper_style", selectedWallpaperStyle)
-                                        .apply()
-                                    photoEditMode = false
-                                    val intent = Intent(android.app.WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).apply {
-                                        putExtra(android.app.WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT,
-                                            android.content.ComponentName(context, Native3DClockWallpaperService::class.java))
+                                    val activity = context as? Activity
+                                    if (activity == null) {
+                                        wallpaperActionStatus = appText("wallpaper_open_failed", appLanguage)
+                                    } else {
+                                        RewardedAd.load(
+                                            activity,
+                                            WATCH_WALLPAPER_REWARDED_AD_UNIT_ID,
+                                            AdRequest.Builder().build(),
+                                            object : RewardedAdLoadCallback() {
+                                                override fun onAdLoaded(ad: RewardedAd) {
+                                                    ad.fullScreenContentCallback = object : FullScreenContentCallback() {
+                                                        override fun onAdShowedFullScreenContent() {
+                                                            Log.i("CalendarAds", "Wallpaper rewarded ad shown")
+                                                        }
+                                                        override fun onAdDismissedFullScreenContent() {
+                                                            Log.i("CalendarAds", "Wallpaper rewarded ad dismissed")
+                                                        }
+                                                        override fun onAdFailedToShowFullScreenContent(error: AdError) {
+                                                            Log.e("CalendarAds", "Wallpaper rewarded ad failed to show: ${error.message}")
+                                                            wallpaperActionStatus = appText("wallpaper_open_failed", appLanguage)
+                                                        }
+                                                    }
+                                                    ad.show(activity) {
+                                                        Log.i("CalendarAds", "Wallpaper rewarded ad reward earned")
+                                                        openWallpaperSetup()
+                                                    }
+                                                }
+                                                override fun onAdFailedToLoad(error: LoadAdError) {
+                                                    Log.e("CalendarAds", "Wallpaper rewarded ad failed: code=${error.code}, domain=${error.domain}, message=${error.message}")
+                                                    wallpaperActionStatus = if (appLanguage == "hi") "अभी Rewarded विज्ञापन उपलब्ध नहीं है। कृपया बाद में फिर कोशिश करें।" else "Rewarded ad is not available right now. Please try again later."
+                                                }
+                                            }
+                                        )
                                     }
-                                    runCatching { context.startActivity(intent) }
-                                        .onFailure { wallpaperActionStatus = appText("wallpaper_open_failed", appLanguage) }
                                 },
                                 modifier = Modifier.fillMaxWidth()
                             ) {
