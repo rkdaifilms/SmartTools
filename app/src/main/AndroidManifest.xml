@@ -9,6 +9,7 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-feature android:name="android.software.live_wallpaper" android:required="false" />
     <application android:theme="@android:style/Theme.Material.Light.NoActionBar" android:label="Calendar Watch &amp; Translator" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher" android:allowBackup="false" android:supportsRtl="true">
+        <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="ca-app-pub-4754305181729175~4121904291" />
         <service
             android:name=".Native3DClockWallpaperService"
             android:label="Calendar Watch &amp; Translator 3D Live Clock"
