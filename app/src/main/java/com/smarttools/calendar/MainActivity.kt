@@ -65,6 +65,7 @@ import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.google.android.gms.ads.MobileAds
 import com.google.android.gms.tasks.Task
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
@@ -358,6 +359,7 @@ class MainActivity : ComponentActivity() {
         val savedLanguage = getSharedPreferences("smarttools_settings", MODE_PRIVATE)
             .getString("app_language", "en") ?: "en"
         Locale.setDefault(Locale.forLanguageTag(savedLanguage))
+        MobileAds.initialize(this)
         speaker = TextToSpeech(this) { }
         setContent {
             SmartToolsApp(onSpeak = { spokenText ->
@@ -498,6 +500,8 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
             if (settingsOpen) settingsOpen = false else goBackOneTab()
         }
         Scaffold(containerColor = Ink, bottomBar = {
+            Column {
+            SmartToolsBannerAd()
             NavigationBar(containerColor = Color(0xFF111B2D), tonalElevation = 0.dp) {
                 val icons = listOf(Icons.Default.Home, Icons.Default.CalendarMonth, Icons.Default.Calculate, Icons.Default.AccessTime, Icons.Default.Apps)
                 tabs.forEachIndexed { i, label ->
@@ -514,6 +518,7 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
                         label = null,
                         colors = NavigationBarItemDefaults.colors(selectedIconColor = Accent, indicatorColor = Color(0xFF263650), selectedTextColor = Accent, unselectedTextColor = Muted))
                 }
+            }
             }
         }) { padding ->
             Column(Modifier.fillMaxSize().padding(padding).imePadding().background(Ink).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp)) {
