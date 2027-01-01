@@ -455,6 +455,12 @@ class MainActivity : ComponentActivity() {
                 else Log.w("CalendarAds", "Ads not initialized after consent update failure")
             }
         )
+        // UMP may already have valid consent cached from a previous launch.
+        // Google recommends checking immediately after requestConsentInfoUpdate()
+        // as well as after the current-session consent form callback.
+        val canRequestImmediately = consentInformation.canRequestAds()
+        Log.i("CalendarAds", "Immediate post-update consent check; canRequestAds=$canRequestImmediately")
+        if (canRequestImmediately) initializeAdsAfterConsent()
     }
 
     private fun initializeAdsAfterConsent() {
