@@ -474,11 +474,10 @@ fun SmartToolsApp(
     }
     var interstitialAd by remember { mutableStateOf<InterstitialAd?>(null) }
     var interstitialLoading by remember { mutableStateOf(false) }
-    // Count real foreground use, not time spent in the background.
-    // First full-screen ad is due after 1 minute; later ads are due every 5 minutes.
-    var nextInterstitialDueAt by remember {
-        mutableLongStateOf(SystemClock.elapsedRealtime() + 60_000L)
-    }
+    // Count foreground use only; background time is excluded.
+    // First interstitial is due after 1 minute, then every 5 minutes.
+    var foregroundUseMs by remember { mutableLongStateOf(0L) }
+    var nextInterstitialDueAt by remember { mutableLongStateOf(60_000L) }
     val adActivity = context as? Activity
     val lifecycleOwner = LocalLifecycleOwner.current
     LaunchedEffect(adActivity, adsReady) {
@@ -493,14 +492,17 @@ fun SmartToolsApp(
     LaunchedEffect(lifecycleOwner, adsReady, tab, adActivity) {
         if (!adsReady || adActivity == null) return@LaunchedEffect
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            var lastTick = SystemClock.elapsedRealtime()
             while (true) {
                 val now = SystemClock.elapsedRealtime()
-                // A full-screen ad is deferred until Home, never shown over an active tool.
-                if (tab == 0 && now >= nextInterstitialDueAt) {
+                foregroundUseMs += (now - lastTick).coerceAtLeast(0L)
+                lastTick = now
+                // Defer the interstitial until Home; never cover an active feature.
+                if (tab == 0 && foregroundUseMs >= nextInterstitialDueAt) {
                     val readyAd = interstitialAd
                     if (readyAd != null) {
                         interstitialAd = null
-                        nextInterstitialDueAt = now + 5 * 60 * 1000L
+                        nextInterstitialDueAt = foregroundUseMs + 5 * 60 * 1000L
                         readyAd.fullScreenContentCallback = object : FullScreenContentCallback() {
                             override fun onAdDismissedFullScreenContent() {
                                 if (!interstitialLoading) {
@@ -512,7 +514,7 @@ fun SmartToolsApp(
                                 }
                             }
                             override fun onAdFailedToShowFullScreenContent(error: AdError) {
-                                nextInterstitialDueAt = SystemClock.elapsedRealtime()
+                                nextInterstitialDueAt = foregroundUseMs + 60_000L
                                 if (!interstitialLoading) {
                                     interstitialLoading = true
                                     loadCalendarInterstitial(adActivity) {
