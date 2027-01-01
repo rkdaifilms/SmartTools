@@ -8,10 +8,10 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-feature android:name="android.software.live_wallpaper" android:required="false" />
-    <application android:theme="@android:style/Theme.Material.Light.NoActionBar" android:label="Watch &amp;Translator Smart Tool" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher" android:allowBackup="false" android:supportsRtl="true">
+    <application android:theme="@android:style/Theme.Material.Light.NoActionBar" android:label="Calendar Watch &amp; Translator" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher" android:allowBackup="false" android:supportsRtl="true">
         <service
             android:name=".Native3DClockWallpaperService"
-            android:label="Watch &amp;Translator Smart Tool 3D Live Clock"
+            android:label="Calendar Watch &amp; Translator 3D Live Clock"
             android:permission="android.permission.BIND_WALLPAPER"
             android:exported="true">
             <intent-filter>
@@ -21,7 +21,7 @@
         </service>
         <receiver
             android:name=".SmartToolsClockWidgetProvider"
-            android:label="Watch &amp;Translator Smart Tool Clock"
+            android:label="Calendar Watch &amp; Translator Clock"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
