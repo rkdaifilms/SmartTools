@@ -385,6 +385,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun SmartToolsApp(onSpeak: (String) -> Unit) {
     val context = LocalContext.current
+    val showInterstitialAd = rememberSmartToolsInterstitialShow()
     val navigationPrefs = remember {
         context.getSharedPreferences("smarttools_navigation", android.content.Context.MODE_PRIVATE)
     }
@@ -418,6 +419,7 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
             .mapNotNull { it.toIntOrNull()?.takeIf { index -> index in 0..4 } }
         tabHistory = (validHistory + tab).takeLast(20).joinToString(",")
         tab = nextTab
+        showInterstitialAd()
     }
     var selectedCountryCode by remember {
         mutableStateOf(context.getSharedPreferences("smarttools_settings", android.content.Context.MODE_PRIVATE)
@@ -506,13 +508,7 @@ fun SmartToolsApp(onSpeak: (String) -> Unit) {
                 val icons = listOf(Icons.Default.Home, Icons.Default.CalendarMonth, Icons.Default.Calculate, Icons.Default.AccessTime, Icons.Default.Apps)
                 tabs.forEachIndexed { i, label ->
                     NavigationBarItem(selected = tab == i, onClick = {
-                        if (tab != i) {
-                            val validHistory = tabHistory.split(",")
-                                .mapNotNull { it.toIntOrNull()?.takeIf { index -> index in 0..4 } }
-                            // Keep a bounded history so repeated tab switching cannot grow preferences forever.
-                            tabHistory = (validHistory + tab).takeLast(20).joinToString(",")
-                            tab = i
-                        }
+                        navigateToTab(i)
                     },
                         icon = { Icon(icons[i], contentDescription = label) },
                         label = null,
