@@ -2,6 +2,7 @@ package com.smarttools.calendar
 
 import android.app.Activity
 import android.os.Bundle
+import android.os.SystemClock
 import android.Manifest
 import android.content.Intent
 import android.content.Context
@@ -43,6 +44,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
@@ -469,54 +473,65 @@ fun SmartToolsApp(
         mutableIntStateOf(navigationPrefs.getInt("last_tab", 0).coerceIn(0, 4))
     }
     var interstitialAd by remember { mutableStateOf<InterstitialAd?>(null) }
-    val adFrequencyPrefs = remember {
-        context.getSharedPreferences("calendar_watch_ad_frequency", android.content.Context.MODE_PRIVATE)
+    var interstitialLoading by remember { mutableStateOf(false) }
+    // Count real foreground use, not time spent in the background.
+    // First full-screen ad is due after 1 minute; later ads are due every 5 minutes.
+    var nextInterstitialDueAt by remember {
+        mutableLongStateOf(SystemClock.elapsedRealtime() + 60_000L)
     }
-    var homeReturnCount by rememberSaveable {
-        mutableIntStateOf(adFrequencyPrefs.getInt("home_return_count", 0).coerceAtLeast(0))
-    }
-    var lastInterstitialAt by rememberSaveable {
-        mutableLongStateOf(adFrequencyPrefs.getLong("last_interstitial_at", 0L).coerceAtLeast(0L))
-    }
-    var previousTab by remember { mutableIntStateOf(tab) }
     val adActivity = context as? Activity
+    val lifecycleOwner = LocalLifecycleOwner.current
     LaunchedEffect(adActivity, adsReady) {
-        if (adsReady) adActivity?.let { activity -> loadCalendarInterstitial(activity) { interstitialAd = it } }
+        if (adsReady && adActivity != null && !interstitialLoading && interstitialAd == null) {
+            interstitialLoading = true
+            loadCalendarInterstitial(adActivity) {
+                interstitialAd = it
+                interstitialLoading = false
+            }
+        }
     }
-    LaunchedEffect(tab) {
-        val returnedToHome = previousTab != 0 && tab == 0
-        previousTab = tab
-        if (returnedToHome) {
-            val nextReturnCount = homeReturnCount + 1
-            homeReturnCount = nextReturnCount
-            adFrequencyPrefs.edit().putInt("home_return_count", nextReturnCount).apply()
-
-            val now = System.currentTimeMillis()
-            val minimumInterstitialGapMs = 5 * 60 * 1000L
-            // Full-screen ads are considered only after a feature session ends,
-            // never while a feature screen is active.
-            if (nextReturnCount >= 3 && now - lastInterstitialAt >= minimumInterstitialGapMs) {
-                val readyAd = interstitialAd
-                if (readyAd != null && adActivity != null) {
-                    interstitialAd = null
-                    homeReturnCount = 0
-                    lastInterstitialAt = now
-                    adFrequencyPrefs.edit()
-                        .putInt("home_return_count", 0)
-                        .putLong("last_interstitial_at", now)
-                        .apply()
-                    readyAd.fullScreenContentCallback = object : FullScreenContentCallback() {
-                        override fun onAdDismissedFullScreenContent() {
-                            loadCalendarInterstitial(adActivity) { interstitialAd = it }
+    LaunchedEffect(lifecycleOwner, adsReady, tab, adActivity) {
+        if (!adsReady || adActivity == null) return@LaunchedEffect
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                val now = SystemClock.elapsedRealtime()
+                // A full-screen ad is deferred until Home, never shown over an active tool.
+                if (tab == 0 && now >= nextInterstitialDueAt) {
+                    val readyAd = interstitialAd
+                    if (readyAd != null) {
+                        interstitialAd = null
+                        nextInterstitialDueAt = now + 5 * 60 * 1000L
+                        readyAd.fullScreenContentCallback = object : FullScreenContentCallback() {
+                            override fun onAdDismissedFullScreenContent() {
+                                if (!interstitialLoading) {
+                                    interstitialLoading = true
+                                    loadCalendarInterstitial(adActivity) {
+                                        interstitialAd = it
+                                        interstitialLoading = false
+                                    }
+                                }
+                            }
+                            override fun onAdFailedToShowFullScreenContent(error: AdError) {
+                                nextInterstitialDueAt = SystemClock.elapsedRealtime()
+                                if (!interstitialLoading) {
+                                    interstitialLoading = true
+                                    loadCalendarInterstitial(adActivity) {
+                                        interstitialAd = it
+                                        interstitialLoading = false
+                                    }
+                                }
+                            }
                         }
-                        override fun onAdFailedToShowFullScreenContent(error: AdError) {
-                            loadCalendarInterstitial(adActivity) { interstitialAd = it }
+                        readyAd.show(adActivity)
+                    } else if (!interstitialLoading) {
+                        interstitialLoading = true
+                        loadCalendarInterstitial(adActivity) {
+                            interstitialAd = it
+                            interstitialLoading = false
                         }
                     }
-                    readyAd.show(adActivity)
-                } else if (adActivity != null && interstitialAd == null) {
-                    loadCalendarInterstitial(adActivity) { interstitialAd = it }
                 }
+                delay(1_000L)
             }
         }
     }
