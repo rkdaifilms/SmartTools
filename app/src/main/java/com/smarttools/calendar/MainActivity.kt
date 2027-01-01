@@ -796,7 +796,7 @@ fun SmartToolsApp(
                     )
                     1 -> FeatureScreenFrame { CalendarScreen(appLanguage, selectedCountryCode, selectedTimeZoneId) }
                     2 -> FeatureScreenFrame { CalculatorScreen(appLanguage) }
-                    3 -> ClockScreen(onSpeak, appLanguage, selectedCountryCode, selectedTimeZoneId, onTimeZoneChange = { zone ->
+                    3 -> ClockScreen(onSpeak, appLanguage, selectedCountryCode, selectedTimeZoneId, adsReady = adsReady, onTimeZoneChange = { zone ->
                         selectedTimeZoneId = zone
                         context.getSharedPreferences("smarttools_settings", android.content.Context.MODE_PRIVATE)
                             .edit().putString("selected_timezone", zone).apply()
@@ -2368,7 +2368,7 @@ private fun CalculatorScreen(appLanguage: String) {
 }
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selectedCountryCode: String, selectedTimeZoneId: String, onTimeZoneChange: (String) -> Unit) {
+private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selectedCountryCode: String, selectedTimeZoneId: String, adsReady: Boolean, onTimeZoneChange: (String) -> Unit) {
     val clockLocale = remember(appLanguage, selectedCountryCode) {
         runCatching { Locale.Builder().setLocale(Locale.forLanguageTag(appLanguage)).setRegion(selectedCountryCode).build() }
             .getOrDefault(Locale.forLanguageTag(appLanguage))
@@ -2885,6 +2885,11 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
                                     val activity = context as? Activity
                                     if (activity == null) {
                                         wallpaperActionStatus = appText("wallpaper_open_failed", appLanguage)
+                                    } else if (!adsReady) {
+                                        // Do not send a rewarded-ad request unless UMP has
+                                        // allowed requests and the Mobile Ads SDK is initialized.
+                                        // Wallpaper setup remains available without an ad.
+                                        openWallpaperSetup()
                                     } else {
                                         RewardedAd.load(
                                             activity,
