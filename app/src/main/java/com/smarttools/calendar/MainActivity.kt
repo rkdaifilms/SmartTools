@@ -463,7 +463,7 @@ class MainActivity : ComponentActivity() {
             runOnUiThread {
                 adsInitialized = true
                 Log.i("CalendarAds", "Google Mobile Ads SDK initialization completed; ad requests enabled")
-                loadAppOpenAdForLaunch()
+                // Keep app launch unobstructed: show the small reserved banner first.
             }
         }
     }
@@ -529,7 +529,7 @@ fun SmartToolsApp(
     // Count foreground use only; background time is excluded.
     // First interstitial is due after 1 minute, then every 5 minutes.
     var foregroundUseMs by remember { mutableLongStateOf(0L) }
-    var nextInterstitialDueAt by remember { mutableLongStateOf(60_000L) }
+    var nextInterstitialDueAt by remember { mutableLongStateOf(30_000L) }
     val adActivity = context as? Activity
     val lifecycleOwner = LocalLifecycleOwner.current
     LaunchedEffect(adActivity, adsReady) {
