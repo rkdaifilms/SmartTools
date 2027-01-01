@@ -539,6 +539,15 @@ fun SmartToolsApp(
     // First interstitial is due after 30 seconds, then every 5 minutes.
     var foregroundUseMs by remember { mutableLongStateOf(0L) }
     var nextInterstitialDueAt by remember { mutableLongStateOf(30_000L) }
+    var previousTab by remember { mutableIntStateOf(tab) }
+    var homeTransitionPending by remember { mutableStateOf(false) }
+    LaunchedEffect(tab) {
+        val returnedHomeFromFeature = previousTab != 0 && tab == 0
+        previousTab = tab
+        // Interstitials are eligible only at a natural feature-to-home transition.
+        // Never pop one while the user is idle on Home or actively using a tool.
+        homeTransitionPending = returnedHomeFromFeature && foregroundUseMs >= nextInterstitialDueAt
+    }
     val adActivity = context as? Activity
     val lifecycleOwner = LocalLifecycleOwner.current
     LaunchedEffect(adActivity, adsReady) {
@@ -559,7 +568,8 @@ fun SmartToolsApp(
                 foregroundUseMs += (now - lastTick).coerceAtLeast(0L)
                 lastTick = now
                 // Defer the interstitial until Home; never cover an active feature.
-                if (tab == 0 && foregroundUseMs >= nextInterstitialDueAt) {
+                if (tab == 0 && homeTransitionPending && foregroundUseMs >= nextInterstitialDueAt) {
+                    homeTransitionPending = false
                     val readyAd = interstitialAd
                     if (readyAd != null) {
                         interstitialAd = null
@@ -717,7 +727,11 @@ fun SmartToolsApp(
                     // Scaffold includes this height in its insets, keeping all
                     // feature controls clear of the ad.
                     if (adsReady) {
+                        // Keep a fixed, visibly separated banner slot; do not crowd
+                        // the app's custom navigation controls or scrolling content.
+                        Divider(color = Color(0xFF34435F), thickness = 1.dp)
                         CalendarWatchBannerAd()
+                        Spacer(Modifier.height(8.dp))
                     }
                     if (tab == 0) {
                         val dockLabels = if (appLanguage == "hi")
