@@ -2866,7 +2866,7 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
                                                         }
                                                         override fun onAdFailedToShowFullScreenContent(error: AdError) {
                                                             Log.e("CalendarAds", "Wallpaper rewarded ad failed to show: ${error.message}")
-                                                            wallpaperActionStatus = appText("wallpaper_open_failed", appLanguage)
+                                                            openWallpaperSetup()
                                                         }
                                                     }
                                                     ad.show(activity) {
@@ -2876,7 +2876,7 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
                                                 }
                                                 override fun onAdFailedToLoad(error: LoadAdError) {
                                                     Log.e("CalendarAds", "Wallpaper rewarded ad failed: code=${error.code}, domain=${error.domain}, message=${error.message}")
-                                                    wallpaperActionStatus = if (appLanguage == "hi") "अभी Rewarded विज्ञापन उपलब्ध नहीं है। कृपया बाद में फिर कोशिश करें।" else "Rewarded ad is not available right now. Please try again later."
+                                                    openWallpaperSetup()
                                                 }
                                             }
                                         )
