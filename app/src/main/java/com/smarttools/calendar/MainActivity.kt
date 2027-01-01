@@ -614,38 +614,45 @@ fun SmartToolsApp(
         Scaffold(
             containerColor = Ink,
             bottomBar = {
-                if (tab == 0) {
-                    val dockLabels = if (appLanguage == "hi")
-                        listOf("कैलेंडर", "कैलकुलेटर", "कम्पास", "अनुवादक", "मुद्रा")
-                    else listOf("Calendar", "Calculator", "Compass", "Translator", "Currency")
-                    val dockIcons = listOf(Icons.Default.CalendarMonth, Icons.Default.Calculate, Icons.Default.Explore, Icons.Default.Translate, Icons.Default.CurrencyExchange)
-                    val dockActions = listOf(
-                        { navigateToTab(1) },
-                        { navigateToTab(2) },
-                        { toolsSelection = 0; navigateToTab(4) },
-                        { toolsSelection = 2; navigateToTab(4) },
-                        { toolsSelection = 1; navigateToTab(4) }
-                    )
-                    NavigationBar(
-                        containerColor = Color(0xFF170D12),
-                        contentColor = Color(0xFFFFD27A),
-                        tonalElevation = 12.dp
-                    ) {
-                        dockLabels.forEachIndexed { index, label ->
-                            NavigationBarItem(
-                                selected = false,
-                                onClick = dockActions[index],
-                                icon = { Icon(dockIcons[index], contentDescription = label, modifier = Modifier.size(27.dp)) },
-                                label = { Text(label, maxLines = 1, fontSize = 10.sp, fontWeight = FontWeight.Bold) },
-                                alwaysShowLabel = true,
-                                colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = Color(0xFFFFE5A3),
-                                    selectedTextColor = Color(0xFFFFE5A3),
-                                    unselectedIconColor = Color(0xFFD7B77B),
-                                    unselectedTextColor = Color(0xFFD7B77B),
-                                    indicatorColor = Color(0xFF4B291F)
+                Column {
+                    // Keep the adaptive banner in its own reserved area above the
+                    // navigation dock so it can never overlap or cover a feature button.
+                    if (tab == 0 && adsReady) {
+                        CalendarWatchBannerAd()
+                    }
+                    if (tab == 0) {
+                        val dockLabels = if (appLanguage == "hi")
+                            listOf("कैलेंडर", "कैलकुलेटर", "कम्पास", "अनुवादक", "मुद्रा")
+                        else listOf("Calendar", "Calculator", "Compass", "Translator", "Currency")
+                        val dockIcons = listOf(Icons.Default.CalendarMonth, Icons.Default.Calculate, Icons.Default.Explore, Icons.Default.Translate, Icons.Default.CurrencyExchange)
+                        val dockActions = listOf(
+                            { navigateToTab(1) },
+                            { navigateToTab(2) },
+                            { toolsSelection = 0; navigateToTab(4) },
+                            { toolsSelection = 2; navigateToTab(4) },
+                            { toolsSelection = 1; navigateToTab(4) }
+                        )
+                        NavigationBar(
+                            containerColor = Color(0xFF170D12),
+                            contentColor = Color(0xFFFFD27A),
+                            tonalElevation = 12.dp
+                        ) {
+                            dockLabels.forEachIndexed { index, label ->
+                                NavigationBarItem(
+                                    selected = false,
+                                    onClick = dockActions[index],
+                                    icon = { Icon(dockIcons[index], contentDescription = label, modifier = Modifier.size(27.dp)) },
+                                    label = { Text(label, maxLines = 1, fontSize = 10.sp, fontWeight = FontWeight.Bold) },
+                                    alwaysShowLabel = true,
+                                    colors = NavigationBarItemDefaults.colors(
+                                        selectedIconColor = Color(0xFFFFE5A3),
+                                        selectedTextColor = Color(0xFFFFE5A3),
+                                        unselectedIconColor = Color(0xFFD7B77B),
+                                        unselectedTextColor = Color(0xFFD7B77B),
+                                        indicatorColor = Color(0xFF4B291F)
+                                    )
                                 )
-                            )
+                            }
                         }
                     }
                 }
