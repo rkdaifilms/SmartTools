@@ -74,6 +74,7 @@ dependencies {
     implementation("com.google.mlkit:translate:17.0.3")
     // Google Mobile Ads SDK 25.4 preserves the existing minSdk 23 compatibility.
     implementation("com.google.android.gms:play-services-ads:25.4.0")
+    implementation("com.google.android.ump:user-messaging-platform:4.0.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
     testImplementation("junit:junit:4.13.2")
 }
