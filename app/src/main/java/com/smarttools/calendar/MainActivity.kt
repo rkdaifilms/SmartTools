@@ -67,6 +67,9 @@ import com.google.android.gms.ads.MobileAds
 import com.google.android.gms.ads.AdError
 import com.google.android.gms.ads.interstitial.InterstitialAd
 import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback
+import com.google.android.ump.ConsentInformation
+import com.google.android.ump.ConsentRequestParameters
+import com.google.android.ump.UserMessagingPlatform
 import androidx.compose.foundation.border
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -382,6 +385,8 @@ internal fun appText(key: String, language: String): String {
 class MainActivity : ComponentActivity() {
     private var speaker: TextToSpeech? = null
     private var adsInitialized by mutableStateOf(false)
+    private var privacyOptionsRequired by mutableStateOf(false)
+    private var adsInitializationStarted = false
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Apply the saved app locale before the first Compose frame so every
@@ -390,21 +395,52 @@ class MainActivity : ComponentActivity() {
             .getString("app_language", "en") ?: "en"
         Locale.setDefault(Locale.forLanguageTag(savedLanguage))
         speaker = TextToSpeech(this) { }
-        // Initialize Google Mobile Ads away from the UI thread.
-        CoroutineScope(Dispatchers.IO).launch {
-            MobileAds.initialize(this@MainActivity) {
-                runOnUiThread { adsInitialized = true }
-            }
-        }
         setContent {
-            SmartToolsApp(adsReady = adsInitialized, onSpeak = { spokenText ->
+            SmartToolsApp(
+                adsReady = adsInitialized,
+                privacyOptionsRequired = privacyOptionsRequired,
+                onShowPrivacyOptions = {
+                    UserMessagingPlatform.showPrivacyOptionsForm(this@MainActivity) { }
+                },
+                onSpeak = { spokenText ->
                 val selectedLanguage = getSharedPreferences("smarttools_settings", MODE_PRIVATE)
                     .getString("app_language", "en") ?: "en"
                 speaker?.setLanguage(Locale.forLanguageTag(selectedLanguage))
                 speaker?.speak(spokenText, TextToSpeech.QUEUE_FLUSH, null, "smarttools-clock")
             })
         }
+        // Refresh consent at every launch. Ads are requested only when UMP allows it.
+        val consentInformation = UserMessagingPlatform.getConsentInformation(this)
+        consentInformation.requestConsentInfoUpdate(
+            this,
+            ConsentRequestParameters.Builder().build(),
+            {
+                UserMessagingPlatform.loadAndShowConsentFormIfRequired(this) {
+                    privacyOptionsRequired =
+                        consentInformation.privacyOptionsRequirementStatus ==
+                            ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED
+                    if (consentInformation.canRequestAds()) initializeAdsAfterConsent()
+                }
+            },
+            { _ ->
+                privacyOptionsRequired =
+                    consentInformation.privacyOptionsRequirementStatus ==
+                        ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED
+                if (consentInformation.canRequestAds()) initializeAdsAfterConsent()
+            }
+        )
     }
+
+    private fun initializeAdsAfterConsent() {
+        if (adsInitializationStarted) return
+        adsInitializationStarted = true
+        CoroutineScope(Dispatchers.IO).launch {
+            MobileAds.initialize(this@MainActivity) {
+                runOnUiThread { adsInitialized = true }
+            }
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         ensureHourlyChimeScheduled(this)
@@ -418,7 +454,12 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun SmartToolsApp(adsReady: Boolean, onSpeak: (String) -> Unit) {
+fun SmartToolsApp(
+    adsReady: Boolean,
+    privacyOptionsRequired: Boolean,
+    onShowPrivacyOptions: () -> Unit,
+    onSpeak: (String) -> Unit
+) {
     val context = LocalContext.current
     val navigationPrefs = remember {
         context.getSharedPreferences("smarttools_navigation", android.content.Context.MODE_PRIVATE)
@@ -699,6 +740,8 @@ fun SmartToolsApp(adsReady: Boolean, onSpeak: (String) -> Unit) {
                     context.getSharedPreferences("smarttools_settings", android.content.Context.MODE_PRIVATE)
                         .edit().putFloat("font_scale", scale).apply()
                 },
+                privacyOptionsRequired = privacyOptionsRequired,
+                onShowPrivacyOptions = onShowPrivacyOptions,
                 onDismiss = { settingsOpen = false }
             )
         }
@@ -899,6 +942,8 @@ private fun SettingsDialog(
     fontScale: Float,
     onLanguageChange: (String) -> Unit,
     onFontScaleChange: (Float) -> Unit,
+    privacyOptionsRequired: Boolean,
+    onShowPrivacyOptions: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val settingsContext = LocalContext.current
@@ -1323,6 +1368,14 @@ private fun SettingsDialog(
                         else -> "• Location is used for direction and distance when you use Direction Finder.\\n• Photos, saved places, reminders and calculator history are stored locally on this phone.\\n• Currency rates, online place search and holiday data need internet access.\\n• You can review or change app permissions in Android settings."
                     }
                     Text(privacyCopy, color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                    if (privacyOptionsRequired) {
+                        OutlinedButton(
+                            onClick = onShowPrivacyOptions,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(if (language == "hi") "विज्ञापन गोपनीयता विकल्प" else "Ad privacy options")
+                        }
+                    }
                     OutlinedButton(
                         onClick = {
                             val intent = Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
