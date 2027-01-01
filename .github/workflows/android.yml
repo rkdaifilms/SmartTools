@@ -51,38 +51,35 @@ jobs:
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
-            mkdir -p "$RUNNER_TEMP/smarttools-signing"
-            echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/smarttools-signing/upload-key.jks"
-            chmod 600 "$RUNNER_TEMP/smarttools-signing/upload-key.jks"
-            {
-              echo "ANDROID_UPLOAD_KEYSTORE_PATH=$RUNNER_TEMP/smarttools-signing/upload-key.jks"
-              echo "ANDROID_UPLOAD_STORE_PASSWORD=$STORE_PASSWORD"
-              echo "ANDROID_UPLOAD_KEY_ALIAS=$KEY_ALIAS"
-              echo "ANDROID_UPLOAD_KEY_PASSWORD=$KEY_PASSWORD"
-            } >> "$GITHUB_ENV"
-            echo "has_signing=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "has_signing=false" >> "$GITHUB_OUTPUT"
-            echo "No protected upload key configured; release AAB will remain unsigned."
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$STORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "::error::One or more existing Android upload-key secrets are missing."
+            exit 1
           fi
+          mkdir -p "$RUNNER_TEMP/smarttools-signing"
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/smarttools-signing/upload-key.jks"
+          chmod 600 "$RUNNER_TEMP/smarttools-signing/upload-key.jks"
+          keytool -list -keystore "$RUNNER_TEMP/smarttools-signing/upload-key.jks" -storepass "$STORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null
+          {
+            echo "ANDROID_UPLOAD_KEYSTORE_PATH=$RUNNER_TEMP/smarttools-signing/upload-key.jks"
+            echo "ANDROID_UPLOAD_STORE_PASSWORD=$STORE_PASSWORD"
+            echo "ANDROID_UPLOAD_KEY_ALIAS=$KEY_ALIAS"
+            echo "ANDROID_UPLOAD_KEY_PASSWORD=$KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
+          echo "has_signing=true" >> "$GITHUB_OUTPUT"
       - name: Build release Android App Bundle
         run: gradle --no-daemon :app:bundleRelease
       - name: Build release APK
         run: gradle --no-daemon :app:assembleRelease
+      - name: Verify release signatures
+        run: |
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)"
+          "$APKSIGNER" verify --verbose app/build/outputs/apk/release/app-release.apk
+          jarsigner -verify app/build/outputs/bundle/release/app-release.aab
       - name: Upload signed release App Bundle
         if: steps.signing.outputs.has_signing == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: SmartTools-release-aab-signed
-          path: app/build/outputs/bundle/release/app-release.aab
-          if-no-files-found: error
-          retention-days: 14
-      - name: Upload unsigned release App Bundle
-        if: steps.signing.outputs.has_signing != 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: SmartTools-release-aab-unsigned
           path: app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
           retention-days: 14
@@ -94,11 +91,4 @@ jobs:
           path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 14
-      - name: Upload unsigned release APK
-        if: steps.signing.outputs.has_signing != 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: Calendar-Watch-Translator-release-apk-unsigned
-          path: app/build/outputs/apk/release/app-release.apk
-          if-no-files-found: error
-          retention-days: 14
+
