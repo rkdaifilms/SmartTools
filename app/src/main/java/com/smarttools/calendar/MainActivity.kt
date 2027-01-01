@@ -79,6 +79,7 @@ import java.time.YearMonth
 import java.time.format.TextStyle
 import java.util.Locale
 import java.util.Currency
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
