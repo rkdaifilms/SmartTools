@@ -68,6 +68,8 @@ jobs:
           fi
       - name: Build release Android App Bundle
         run: gradle --no-daemon :app:bundleRelease
+      - name: Build release APK
+        run: gradle --no-daemon :app:assembleRelease
       - name: Upload signed release App Bundle
         if: steps.signing.outputs.has_signing == 'true'
         uses: actions/upload-artifact@v4
@@ -82,5 +84,21 @@ jobs:
         with:
           name: SmartTools-release-aab-unsigned
           path: app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload signed release APK
+        if: steps.signing.outputs.has_signing == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Calendar-Watch-Translator-release-apk-signed
+          path: app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload unsigned release APK
+        if: steps.signing.outputs.has_signing != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Calendar-Watch-Translator-release-apk-unsigned
+          path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 14
