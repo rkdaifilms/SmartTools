@@ -469,8 +469,15 @@ fun SmartToolsApp(
         mutableIntStateOf(navigationPrefs.getInt("last_tab", 0).coerceIn(0, 4))
     }
     var interstitialAd by remember { mutableStateOf<InterstitialAd?>(null) }
-    var homeReturnCount by rememberSaveable { mutableIntStateOf(0) }
-    var lastInterstitialAt by rememberSaveable { mutableLongStateOf(0L) }
+    val adFrequencyPrefs = remember {
+        context.getSharedPreferences("calendar_watch_ad_frequency", android.content.Context.MODE_PRIVATE)
+    }
+    var homeReturnCount by rememberSaveable {
+        mutableIntStateOf(adFrequencyPrefs.getInt("home_return_count", 0).coerceAtLeast(0))
+    }
+    var lastInterstitialAt by rememberSaveable {
+        mutableLongStateOf(adFrequencyPrefs.getLong("last_interstitial_at", 0L).coerceAtLeast(0L))
+    }
     var previousTab by remember { mutableIntStateOf(tab) }
     val adActivity = context as? Activity
     LaunchedEffect(adActivity, adsReady) {
@@ -480,14 +487,24 @@ fun SmartToolsApp(
         val returnedToHome = previousTab != 0 && tab == 0
         previousTab = tab
         if (returnedToHome) {
-            homeReturnCount += 1
+            val nextReturnCount = homeReturnCount + 1
+            homeReturnCount = nextReturnCount
+            adFrequencyPrefs.edit().putInt("home_return_count", nextReturnCount).apply()
+
             val now = System.currentTimeMillis()
-            if (homeReturnCount >= 5 && now - lastInterstitialAt >= 10 * 60 * 1000L) {
+            val minimumInterstitialGapMs = 5 * 60 * 1000L
+            // Full-screen ads are considered only after a feature session ends,
+            // never while a feature screen is active.
+            if (nextReturnCount >= 3 && now - lastInterstitialAt >= minimumInterstitialGapMs) {
                 val readyAd = interstitialAd
                 if (readyAd != null && adActivity != null) {
                     interstitialAd = null
                     homeReturnCount = 0
                     lastInterstitialAt = now
+                    adFrequencyPrefs.edit()
+                        .putInt("home_return_count", 0)
+                        .putLong("last_interstitial_at", now)
+                        .apply()
                     readyAd.fullScreenContentCallback = object : FullScreenContentCallback() {
                         override fun onAdDismissedFullScreenContent() {
                             loadCalendarInterstitial(adActivity) { interstitialAd = it }
