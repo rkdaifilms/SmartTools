@@ -529,7 +529,7 @@ fun SmartToolsApp(
     var interstitialAd by remember { mutableStateOf<InterstitialAd?>(null) }
     var interstitialLoading by remember { mutableStateOf(false) }
     // Count foreground use only; background time is excluded.
-    // First interstitial is due after 1 minute, then every 5 minutes.
+    // First interstitial is due after 30 seconds, then every 5 minutes.
     var foregroundUseMs by remember { mutableLongStateOf(0L) }
     var nextInterstitialDueAt by remember { mutableLongStateOf(30_000L) }
     val adActivity = context as? Activity
