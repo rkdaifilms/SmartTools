@@ -1605,7 +1605,6 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
         onDispose { calendarPreferences.unregisterOnSharedPreferenceChangeListener(listener) }
     }
     var calendarSystemMenu by remember { mutableStateOf(false) }
-    var showCalendarDetails by rememberSaveable { mutableStateOf(true) }
     var countries by remember {
         mutableStateOf(Locale.getISOCountries().mapNotNull { code ->
             val name = Locale("", code).getDisplayCountry(calendarLocale)
@@ -1672,8 +1671,10 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
     }
     val showAlternateDates = calendarPreferences.getBoolean("calendar_show_alternate", true)
     val showHolidayMarkers = calendarPreferences.getBoolean("calendar_show_holiday_markers", true)
-    // Keep the primary month calendar unmistakably separate from the holiday list.
-    Text(
+    // FeatureScreenFrame is a Box, so keep all calendar sections in one vertical root Column.
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Main month calendar is first; the holiday list is always shown beneath it.
+        Text(
         if (appLanguage == "hi") "मुख्य कैलेंडर" else if (appLanguage == "ne") "मुख्य पात्रो" else "MAIN CALENDAR",
         modifier = Modifier.fillMaxWidth().padding(start = 4.dp, top = 8.dp, bottom = 4.dp),
         color = Accent,
@@ -1922,46 +1923,32 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
         fontSize = 14.sp,
         fontWeight = FontWeight.ExtraBold
     )
-    TextButton(
-        onClick = { showCalendarDetails = !showCalendarDetails },
-        modifier = Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
-    ) {
-        Icon(
-            if (showCalendarDetails) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-            contentDescription = null,
-            tint = Accent
-        )
-        Spacer(Modifier.width(6.dp))
-        Text(calendarStatusText("festivals", appLanguage), color = Accent, modifier = Modifier.weight(1f))
-    }
-    if (showCalendarDetails) {
-        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 280.dp)
-                    .verticalScroll(rememberScrollState())
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                if (festivalItems.isEmpty()) {
-                    Text(calendarStatusText("none", appLanguage), color = Muted, fontSize = 12.sp)
-                } else {
-                    festivalItems.forEach { (date, name, _) ->
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text(date.format(java.time.format.DateTimeFormatter.ofPattern("dd MMM")), color = Accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(62.dp))
-                            Text(name, color = Color.White, fontSize = 13.sp)
-                        }
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(max = 360.dp)
+                .verticalScroll(rememberScrollState())
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(calendarStatusText("festivals", appLanguage), color = Accent, fontWeight = FontWeight.Bold)
+            if (festivalItems.isEmpty()) {
+                Text(calendarStatusText("none", appLanguage), color = Muted, fontSize = 12.sp)
+            } else {
+                festivalItems.forEach { (date, name, _) ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(date.format(java.time.format.DateTimeFormatter.ofPattern("dd MMM")), color = Accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(62.dp))
+                        Text(name, color = Color.White, fontSize = 13.sp)
                     }
                 }
             }
         }
     }
     Spacer(Modifier.height(8.dp))
-    CalendarReminderCard(selectedDate, appLanguage, selectedTimeZoneId)
-    BirthdayEventsCard(appLanguage)
-
+        CalendarReminderCard(selectedDate, appLanguage, selectedTimeZoneId)
+        BirthdayEventsCard(appLanguage)
+    }
 }
 
 @Composable
