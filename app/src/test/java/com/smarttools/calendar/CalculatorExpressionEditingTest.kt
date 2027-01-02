@@ -11,7 +11,7 @@ class CalculatorExpressionEditingTest {
         val middle = TextFieldValue("1234", selection = TextRange(2))
         assertEquals("12+34", insertCalculatorText(middle, "+").text)
         val selected = TextFieldValue("1234", selection = TextRange(1, 3))
-        assertEquals("14", insertCalculatorText(selected, "x").text)
+        assertEquals("1x4", insertCalculatorText(selected, "x").text)
     }
 
     @Test fun backspaceDeletesAtCursorOrSelectedRange() {
