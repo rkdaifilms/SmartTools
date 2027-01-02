@@ -2427,6 +2427,7 @@ private fun CalculatorScreen(appLanguage: String) {
                     singleLine = false,
                     textStyle = smartInputTextStyle.copy(fontSize = 20.sp),
                     colors = smartInputColors(),
+                    cursorBrush = androidx.compose.ui.graphics.SolidColor(Accent),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.None)
                 )
                 Text(
@@ -3310,6 +3311,8 @@ private fun TranslatorCard(language: String, compact: Boolean = false) {
 
     fun speakTranslated(text: String, languageCode: String) {
         if (text.isBlank()) return
+        // Replace any speech still playing before speaking the newest translation.
+        runCatching { tts.stop() }
         if (!ttsReady.value) {
             status = "आवाज़ सेवा अभी तैयार नहीं है। कुछ देर बाद फिर सुनें।"
             error = true
@@ -3434,14 +3437,18 @@ private fun TranslatorCard(language: String, compact: Boolean = false) {
     // phrase does not have to create a new translator and start model setup.
     LaunchedEffect(sourceCode, targetCode) {
         if (sourceCode != targetCode) {
-            runCatching {
-                val pairKey = "$sourceCode>$targetCode"
-                val translator = translatorPool.getOrPut(pairKey) {
-                    Translation.getClient(
-                        TranslatorOptions.Builder().setSourceLanguage(sourceCode).setTargetLanguage(targetCode).build()
-                    )
+            // Warm both conversation directions; B -> A must not wait for its
+            // first model preparation while A -> B is already warm.
+            listOf(sourceCode to targetCode, targetCode to sourceCode).forEach { (from, to) ->
+                runCatching {
+                    val pairKey = "$from>$to"
+                    val translator = translatorPool.getOrPut(pairKey) {
+                        Translation.getClient(
+                            TranslatorOptions.Builder().setSourceLanguage(from).setTargetLanguage(to).build()
+                        )
+                    }
+                    translator.downloadModelIfNeeded()
                 }
-                translator.downloadModelIfNeeded()
             }
         }
     }
@@ -3505,6 +3512,11 @@ private fun TranslatorCard(language: String, compact: Boolean = false) {
         pendingSpeechIntent = null
     }
     fun startVoiceInput(side: String) {
+        // Stop stale speech and invalidate in-flight translation before listening.
+        runCatching { tts.stop() }
+        requestSequence += 1
+        busy = false
+        immediateSpeechText = null
         activeSide = side
         speechSourceCode = sourceCode
         speechTargetCode = targetCode
