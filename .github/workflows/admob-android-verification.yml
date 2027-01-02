@@ -57,7 +57,8 @@ jobs:
             sudo usermod -aG kvm "$USER" || true
             echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
             sudo udevadm control --reload-rules
-            sudo udevadm trigger --name-match=kvm
+            sudo udevadm trigger --name-match=kvm || true
+            sudo chmod 0666 /dev/kvm || true
           fi
           if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then
             echo 'KVM is available; emulator will use hardware acceleration.'
@@ -75,7 +76,7 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_2
-          emulator-boot-timeout: 600
+          emulator-boot-timeout: 300
           emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -wipe-data
           disable-animations: true
           disable-linux-hw-accel: auto
