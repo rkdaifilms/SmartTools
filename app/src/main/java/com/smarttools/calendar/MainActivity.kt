@@ -47,6 +47,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.TextRange
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.ImeAction
+import android.widget.Toast
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -89,6 +95,7 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.TextStyle
 import java.util.Locale
+import java.util.LinkedHashMap
 import java.util.Currency
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -2266,8 +2273,7 @@ private fun CalendarScreen(appLanguage: String, selectedCountryCode: String, sel
 
 @Composable
 private fun CalculatorScreen(appLanguage: String) {
-    var expression by remember { mutableStateOf("") }
-    var result by remember { mutableStateOf("0") }
+    var expression by remember { mutableStateOf(TextFieldValue("")) }
     var useRadians by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val prefs = remember(context) {
@@ -2279,6 +2285,9 @@ private fun CalculatorScreen(appLanguage: String) {
             addAll(CalculatorHistoryCodec.decode(prefs.getString("history", "") ?: ""))
         }
     }
+    val liveResult = remember(expression.text, useRadians) {
+        calculatorLiveResult(expression.text, useRadians)
+    }
     fun saveHistory() {
         prefs.edit().putString("history", CalculatorHistoryCodec.encode(history)).apply()
     }
@@ -2288,28 +2297,33 @@ private fun CalculatorScreen(appLanguage: String) {
             prefs.edit().putString("memory", value.toString()).apply()
         }
     }
+    fun insertAtCursor(value: String) {
+        expression = insertCalculatorText(expression, value)
+    }
     fun calculate() {
-        val entered = expression.trim()
+        val entered = expression.text.trim()
         if (entered.isEmpty()) return
-        runCatching {
-            val normalized = entered.replace('−', '-').replace("√", "sqrt")
-            ExpressionEvaluator(normalized, useRadians).evaluate()
-        }.onSuccess { answer ->
-            val formatted = if (answer == answer.toLong().toDouble()) answer.toLong().toString() else answer.toString()
-            result = formatted
-            history.add(0, entered to formatted)
-            while (history.size > 100) history.removeAt(history.lastIndex)
-            saveHistory()
-        }.onFailure {
-            result = "Invalid expression"
+        val answer = calculatorLiveResult(entered, useRadians)
+        if (answer == null) {
+            Toast.makeText(context, "अधूरा या गलत expression", Toast.LENGTH_SHORT).show()
+            return
         }
+        history.add(0, entered to answer)
+        while (history.size > 100) history.removeAt(history.lastIndex)
+        saveHistory()
+    }
+    fun copyText(label: String, value: String) {
+        if (value.isBlank()) return
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        clipboard.setPrimaryClip(ClipData.newPlainText(label, value))
+        Toast.makeText(context, "Copied", Toast.LENGTH_SHORT).show()
     }
     val keys = listOf(
         "sin", "cos", "tan", "÷",
         "7", "8", "9", "×",
         "4", "5", "6", "−",
         "1", "2", "3", "+",
-        "C", "⌫", "0", ".", 
+        "C", "⌫", "0", ".",
         "(", ")", "√", "^",
         "asin", "acos", "atan", "!",
         "log", "ln", "pi", "e",
@@ -2320,13 +2334,71 @@ private fun CalculatorScreen(appLanguage: String) {
         Text(appText("calculator", appLanguage), color = Accent, fontSize = 18.sp, fontWeight = FontWeight.Bold)
         Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(24.dp)) {
             Column(Modifier.padding(16.dp)) {
-                Column(
-                    Modifier.fillMaxWidth().heightIn(min = 36.dp, max = 132.dp)
-                        .verticalScroll(rememberScrollState())
-                ) {
-                    Text(expression.ifBlank { " " }, color = Muted, fontSize = 20.sp)
+                if (history.isNotEmpty()) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(appText("history", appLanguage), color = Accent, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        TextButton(onClick = {
+                            copyText("Calculator tape", history.joinToString("\n") { "${it.first} = ${it.second}" })
+                        }) { Icon(Icons.Default.ContentCopy, null); Text("Copy tape") }
+                        TextButton(onClick = { history.clear(); saveHistory() }) {
+                            Text(appText("clear", appLanguage), color = Muted)
+                        }
+                    }
+                    Column(
+                        Modifier.fillMaxWidth().heightIn(max = 142.dp).verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        history.forEach { (input, output) ->
+                            Column(
+                                Modifier.fillMaxWidth().clickable {
+                                    expression = TextFieldValue(input, selection = TextRange(input.length))
+                                },
+                                verticalArrangement = Arrangement.spacedBy(1.dp)
+                            ) {
+                                Text(input, color = Muted, fontSize = 12.sp, softWrap = true)
+                                Text("= $output", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Divider(color = Color(0xFF52627D))
+                    Spacer(Modifier.height(8.dp))
                 }
-                Text(result, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold, maxLines = 2, softWrap = true)
+                Text("Expression", color = Muted, fontSize = 12.sp)
+                OutlinedTextField(
+                    value = expression,
+                    onValueChange = { expression = it },
+                    readOnly = true,
+                    modifier = Modifier.fillMaxWidth().inputDepth(),
+                    minLines = 1,
+                    maxLines = 3,
+                    singleLine = false,
+                    textStyle = smartInputTextStyle.copy(fontSize = 20.sp),
+                    colors = smartInputColors(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.None)
+                )
+                Text(
+                    liveResult ?: if (expression.text.isBlank()) "0" else "…",
+                    color = Color.White,
+                    fontSize = 28.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 2,
+                    softWrap = true
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                    TextButton(
+                        onClick = {
+                            val value = liveResult ?: return@TextButton
+                            copyText("Calculator expression and result", "${expression.text} = $value")
+                        },
+                        enabled = expression.text.isNotBlank() && liveResult != null
+                    ) { Icon(Icons.Default.ContentCopy, null); Text("Copy") }
+                    TextButton(
+                        onClick = { copyText("Calculator expression", expression.text) },
+                        enabled = expression.text.isNotBlank()
+                    ) { Text("Expression") }
+                    Spacer(Modifier.weight(1f))
+                }
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                     listOf("MC", "MR", "M+", "M−").forEach { key ->
@@ -2334,9 +2406,9 @@ private fun CalculatorScreen(appLanguage: String) {
                             onClick = {
                                 when (key) {
                                     "MC" -> saveMemory(0.0)
-                                    "MR" -> expression += memory.toString()
-                                    "M+" -> runCatching { saveMemory(memory + ExpressionEvaluator(expression.replace('−', '-').replace("√", "sqrt"), useRadians).evaluate()) }
-                                    "M−" -> runCatching { saveMemory(memory - ExpressionEvaluator(expression.replace('−', '-').replace("√", "sqrt"), useRadians).evaluate()) }
+                                    "MR" -> insertAtCursor(memory.toString())
+                                    "M+" -> liveResult?.toDoubleOrNull()?.let { saveMemory(memory + it) }
+                                    "M−" -> liveResult?.toDoubleOrNull()?.let { saveMemory(memory - it) }
                                 }
                             },
                             modifier = Modifier.weight(1f),
@@ -2351,45 +2423,26 @@ private fun CalculatorScreen(appLanguage: String) {
                 keys.chunked(4).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         row.forEach { key ->
-                            Button(onClick = {
-                                when (key) {
-                                    "C" -> { expression = ""; result = "0" }
-                                    "⌫" -> { expression = expression.dropLast(1); result = "0" }
-                                    "=" -> calculate()
-                                    "√", "sin", "cos", "tan", "asin", "acos", "atan", "log", "ln", "abs", "exp", "sinh", "cosh", "tanh" -> expression += if (key == "√") "sqrt(" else "$key("
-                                    else -> expression += key
-                                }
-                            }, modifier = Modifier.weight(1f).height(48.dp), contentPadding = PaddingValues(0.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = if (key in listOf("=", "C")) Accent else Color(0xFF293854))) {
+                            Button(
+                                onClick = {
+                                    when (key) {
+                                        "C" -> expression = TextFieldValue("")
+                                        "⌫" -> expression = deleteCalculatorText(expression)
+                                        "=" -> calculate()
+                                        "√", "sin", "cos", "tan", "asin", "acos", "atan", "log", "ln", "abs", "exp", "sinh", "cosh", "tanh" ->
+                                            insertAtCursor(if (key == "√") "sqrt(" else "$key(")
+                                        else -> insertAtCursor(key)
+                                    }
+                                },
+                                modifier = Modifier.weight(1f).height(48.dp),
+                                contentPadding = PaddingValues(0.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = if (key in listOf("=", "C")) Accent else Color(0xFF293854))
+                            ) {
                                 Text(key, color = if (key in listOf("=", "C")) Ink else Color.White, fontSize = 14.sp)
                             }
                         }
                     }
                     Spacer(Modifier.height(6.dp))
-                }
-            }
-        }
-        if (history.isNotEmpty()) {
-            Spacer(Modifier.height(12.dp))
-            Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
-                Column(
-                    Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState())
-                        .padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(appText("history", appLanguage), color = Accent, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                        TextButton(onClick = { history.clear(); saveHistory() }) { Text(appText("clear", appLanguage), color = Muted) }
-                    }
-                    history.forEach { (input, output) ->
-                        Column(
-                            Modifier.fillMaxWidth().clickable { expression = input; result = output },
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            Text(input, color = Muted, fontSize = 13.sp, softWrap = true)
-                            Text("= $output", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, softWrap = true)
-                        }
-                    }
                 }
             }
         }
@@ -3182,11 +3235,14 @@ private fun TranslatorCard(language: String, compact: Boolean = false) {
     val context = LocalContext.current
     val ttsReady = remember { mutableStateOf(false) }
     val tts = remember(context) { TextToSpeech(context) { ttsReady.value = it == TextToSpeech.SUCCESS } }
-    val activeTranslator = remember { mutableStateOf<Translator?>(null) }
-    DisposableEffect(tts, activeTranslator) {
+    val translatorPool = remember { mutableMapOf<String, Translator>() }
+    val translationCache = remember { LinkedHashMap<String, String>(128, 0.75f, true) }
+    var requestSequence by remember { mutableIntStateOf(0) }
+    var immediateSpeechText by remember { mutableStateOf<String?>(null) }
+    DisposableEffect(tts, translatorPool) {
         onDispose {
-            activeTranslator.value?.let { runCatching { it.close() } }
-            activeTranslator.value = null
+            translatorPool.values.forEach { translator -> runCatching { translator.close() } }
+            translatorPool.clear()
             runCatching { tts.stop() }
             runCatching { tts.shutdown() }
         }
@@ -3229,43 +3285,59 @@ private fun TranslatorCard(language: String, compact: Boolean = false) {
     }
 
     fun translateTurn(text: String, from: String, to: String, onResult: (String) -> Unit) {
-        if (text.isBlank()) {
+        val phrase = text.trim()
+        if (phrase.isBlank()) {
             status = "पहले बोलें या टेक्स्ट लिखें।"
             error = true
             return
         }
+        val requestId = ++requestSequence
         if (from == to) {
-            onResult(text)
+            onResult(phrase)
             status = "दोनों भाषाएँ एक जैसी हैं।"
+            error = false
+            busy = false
+            return
+        }
+        val cacheKey = "$from>$to:$phrase"
+        translationCache[cacheKey]?.let { cached ->
+            onResult(cached)
+            busy = false
+            status = "अनुवाद तैयार · कैश से"
             error = false
             return
         }
         busy = true
         error = false
-        status = "Language model तैयार हो रहा है…"
-        activeTranslator.value?.let { runCatching { it.close() } }
+        status = "अनुवाद तैयार हो रहा है…"
+        val pairKey = "$from>$to"
         val translator = try {
-            val options = TranslatorOptions.Builder().setSourceLanguage(from).setTargetLanguage(to).build()
-            Translation.getClient(options).also { activeTranslator.value = it }
+            translatorPool.getOrPut(pairKey) {
+                Translation.getClient(
+                    TranslatorOptions.Builder().setSourceLanguage(from).setTargetLanguage(to).build()
+                )
+            }
         } catch (_: Exception) {
-            busy = false
-            error = true
-            status = "अनुवाद सेवा शुरू नहीं हो पाई। भाषा चुनकर फिर कोशिश करें।"
+            if (requestId == requestSequence) {
+                busy = false
+                error = true
+                status = "अनुवाद सेवा शुरू नहीं हो पाई। भाषा चुनकर फिर कोशिश करें।"
+            }
             return
-        }
-        fun releaseTranslator() {
-            if (activeTranslator.value === translator) activeTranslator.value = null
-            runCatching { translator.close() }
         }
         try {
             translator.downloadModelIfNeeded()
                 .addOnSuccessListener {
-                    if (activeTranslator.value !== translator) return@addOnSuccessListener
-                    status = "अनुवाद हो रहा है…"
+                    if (requestId != requestSequence) return@addOnSuccessListener
                     try {
-                        translator.translate(text)
+                        translator.translate(phrase)
                             .addOnSuccessListener { output ->
-                                if (activeTranslator.value !== translator) return@addOnSuccessListener
+                                if (requestId != requestSequence) return@addOnSuccessListener
+                                translationCache[cacheKey] = output
+                                while (translationCache.size > 120) {
+                                    val oldest = translationCache.entries.iterator()
+                                    if (oldest.hasNext()) { oldest.next(); oldest.remove() } else break
+                                }
                                 try {
                                     onResult(output)
                                     status = "अनुवाद पूरा हुआ · इस डिवाइस पर प्रोसेस किया गया।"
@@ -3275,38 +3347,70 @@ private fun TranslatorCard(language: String, compact: Boolean = false) {
                                     error = true
                                 } finally {
                                     busy = false
-                                    releaseTranslator()
                                 }
                             }
                             .addOnFailureListener {
-                                if (activeTranslator.value !== translator) return@addOnFailureListener
+                                if (requestId != requestSequence) return@addOnFailureListener
                                 status = "अनुवाद नहीं हो पाया। टेक्स्ट और भाषा जाँचकर फिर कोशिश करें।"
                                 error = true
                                 busy = false
-                                releaseTranslator()
                             }
                     } catch (_: Exception) {
-                        if (activeTranslator.value === translator) {
+                        if (requestId == requestSequence) {
                             status = "अनुवाद शुरू नहीं हो पाया। दोबारा कोशिश करें।"
                             error = true
                             busy = false
-                            releaseTranslator()
                         }
                     }
                 }
                 .addOnFailureListener {
-                    if (activeTranslator.value !== translator) return@addOnFailureListener
+                    if (requestId != requestSequence) return@addOnFailureListener
                     status = "भाषा मॉडल डाउनलोड नहीं हुआ। इंटरनेट कनेक्शन जाँचें और फिर कोशिश करें।"
                     error = true
                     busy = false
-                    releaseTranslator()
                 }
         } catch (_: Exception) {
-            status = "अनुवाद शुरू नहीं हो पाया। दोबारा कोशिश करें।"
-            error = true
-            busy = false
-            releaseTranslator()
+            if (requestId == requestSequence) {
+                status = "अनुवाद शुरू नहीं हो पाया। दोबारा कोशिश करें।"
+                error = true
+                busy = false
+            }
         }
+    }
+
+    // Warm the currently selected language pair so the first spoken or typed
+    // phrase does not have to create a new translator and start model setup.
+    LaunchedEffect(sourceCode, targetCode) {
+        if (sourceCode != targetCode) {
+            runCatching {
+                val pairKey = "$sourceCode>$targetCode"
+                val translator = translatorPool.getOrPut(pairKey) {
+                    Translation.getClient(
+                        TranslatorOptions.Builder().setSourceLanguage(sourceCode).setTargetLanguage(targetCode).build()
+                    )
+                }
+                translator.downloadModelIfNeeded()
+            }
+        }
+    }
+
+    // Translate after a short pause; changing the text restarts this effect.
+    // Results from older requests are ignored by translateTurn's request token.
+    LaunchedEffect(sourceText, sourceCode, targetCode) {
+        if (immediateSpeechText == sourceText) {
+            immediateSpeechText = null
+            return@LaunchedEffect
+        }
+        immediateSpeechText = null
+        val phrase = sourceText.trim()
+        if (phrase.isBlank()) {
+            sourceOutput = ""
+            return@LaunchedEffect
+        }
+        delay(300)
+        val outputLanguage = targetCode
+        sourceOutputLanguage = outputLanguage
+        translateTurn(phrase, sourceCode, outputLanguage) { sourceOutput = it }
     }
 
     var pendingSpeechIntent by remember { mutableStateOf<Intent?>(null) }
@@ -3315,6 +3419,7 @@ private fun TranslatorCard(language: String, compact: Boolean = false) {
         val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.trim()
         if (result.resultCode == Activity.RESULT_OK && !spoken.isNullOrBlank()) {
             if (activeSide == "A") {
+                immediateSpeechText = spoken
                 sourceText = spoken
                 translateTurn(spoken, speechSourceCode, speechTargetCode) { translated ->
                     sourceOutput = translated
@@ -3420,7 +3525,7 @@ private fun TranslatorCard(language: String, compact: Boolean = false) {
                     },
                     onSpeak = { speakTranslated(sourceOutput, sourceOutputLanguage) },
                     onCopy = { copyTranslation(sourceOutput) },
-                    enabled = !busy && !listening,
+                    enabled = !listening,
                     uiLanguage = language
                 )
                 Icon(Icons.Default.South, contentDescription = appText("translation_direction", language), tint = Accent, modifier = Modifier.align(Alignment.CenterHorizontally))
@@ -3438,7 +3543,7 @@ private fun TranslatorCard(language: String, compact: Boolean = false) {
                     },
                     onSpeak = { speakTranslated(targetOutput, targetOutputLanguage) },
                     onCopy = { copyTranslation(targetOutput) },
-                    enabled = !busy && !listening,
+                    enabled = !listening,
                     uiLanguage = language
                 )
             } else {
