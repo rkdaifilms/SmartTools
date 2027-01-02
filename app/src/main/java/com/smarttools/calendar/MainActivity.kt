@@ -65,6 +65,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.viewinterop.AndroidView
+import com.google.android.gms.ads.AdListener
 import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.AdSize
 import com.google.android.gms.ads.AdView
@@ -455,6 +456,12 @@ class MainActivity : ComponentActivity() {
                 else Log.w("CalendarAds", "Ads not initialized after consent update failure")
             }
         )
+        // UMP may already have valid consent cached from a previous launch.
+        // Google recommends checking immediately after requestConsentInfoUpdate()
+        // as well as after the current-session consent form callback.
+        val canRequestImmediately = consentInformation.canRequestAds()
+        Log.i("CalendarAds", "Immediate post-update consent check; canRequestAds=$canRequestImmediately")
+        if (canRequestImmediately) initializeAdsAfterConsent()
     }
 
     private fun initializeAdsAfterConsent() {
@@ -532,6 +539,15 @@ fun SmartToolsApp(
     // First interstitial is due after 30 seconds, then every 5 minutes.
     var foregroundUseMs by remember { mutableLongStateOf(0L) }
     var nextInterstitialDueAt by remember { mutableLongStateOf(30_000L) }
+    var previousTab by remember { mutableIntStateOf(tab) }
+    var homeTransitionPending by remember { mutableStateOf(false) }
+    LaunchedEffect(tab) {
+        val returnedHomeFromFeature = previousTab != 0 && tab == 0
+        previousTab = tab
+        // Interstitials are eligible only at a natural feature-to-home transition.
+        // Never pop one while the user is idle on Home or actively using a tool.
+        homeTransitionPending = returnedHomeFromFeature && foregroundUseMs >= nextInterstitialDueAt
+    }
     val adActivity = context as? Activity
     val lifecycleOwner = LocalLifecycleOwner.current
     LaunchedEffect(adActivity, adsReady) {
@@ -552,7 +568,8 @@ fun SmartToolsApp(
                 foregroundUseMs += (now - lastTick).coerceAtLeast(0L)
                 lastTick = now
                 // Defer the interstitial until Home; never cover an active feature.
-                if (tab == 0 && foregroundUseMs >= nextInterstitialDueAt) {
+                if (tab == 0 && homeTransitionPending && foregroundUseMs >= nextInterstitialDueAt) {
+                    homeTransitionPending = false
                     val readyAd = interstitialAd
                     if (readyAd != null) {
                         interstitialAd = null
@@ -710,7 +727,11 @@ fun SmartToolsApp(
                     // Scaffold includes this height in its insets, keeping all
                     // feature controls clear of the ad.
                     if (adsReady) {
+                        // Keep a fixed, visibly separated banner slot; do not crowd
+                        // the app's custom navigation controls or scrolling content.
+                        Divider(color = Color(0xFF34435F), thickness = 1.dp)
                         CalendarWatchBannerAd()
+                        Spacer(Modifier.height(8.dp))
                     }
                     if (tab == 0) {
                         val dockLabels = if (appLanguage == "hi")
@@ -789,7 +810,7 @@ fun SmartToolsApp(
                     )
                     1 -> FeatureScreenFrame { CalendarScreen(appLanguage, selectedCountryCode, selectedTimeZoneId) }
                     2 -> FeatureScreenFrame { CalculatorScreen(appLanguage) }
-                    3 -> ClockScreen(onSpeak, appLanguage, selectedCountryCode, selectedTimeZoneId, onTimeZoneChange = { zone ->
+                    3 -> ClockScreen(onSpeak, appLanguage, selectedCountryCode, selectedTimeZoneId, adsReady = adsReady, onTimeZoneChange = { zone ->
                         selectedTimeZoneId = zone
                         context.getSharedPreferences("smarttools_settings", android.content.Context.MODE_PRIVATE)
                             .edit().putString("selected_timezone", zone).apply()
@@ -967,7 +988,7 @@ private fun CalendarWatchBannerAd() {
             }
         },
         onRelease = {
-            it.adListener = null
+            it.adListener = object : AdListener() {}
             it.destroy()
         }
     )
@@ -1095,7 +1116,7 @@ private fun SettingsDialog(
     val reminderStore = remember(settingsContext) { CalendarReminderStore(settingsContext) }
     var reminderCount by remember { mutableIntStateOf(reminderStore.getAll().size) }
     var clearRemindersDialog by remember { mutableStateOf(false) }
-    var privacyExpanded by remember { mutableStateOf(false) }
+    var privacyExpanded by remember { mutableStateOf(true) }
     var aboutExpanded by remember { mutableStateOf(false) }
     // Show every ISO country with its flag and the language selected for that country.
     // Language names are always displayed in English, never in native scripts.
@@ -1480,7 +1501,7 @@ private fun SettingsDialog(
                 ) {
                     Icon(Icons.Default.Security, contentDescription = null, tint = Accent)
                     Spacer(Modifier.width(10.dp))
-                    Text(appText("privacy", language), color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    Text(if (language == "hi") "गोपनीयता नीति (Privacy Policy)" else if (language == "ne") "गोपनीयता नीति (Privacy Policy)" else "Privacy Policy", color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                     Icon(if (privacyExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, contentDescription = null, tint = Muted)
                 }
                 if (privacyExpanded) {
@@ -1493,6 +1514,31 @@ private fun SettingsDialog(
                         else -> "• Location is used for direction and distance when you use Direction Finder.\\n• Photos, saved places, reminders and calculator history are stored locally on this phone.\\n• Currency rates, online place search and holiday data need internet access.\\n• You can review or change app permissions in Android settings."
                     }
                     Text(privacyCopy, color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                    val advertisingCopy = when (language) {
+                        "hi" -> "विज्ञापन और डेटा: इस ऐप में Google Mobile Ads (AdMob) के बैनर, इंटरस्टिशियल और रिवॉर्डेड विज्ञापन इस्तेमाल होते हैं। विज्ञापन दिखाने और धोखाधड़ी रोकने के लिए Google आपके डिवाइस/ऐप से जुड़ी जानकारी, विज्ञापन पहचानकर्ता, IP पता और विज्ञापन अनुरोध/डायग्नोस्टिक्स प्रोसेस कर सकता है। जहाँ कानून के अनुसार ज़रूरी हो, विज्ञापन अनुरोध से पहले Google का सहमति संदेश दिखाया जाता है। आप उपलब्ध होने पर नीचे ‘विज्ञापन गोपनीयता विकल्प’ से अपनी पसंद बदल सकते हैं। विज्ञापन की उपलब्धता, प्रकार और आवृत्ति Google AdMob की मंज़ूरी, सहमति, नेटवर्क और विज्ञापन इन्वेंटरी पर निर्भर करती है; विज्ञापन दिखने की गारंटी नहीं है।"
+                        "ne" -> "विज्ञापन र डेटा: यस एपमा Google Mobile Ads (AdMob) का ब्यानर, इन्टरस्टिसियल र रिवार्डेड विज्ञापन प्रयोग हुन्छन्। विज्ञापन देखाउन र दुरुपयोग रोक्न Google ले डिभाइस/एपसम्बन्धी जानकारी, विज्ञापन पहिचानकर्ता, IP ठेगाना तथा विज्ञापन अनुरोध/डायग्नोस्टिक्स प्रशोधन गर्न सक्छ। कानुनले आवश्यक पारेमा विज्ञापन अनुरोधअघि Google को सहमति सन्देश देखाइन्छ। उपलब्ध हुँदा ‘विज्ञापन गोपनीयता विकल्प’ बाट आफ्नो छनोट बदल्न सक्नुहुन्छ। विज्ञापन देखिने/नदेखिने कुरा Google AdMob को स्थिति, सहमति, नेटवर्क र उपलब्ध विज्ञापनमा निर्भर हुन्छ।"
+                        else -> "Advertising and data: This app uses Google Mobile Ads (AdMob) for banner, interstitial and rewarded ads. To deliver ads and prevent fraud, Google may process device/app information, the advertising ID, IP address, and ad request/diagnostic data. Where required by law, Google's consent message is presented before ad requests. When available, you can change your choices using Ad privacy options below. Ad availability, format and frequency depend on AdMob account/app status, consent, network connectivity and available inventory; an ad display is not guaranteed."
+                    }
+                    Text(advertisingCopy, color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                    val privacyContactCopy = when (language) {
+                        "hi" -> "ऐप डेवलपर: RKD AI Films\\nगोपनीयता संपर्क: rkdaifilms@gmail.com"
+                        "ne" -> "एप विकासकर्ता: RKD AI Films\\nगोपनीयता सम्पर्क: rkdaifilms@gmail.com"
+                        else -> "App developer: RKD AI Films\\nPrivacy contact: rkdaifilms@gmail.com"
+                    }
+                    Text(privacyContactCopy, color = Color.White, fontSize = 12.sp, lineHeight = 18.sp)
+                    OutlinedButton(
+                        onClick = {
+                            val policyUri = Uri.parse("https://github.com/rkdaifilms/SmartTools/blob/fix/ump-immediate-consent-check/PRIVACY_POLICY.md")
+                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, policyUri)) }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(when (language) {
+                            "hi" -> "पूरी गोपनीयता नीति पढ़ें"
+                            "ne" -> "पूरा गोपनीयता नीति पढ्नुहोस्"
+                            else -> "Read full Privacy Policy"
+                        })
+                    }
                     if (privacyOptionsRequired) {
                         OutlinedButton(
                             onClick = onShowPrivacyOptions,
@@ -2355,7 +2401,7 @@ private fun CalculatorScreen(appLanguage: String) {
 }
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selectedCountryCode: String, selectedTimeZoneId: String, onTimeZoneChange: (String) -> Unit) {
+private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selectedCountryCode: String, selectedTimeZoneId: String, adsReady: Boolean, onTimeZoneChange: (String) -> Unit) {
     val clockLocale = remember(appLanguage, selectedCountryCode) {
         runCatching { Locale.Builder().setLocale(Locale.forLanguageTag(appLanguage)).setRegion(selectedCountryCode).build() }
             .getOrDefault(Locale.forLanguageTag(appLanguage))
@@ -2872,6 +2918,11 @@ private fun ClockScreen(onSpeak: (String) -> Unit, appLanguage: String, selected
                                     val activity = context as? Activity
                                     if (activity == null) {
                                         wallpaperActionStatus = appText("wallpaper_open_failed", appLanguage)
+                                    } else if (!adsReady) {
+                                        // Do not send a rewarded-ad request unless UMP has
+                                        // allowed requests and the Mobile Ads SDK is initialized.
+                                        // Wallpaper setup remains available without an ad.
+                                        openWallpaperSetup()
                                     } else {
                                         RewardedAd.load(
                                             activity,
