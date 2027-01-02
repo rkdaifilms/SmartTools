@@ -118,10 +118,25 @@ import io.github.sanamhub.nepdate.NepaliDate
 import io.github.sanamhub.nepdate.Lang
 import io.github.sanamhub.nepdate.patro.Patro
 
-private const val CALENDAR_BANNER_AD_UNIT_ID = "ca-app-pub-4754305181729175/1707441980"
-private const val CALENDAR_INTERSTITIAL_AD_UNIT_ID = "ca-app-pub-4754305181729175/6216844273"
-private const val WATCH_WALLPAPER_REWARDED_AD_UNIT_ID = "ca-app-pub-4754305181729175/8041750190"
-private const val CALENDAR_APP_OPEN_AD_UNIT_ID = "ca-app-pub-4754305181729175/9710055086"
+// Debug builds must use Google's official test ad units. Release builds use
+// only the owner's production units. The AdMob APPLICATION_ID in the manifest
+// remains the real app ID in both variants.
+private val USE_TEST_ADS = BuildConfig.DEBUG
+
+private const val TEST_BANNER_AD_UNIT_ID = "ca-app-pub-3940256099942544/6300978111"
+private const val TEST_INTERSTITIAL_AD_UNIT_ID = "ca-app-pub-3940256099942544/1033173712"
+private const val TEST_REWARDED_AD_UNIT_ID = "ca-app-pub-3940256099942544/5224354917"
+private const val TEST_APP_OPEN_AD_UNIT_ID = "ca-app-pub-3940256099942544/9257395921"
+
+private const val LIVE_BANNER_AD_UNIT_ID = "ca-app-pub-4754305181729175/1707441980"
+private const val LIVE_INTERSTITIAL_AD_UNIT_ID = "ca-app-pub-4754305181729175/6216844273"
+private const val LIVE_REWARDED_AD_UNIT_ID = "ca-app-pub-4754305181729175/8041750190"
+private const val LIVE_APP_OPEN_AD_UNIT_ID = "ca-app-pub-4754305181729175/9710055086"
+
+private val CALENDAR_BANNER_AD_UNIT_ID = if (USE_TEST_ADS) TEST_BANNER_AD_UNIT_ID else LIVE_BANNER_AD_UNIT_ID
+private val CALENDAR_INTERSTITIAL_AD_UNIT_ID = if (USE_TEST_ADS) TEST_INTERSTITIAL_AD_UNIT_ID else LIVE_INTERSTITIAL_AD_UNIT_ID
+private val WATCH_WALLPAPER_REWARDED_AD_UNIT_ID = if (USE_TEST_ADS) TEST_REWARDED_AD_UNIT_ID else LIVE_REWARDED_AD_UNIT_ID
+private val CALENDAR_APP_OPEN_AD_UNIT_ID = if (USE_TEST_ADS) TEST_APP_OPEN_AD_UNIT_ID else LIVE_APP_OPEN_AD_UNIT_ID
 
 private fun loadCalendarInterstitial(activity: Activity, onLoaded: (InterstitialAd?) -> Unit) {
     InterstitialAd.load(
@@ -478,7 +493,7 @@ class MainActivity : ComponentActivity() {
     private fun initializeAdsAfterConsent() {
         if (adsInitializationStarted) return
         adsInitializationStarted = true
-        Log.i("CalendarAds", "Initializing Google Mobile Ads SDK")
+        Log.i("CalendarAds", "Initializing Google Mobile Ads SDK; USE_TEST_ADS=$USE_TEST_ADS")
         MobileAds.initialize(this@MainActivity) {
             runOnUiThread {
                 adsInitialized = true
@@ -538,7 +553,7 @@ class MainActivity : ComponentActivity() {
                 loadAppOpenAdForLaunch()
             }
             override fun onAdFailedToShowFullScreenContent(error: AdError) {
-                Log.e("CalendarAds", "App open ad failed to show: ${error.message}")
+                Log.e("CalendarAds", "App open ad failed to show: code=${error.code}, domain=${error.domain}, message=${error.message}")
                 isShowingAppOpenAd = false
                 loadAppOpenAdForLaunch()
             }
@@ -556,7 +571,9 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
-        hasEnteredBackground = true
+        // Do not treat the initial UMP consent form / other pre-ad startup
+        // activity transitions as a user background return.
+        if (adsInitialized) hasEnteredBackground = true
         super.onStop()
     }
 
