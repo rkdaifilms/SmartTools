@@ -4,6 +4,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 
 /** Inserts keypad text at the current selection/cursor without moving other text. */
+// Shared by the calculator UI and unit tests.
 internal fun insertCalculatorText(value: TextFieldValue, insertion: String): TextFieldValue {
     val start = minOf(value.selection.start, value.selection.end).coerceIn(0, value.text.length)
     val end = maxOf(value.selection.start, value.selection.end).coerceIn(start, value.text.length)
