@@ -1,90 +1,101 @@
-# SmartTools Privacy Policy (Draft)
+# Calendar Watch & Translator — Privacy Policy
 
-**Last updated: 30 December 2026**
+**Last updated: 2 January 2027**
 
-> **Publication checklist:** This document is a draft based on the SmartTools source code reviewed on 30 December 2026. Before publishing the app, the developer must replace the contact placeholder below, verify every statement against the final release build and the actual third-party SDK/service terms, and publish this policy at a stable public URL. This draft is not legal advice.
+## 1. Who operates the app
 
-## 1. Who operates SmartTools
+Calendar Watch & Translator is maintained by **RKD AI Films**.
 
-SmartTools is maintained by **[Developer / legal entity name]**.
+Privacy contact: **rkdaifilms@gmail.com**.
 
-Privacy contact: **[Add an official, monitored privacy contact email or postal address before release]**.
-
-The privacy-policy contact should be a channel the developer is authorized to publish and can regularly monitor. A personal phone number does not need to be placed in this policy by default. Google Play Console's developer-account and store-listing contact fields are separate; complete those fields according to the account type and Google's current verification requirements.
+The app does not currently require users to create an account.
 
 ## 2. Information stored on your device
 
-SmartTools does not require an account to use its current features. The app stores feature settings and information you choose to enter or select on your device, including:
+The app stores information needed for its features on your device, which may include app language, selected country, calendar/time-zone/display preferences, clock preferences, calculator memory and history, saved places and destination details, reminder titles and times, birthday names and dates, and a clock photo you choose.
 
-- App language, country, time-zone, display and clock preferences.
-- Calculator memory and calculation history.
-- Saved places and destination details.
-- Reminder titles and scheduled dates/times.
-- Birthday names and dates you choose to save.
-- The clock photo you select, plus its display settings.
+These feature items are stored in app-private preferences or files in the reviewed implementation. The Android manifest sets `allowBackup=false`. Clearing app data or uninstalling the app can remove locally stored information.
 
-The reviewed implementation stores these items in app-private preferences or app-private files. The Android manifest currently sets `allowBackup=false`. Uninstalling the app or clearing its app data can remove locally stored information. Do not use the app to store information you do not want available to someone with access to your unlocked device.
+## 3. Location and place search
 
-## 3. Location
+If you grant location permission and use Direction Finder, the app reads your device location to calculate direction and straight-line distance to a selected destination. You can deny or revoke location permission in Android settings; direction and distance may then be unavailable.
 
-If you grant location permission and use Direction Finder, SmartTools reads the device's location to calculate direction and straight-line distance to a selected destination. Location updates are stopped when tracking is disabled or the feature is no longer active.
+When you search for a place, the search text and selected language are sent to OpenStreetMap Nominatim. The reviewed place-search request does not send your GPS coordinates. If you choose to open a route in Google Maps, the external map link can include your current coordinates (if available) and the selected destination. Google Maps is a separate service governed by Google's terms and privacy policy.
 
-The app's place-search request sends the place-search text and selected language to the OpenStreetMap Nominatim service; the reviewed request does not include the device's GPS coordinates. If you choose **Open route in map**, SmartTools opens an external Google Maps URL that can include your current coordinates (if available) and the selected destination. Google Maps is a separate service governed by Google's terms and privacy policy.
+## 4. Advertising and Google Mobile Ads
 
-You can deny or revoke location permission in Android settings. Direction and distance features may then be unavailable.
+The app integrates Google Mobile Ads (AdMob) for banner, interstitial, rewarded and app-open advertising. Rewarded ads may be offered with optional clock wallpaper functionality. The app does not guarantee that an ad will always be available or shown.
 
-## 4. Online services
+Google's published Android SDK disclosure says the Google Mobile Ads SDK may automatically collect and share:
+- IP address, which may be used to estimate a device's general location;
+- app and ad interactions, such as app launches, taps and video views;
+- diagnostic information about app and SDK performance; and
+- device or account identifiers, which may include Android advertising ID and App Set ID.
 
-Some features connect to third-party services when you use them:
+Google says this SDK data is encrypted in transit using TLS. The exact data processed can depend on SDK version, device settings, consent choices and enabled features. Google processes this information for advertising, analytics and fraud prevention under its own terms and policies. See [Google's Mobile Ads SDK data disclosure](https://developers.google.com/admob/android/privacy/play-data-disclosure).
 
-- **OpenStreetMap Nominatim**: searches for a place using the search text and language. The service provider may receive normal connection information such as your IP address.
-- **Nager.Date**: retrieves public-holiday country lists and holiday data for the selected country and year.
-- **ExchangeRate-API (open.er-api.com)**: retrieves currency rates for the selected base currency. The app caches rate data for up to 24 hours.
-- **Google Maps**: opened only when you choose to open a route. The map link may contain the origin and destination coordinates described above.
-- **Google ML Kit Translation**: translation models may be downloaded when needed. Once the required model is available, the reviewed translation feature performs text translation on the device.
-- **Android speech recognition and text-to-speech services**: speech recognition is launched through the device's Android speech-recognition service. Audio and recognition results may be handled according to the speech provider selected on your device. Text-to-speech uses the device's configured engine.
+The app integrates Google's User Messaging Platform (UMP). At app launch it refreshes consent information and displays a Google consent message when one is required. The app requests ads only when UMP reports that ads may be requested. Where Google requires a privacy-options entry point, the app provides an **Ad privacy options** control in Settings. Its visibility depends on the UMP requirement for the user's region and consent state.
 
-These services are operated by their respective providers, not by SmartTools. Their handling of connection data or information they receive is governed by their own policies and terms. Online features may not work when internet access is unavailable.
+### Ad placement and user protections
 
-## 5. Microphone and photos
+- Banner ads are placed in a reserved area separate from app navigation and feature controls.
+- Interstitial ads are intended for a natural return-to-home transition, not while a user is actively entering data.
+- Rewarded ads are optional and associated with the clock wallpaper action. If an ad is unavailable or fails, the wallpaper action remains available without requiring an ad view.
+- App-open ads are cached for a later return to the foreground; the first cold launch is not intended to be interrupted by an app-open ad.
+- Ads are not presented as app controls. Users are never asked or rewarded to click ads.
 
-Microphone permission is used when you choose speech input in the translator. SmartTools launches the Android speech-recognition interface; the speech provider's handling of audio is outside SmartTools' control.
+The developer must comply with Google Publisher Policies, AdMob policies and applicable privacy/consent rules. Do not click your own ads, encourage clicks, buy or generate artificial traffic, or place ads where accidental clicks are likely. Rewarded ads may provide only a clearly disclosed optional in-app benefit supported by the rewarded-ad format.
 
-You choose a photo through Android's photo picker or gallery flow for the clock face. The selected image is copied into SmartTools' app-private storage for the clock wallpaper. The reviewed code does not upload that photo to a SmartTools server.
+Ad serving may be limited or disabled because of account/app status, policy review, consent, network connectivity, traffic quality or available ad inventory. The app cannot guarantee ad delivery or earnings. The developer must keep the app's target-audience and child-directed settings accurate in AdMob and Google Play Console.
 
-## 6. Sharing, advertising and analytics
+## 5. Other online services
 
-**Advertising status in the reviewed source:** The current SmartTools Android source does not include the Google Mobile Ads (AdMob) SDK, the User Messaging Platform (UMP) SDK, ad-unit configuration, or banner/interstitial ad requests. Therefore, this reviewed version does not display AdMob ads and does not send ad requests through those SDKs. Earlier draft wording that described active AdMob/UMP integration and test banner ads was inaccurate and has been corrected.
+Some features contact third-party services when you use them:
 
-No separate SmartTools analytics SDK or user-account system is included in the reviewed source. SmartTools does not sell personal information through its own app implementation. Third-party services that the user chooses to access are described in Section 4 and may process connection information under their own terms and privacy policies.
+- **OpenStreetMap Nominatim** for online place searches using the search text and language.
+- **Nager.Date** for country lists and public-holiday information.
+- **ExchangeRate-API (open.er-api.com)** for currency rates; the app caches rate data for up to 24 hours.
+- **Google Maps** when you choose to open a route.
+- **Google ML Kit Translation** to obtain translation models. After a required model is downloaded, supported translation can run on-device.
+- **Android speech recognition and text-to-speech services** when you choose speech input or spoken output. Audio and recognition handling may depend on the speech provider configured on your device.
 
-If advertising SDKs are added in a future version, the developer must review the SDK data disclosures, consent requirements, app target-audience declaration, and Google Play policies, then update this policy and the app's Data safety disclosures before releasing that version. This policy must not be treated as a description of advertising behavior until that integration is actually present in the released app.
+These services are operated by their respective providers. They may receive connection information such as your IP address and process information under their own privacy policies and terms. Online features may not work without an internet connection.
 
-## 7. Data retention and deletion
+## 6. Microphone and photos
 
-Information saved by the app remains in the app's private storage until you delete it in the app (where a delete option is provided), clear SmartTools' app data, or uninstall SmartTools. Third-party providers may retain information under their own policies. SmartTools cannot delete data held by those providers on your behalf.
+Microphone access is used when you choose speech input in the translator. The app launches Android's speech-recognition interface; the speech provider may process audio and recognition results under its own terms.
 
-## 8. Children's privacy
+You select a clock photo through Android's photo picker or gallery flow. The selected image is copied into the app's private storage for the clock display/live wallpaper. The reviewed app code does not upload that selected photo to a server operated by RKD AI Films. This does not cover separate sharing actions you initiate through another app.
 
-The developer must accurately declare SmartTools' target audience in Google Play. If the app is directed to, or made available to, children, the developer must comply with applicable child-privacy and Families requirements. No advertising or child-directed data practice should be introduced without a separate policy and compliance review.
+## 7. Data sharing, retention and deletion
 
-## 9. Security
+The app does not currently provide an RKD AI Films-operated account service or user profile. Feature data described in section 2 remains in app-private storage until you delete it using an available in-app control, clear the app's data, or uninstall the app.
 
-The reviewed implementation stores app data in app-private local storage and uses HTTPS endpoints for the listed online services. No method of electronic storage or transmission is completely secure. Keep your device protected and install app updates from trusted sources.
+Information handled by Google Mobile Ads, UMP or other third-party providers is transmitted to and processed by those providers as required to deliver their services. Their retention and deletion practices are governed by their own policies. The developer cannot directly delete provider-held data on your behalf.
 
-## 10. Your choices
+The developer does not sell personal information through an in-app sale feature. This does not mean third-party SDKs or service providers do not collect or process data as described in this policy.
 
-You can:
-- Deny or revoke location and microphone permissions in Android settings.
-- Choose whether to use online place search, currency conversion, holiday lookup, speech input, or external map navigation.
-- Delete saved items using the app's available controls, or clear the app's data/uninstall it to remove local app data.
+## 8. Permissions and your choices
+
+You can deny or revoke location and microphone permissions in Android settings, review app permissions from Settings, use **Ad privacy options** when UMP indicates that the entry point is required, and choose whether to use online place search, currency conversion, holiday lookup, speech input or external map navigation. You can delete locally saved items using available app controls, or clear app data/uninstall the app to remove local app data.
+
+Some features will not work fully if the relevant permission or internet connection is unavailable.
+
+## 9. Children's privacy and audience
+
+The developer must set the app's target audience accurately in Google Play Console and comply with applicable child-privacy, Families, consent and advertising requirements. Advertising configuration and data practices must match the actual audience declaration and applicable Google policies.
+
+## 10. Security
+
+The app stores feature data in app-private local storage and uses HTTPS endpoints for the listed online services. Google states that Google Mobile Ads SDK data is encrypted in transit using TLS. No electronic storage or transmission method is completely secure. Keep your device protected and install updates from trusted sources.
 
 ## 11. Changes to this policy
 
-This policy must be updated when the app's data practices, SDKs, permissions, or third-party services change. The latest version should be available at the public policy URL shown in the app and in the Google Play listing.
+This policy will be updated when the app's data practices, SDKs, permissions, advertising configuration or third-party services change. The latest version should be available at the public privacy-policy URL shown in the app and Google Play listing.
 
 ## 12. Contact
 
 For privacy questions or requests, contact:
 
-**[Add the same official, monitored privacy contact email or postal address listed in Section 1 before release]**
+**RKD AI Films**  
+**rkdaifilms@gmail.com**
