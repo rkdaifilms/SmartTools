@@ -2427,7 +2427,6 @@ private fun CalculatorScreen(appLanguage: String) {
                     singleLine = false,
                     textStyle = smartInputTextStyle.copy(fontSize = 20.sp),
                     colors = smartInputColors(),
-                    cursorBrush = androidx.compose.ui.graphics.SolidColor(Accent),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.None)
                 )
                 Text(
