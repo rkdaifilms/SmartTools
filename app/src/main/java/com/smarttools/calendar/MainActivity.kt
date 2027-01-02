@@ -118,10 +118,25 @@ import io.github.sanamhub.nepdate.NepaliDate
 import io.github.sanamhub.nepdate.Lang
 import io.github.sanamhub.nepdate.patro.Patro
 
-private const val CALENDAR_BANNER_AD_UNIT_ID = "ca-app-pub-4754305181729175/1707441980"
-private const val CALENDAR_INTERSTITIAL_AD_UNIT_ID = "ca-app-pub-4754305181729175/6216844273"
-private const val WATCH_WALLPAPER_REWARDED_AD_UNIT_ID = "ca-app-pub-4754305181729175/8041750190"
-private const val CALENDAR_APP_OPEN_AD_UNIT_ID = "ca-app-pub-4754305181729175/9710055086"
+// Debug builds must use Google's official test ad units. Release builds use
+// only the owner's production units. The AdMob APPLICATION_ID in the manifest
+// remains the real app ID in both variants.
+private val USE_TEST_ADS = BuildConfig.DEBUG
+
+private const val TEST_BANNER_AD_UNIT_ID = "ca-app-pub-3940256099942544/9214589741" // anchored adaptive banner
+private const val TEST_INTERSTITIAL_AD_UNIT_ID = "ca-app-pub-3940256099942544/1033173712"
+private const val TEST_REWARDED_AD_UNIT_ID = "ca-app-pub-3940256099942544/5224354917"
+private const val TEST_APP_OPEN_AD_UNIT_ID = "ca-app-pub-3940256099942544/9257395921"
+
+private const val LIVE_BANNER_AD_UNIT_ID = "ca-app-pub-4754305181729175/1707441980"
+private const val LIVE_INTERSTITIAL_AD_UNIT_ID = "ca-app-pub-4754305181729175/6216844273"
+private const val LIVE_REWARDED_AD_UNIT_ID = "ca-app-pub-4754305181729175/8041750190"
+private const val LIVE_APP_OPEN_AD_UNIT_ID = "ca-app-pub-4754305181729175/9710055086"
+
+private val CALENDAR_BANNER_AD_UNIT_ID = if (USE_TEST_ADS) TEST_BANNER_AD_UNIT_ID else LIVE_BANNER_AD_UNIT_ID
+private val CALENDAR_INTERSTITIAL_AD_UNIT_ID = if (USE_TEST_ADS) TEST_INTERSTITIAL_AD_UNIT_ID else LIVE_INTERSTITIAL_AD_UNIT_ID
+private val WATCH_WALLPAPER_REWARDED_AD_UNIT_ID = if (USE_TEST_ADS) TEST_REWARDED_AD_UNIT_ID else LIVE_REWARDED_AD_UNIT_ID
+private val CALENDAR_APP_OPEN_AD_UNIT_ID = if (USE_TEST_ADS) TEST_APP_OPEN_AD_UNIT_ID else LIVE_APP_OPEN_AD_UNIT_ID
 
 private fun loadCalendarInterstitial(activity: Activity, onLoaded: (InterstitialAd?) -> Unit) {
     InterstitialAd.load(
@@ -414,7 +429,11 @@ class MainActivity : ComponentActivity() {
     private var adsInitialized by mutableStateOf(false)
     private var privacyOptionsRequired by mutableStateOf(false)
     private var adsInitializationStarted = false
-    private var appOpenAdShownThisLaunch = false
+    private var cachedAppOpenAd: AppOpenAd? = null
+    private var appOpenAdLoadedAtMs = 0L
+    private var appOpenAdLoading = false
+    private var hasEnteredBackground = false
+    private var isShowingAppOpenAd = false
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Apply the saved app locale before the first Compose frame so every
@@ -474,44 +493,88 @@ class MainActivity : ComponentActivity() {
     private fun initializeAdsAfterConsent() {
         if (adsInitializationStarted) return
         adsInitializationStarted = true
-        Log.i("CalendarAds", "Initializing Google Mobile Ads SDK")
+        Log.i("CalendarAds", "Initializing Google Mobile Ads SDK; USE_TEST_ADS=$USE_TEST_ADS")
         MobileAds.initialize(this@MainActivity) {
             runOnUiThread {
                 adsInitialized = true
                 Log.i("CalendarAds", "Google Mobile Ads SDK initialization completed; ad requests enabled")
-                // Keep app launch unobstructed: show the small reserved banner first.
+                // Preload App Open for a later foreground return. Do not interrupt
+                // the user's first cold start after the home screen is already visible.
+                loadAppOpenAdForLaunch()
             }
         }
     }
 
     private fun loadAppOpenAdForLaunch() {
-        if (appOpenAdShownThisLaunch || isFinishing) return
+        if (appOpenAdLoading || cachedAppOpenAd != null || isFinishing || isDestroyed) return
+        appOpenAdLoading = true
         AppOpenAd.load(
             this,
             CALENDAR_APP_OPEN_AD_UNIT_ID,
             AdRequest.Builder().build(),
             object : AppOpenAd.AppOpenAdLoadCallback() {
                 override fun onAdLoaded(ad: AppOpenAd) {
-                    if (isFinishing || isDestroyed || appOpenAdShownThisLaunch) return
-                    appOpenAdShownThisLaunch = true
-                    ad.fullScreenContentCallback = object : FullScreenContentCallback() {
-                        override fun onAdShowedFullScreenContent() {
-                            Log.i("CalendarAds", "App open ad shown")
-                        }
-                        override fun onAdDismissedFullScreenContent() {
-                            Log.i("CalendarAds", "App open ad dismissed")
-                        }
-                        override fun onAdFailedToShowFullScreenContent(error: AdError) {
-                            Log.e("CalendarAds", "App open ad failed to show: ${error.message}")
-                        }
-                    }
-                    ad.show(this@MainActivity)
+                    appOpenAdLoading = false
+                    if (isFinishing || isDestroyed) return
+                    cachedAppOpenAd = ad
+                    appOpenAdLoadedAtMs = SystemClock.elapsedRealtime()
+                    Log.i("CalendarAds", "App open ad loaded and cached")
                 }
                 override fun onAdFailedToLoad(error: LoadAdError) {
+                    appOpenAdLoading = false
                     Log.e("CalendarAds", "App open ad failed: code=${error.code}, domain=${error.domain}, message=${error.message}")
                 }
             }
         )
+    }
+
+    private fun showAppOpenAdIfAvailable() {
+        if (isShowingAppOpenAd || isFinishing || isDestroyed) return
+        val ad = cachedAppOpenAd
+        if (ad == null) {
+            loadAppOpenAdForLaunch()
+            return
+        }
+        // Google App Open ads expire after four hours.
+        if (SystemClock.elapsedRealtime() - appOpenAdLoadedAtMs >= 4 * 60 * 60 * 1000L) {
+            cachedAppOpenAd = null
+            loadAppOpenAdForLaunch()
+            return
+        }
+        cachedAppOpenAd = null
+        isShowingAppOpenAd = true
+        ad.fullScreenContentCallback = object : FullScreenContentCallback() {
+            override fun onAdShowedFullScreenContent() {
+                Log.i("CalendarAds", "App open ad shown")
+            }
+            override fun onAdDismissedFullScreenContent() {
+                Log.i("CalendarAds", "App open ad dismissed")
+                isShowingAppOpenAd = false
+                loadAppOpenAdForLaunch()
+            }
+            override fun onAdFailedToShowFullScreenContent(error: AdError) {
+                Log.e("CalendarAds", "App open ad failed to show: code=${error.code}, domain=${error.domain}, message=${error.message}")
+                isShowingAppOpenAd = false
+                loadAppOpenAdForLaunch()
+            }
+        }
+        ad.show(this)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // App Open ads are shown only on a later foreground return, not on
+        // the initial cold start or while the user is already using a tool.
+        if (hasEnteredBackground && adsInitialized && !isShowingAppOpenAd) {
+            showAppOpenAdIfAvailable()
+        }
+    }
+
+    override fun onStop() {
+        // Do not treat the initial UMP consent form / other pre-ad startup
+        // activity transitions as a user background return.
+        if (adsInitialized) hasEnteredBackground = true
+        super.onStop()
     }
 
     override fun onResume() {
@@ -728,12 +791,9 @@ fun SmartToolsApp(
             containerColor = Ink,
             bottomBar = {
                 Column {
-                    // Keep the adaptive banner in its own reserved area above the
-                    // navigation dock so it can never overlap or cover a feature button.
-                    // One reserved adaptive banner slot on every screen.
-                    // Scaffold includes this height in its insets, keeping all
-                    // feature controls clear of the ad.
-                    if (adsReady) {
+                    // calendar_bottom_banner is shown only on the Calendar screen.
+                    // It has its own reserved area and never overlaps feature controls.
+                    if (adsReady && tab == 1) {
                         // Keep a fixed, visibly separated banner slot; do not crowd
                         // the app's custom navigation controls or scrolling content.
                         Divider(color = Color(0xFF34435F), thickness = 1.dp)
@@ -1522,11 +1582,17 @@ private fun SettingsDialog(
                     }
                     Text(privacyCopy, color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
                     val advertisingCopy = when (language) {
-                        "hi" -> "विज्ञापन और डेटा: इस ऐप में Google Mobile Ads (AdMob) के बैनर, इंटरस्टिशियल और रिवॉर्डेड विज्ञापन इस्तेमाल होते हैं। विज्ञापन दिखाने और धोखाधड़ी रोकने के लिए Google आपके डिवाइस/ऐप से जुड़ी जानकारी, विज्ञापन पहचानकर्ता, IP पता और विज्ञापन अनुरोध/डायग्नोस्टिक्स प्रोसेस कर सकता है। जहाँ कानून के अनुसार ज़रूरी हो, विज्ञापन अनुरोध से पहले Google का सहमति संदेश दिखाया जाता है। आप उपलब्ध होने पर नीचे ‘विज्ञापन गोपनीयता विकल्प’ से अपनी पसंद बदल सकते हैं। विज्ञापन की उपलब्धता, प्रकार और आवृत्ति Google AdMob की मंज़ूरी, सहमति, नेटवर्क और विज्ञापन इन्वेंटरी पर निर्भर करती है; विज्ञापन दिखने की गारंटी नहीं है।"
-                        "ne" -> "विज्ञापन र डेटा: यस एपमा Google Mobile Ads (AdMob) का ब्यानर, इन्टरस्टिसियल र रिवार्डेड विज्ञापन प्रयोग हुन्छन्। विज्ञापन देखाउन र दुरुपयोग रोक्न Google ले डिभाइस/एपसम्बन्धी जानकारी, विज्ञापन पहिचानकर्ता, IP ठेगाना तथा विज्ञापन अनुरोध/डायग्नोस्टिक्स प्रशोधन गर्न सक्छ। कानुनले आवश्यक पारेमा विज्ञापन अनुरोधअघि Google को सहमति सन्देश देखाइन्छ। उपलब्ध हुँदा ‘विज्ञापन गोपनीयता विकल्प’ बाट आफ्नो छनोट बदल्न सक्नुहुन्छ। विज्ञापन देखिने/नदेखिने कुरा Google AdMob को स्थिति, सहमति, नेटवर्क र उपलब्ध विज्ञापनमा निर्भर हुन्छ।"
-                        else -> "Advertising and data: This app uses Google Mobile Ads (AdMob) for banner, interstitial and rewarded ads. To deliver ads and prevent fraud, Google may process device/app information, the advertising ID, IP address, and ad request/diagnostic data. Where required by law, Google's consent message is presented before ad requests. When available, you can change your choices using Ad privacy options below. Ad availability, format and frequency depend on AdMob account/app status, consent, network connectivity and available inventory; an ad display is not guaranteed."
+                        "hi" -> "विज्ञापन और डेटा: इस ऐप में Google Mobile Ads (AdMob) के बैनर, इंटरस्टिशियल, रिवॉर्डेड और ऐप-ओपन विज्ञापन इस्तेमाल होते हैं। विज्ञापन दिखाने और धोखाधड़ी रोकने के लिए Google आपके डिवाइस/ऐप से जुड़ी जानकारी, विज्ञापन पहचानकर्ता, IP पता और विज्ञापन अनुरोध/डायग्नोस्टिक्स प्रोसेस कर सकता है। जहाँ कानून के अनुसार ज़रूरी हो, विज्ञापन अनुरोध से पहले Google का सहमति संदेश दिखाया जाता है। आप उपलब्ध होने पर नीचे ‘विज्ञापन गोपनीयता विकल्प’ से अपनी पसंद बदल सकते हैं। विज्ञापन की उपलब्धता, प्रकार और आवृत्ति Google AdMob की मंज़ूरी, सहमति, नेटवर्क और विज्ञापन इन्वेंटरी पर निर्भर करती है; विज्ञापन दिखने की गारंटी नहीं है।"
+                        "ne" -> "विज्ञापन र डेटा: यस एपमा Google Mobile Ads (AdMob) का ब्यानर, इन्टरस्टिसियल, रिवार्डेड र एप-ओपन विज्ञापन प्रयोग हुन्छन्। विज्ञापन देखाउन र दुरुपयोग रोक्न Google ले डिभाइस/एपसम्बन्धी जानकारी, विज्ञापन पहिचानकर्ता, IP ठेगाना तथा विज्ञापन अनुरोध/डायग्नोस्टिक्स प्रशोधन गर्न सक्छ। कानुनले आवश्यक पारेमा विज्ञापन अनुरोधअघि Google को सहमति सन्देश देखाइन्छ। उपलब्ध हुँदा ‘विज्ञापन गोपनीयता विकल्प’ बाट आफ्नो छनोट बदल्न सक्नुहुन्छ। विज्ञापन देखिने/नदेखिने कुरा Google AdMob को स्थिति, सहमति, नेटवर्क र उपलब्ध विज्ञापनमा निर्भर हुन्छ।"
+                        else -> "Advertising and data: This app uses Google Mobile Ads (AdMob) for banner, interstitial, rewarded and app-open ads. To deliver ads and prevent fraud, Google may process device/app information, the advertising ID, IP address, and ad request/diagnostic data. Where required by law, Google's consent message is presented before ad requests. When available, you can change your choices using Ad privacy options below. Ad availability, format and frequency depend on AdMob account/app status, consent, network connectivity and available inventory; an ad display is not guaranteed."
                     }
                     Text(advertisingCopy, color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                    val adRulesCopy = when (language) {
+                        "hi" -> "AdMob विज्ञापन के नियम: (1) अपने विज्ञापन पर खुद क्लिक न करें और किसी से क्लिक करवाने को न कहें। (2) नकली/बार-बार क्लिक, बॉट, खरीदा हुआ या संदिग्ध ट्रैफ़िक मना है। (3) विज्ञापन को ऐप के बटन, नेविगेशन या कंटेंट जैसा न दिखाएँ; विज्ञापन और ऐप के कंट्रोल साफ़ अलग रहें। (4) विज्ञापन किसी बटन को ढकें नहीं और गलती से क्लिक होने की जगह पर न हों। (5) विज्ञापन देखने या क्लिक करने के बदले इनाम/पैसा न दें। Rewarded विज्ञापन केवल साफ़ बताए गए वैकल्पिक लाभ के लिए हो सकता है। (6) विज्ञापन उपलब्ध न होना, सीमित होना या सहमति के कारण न दिखना संभव है। (7) Google की Publisher Policies, AdMob Policies, गोपनीयता और बच्चों/दर्शक-वर्ग के नियम लागू होते हैं।"
+                        "ne" -> "AdMob विज्ञापन नियमहरू: (1) आफ्नै विज्ञापनमा क्लिक नगर्नुहोस् र अरूलाई क्लिक गर्न नभन्नुहोस्। (2) नक्कली/बारम्बार क्लिक, बोट, किनेको वा शंकास्पद ट्राफिक निषेध छ। (3) विज्ञापनलाई एपका बटन, नेभिगेसन वा सामग्रीजस्तो नदेखाउनुहोस्; विज्ञापन र एपका नियन्त्रण स्पष्ट छुट्टै हुनुपर्छ। (4) विज्ञापनले बटन छोप्नु वा गल्तीले क्लिक हुने ठाउँमा हुनु हुँदैन। (5) विज्ञापन हेर्न वा क्लिक गर्नको बदलामा पैसा/इनाम नदिनुहोस्। Rewarded विज्ञापन स्पष्ट रूपमा बताइएको वैकल्पिक सुविधाका लागि मात्र हो। (6) सहमति, नेटवर्क वा विज्ञापन उपलब्धताका कारण विज्ञापन नदेखिन सक्छ। (7) Google Publisher Policies, AdMob Policies, गोपनीयता र बाल-दर्शकसम्बन्धी नियम लागू हुन्छन्।"
+                        else -> "AdMob rules: (1) Never click your own ads or ask anyone to click them. (2) Fake/repeated clicks, bots, purchased or suspicious traffic are prohibited. (3) Never make ads look like app buttons, navigation or app content; keep ads clearly separate from controls. (4) Ads must not cover controls or be placed where accidental taps are likely. (5) Never pay or reward users for clicking or viewing ads. Rewarded ads may offer only a clearly disclosed optional in-app benefit. (6) Ads may be limited or unavailable because of consent, network or inventory. (7) Google Publisher Policies, AdMob policies, privacy rules and child/audience requirements apply."
+                    }
+                    Text(adRulesCopy, color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
                     val privacyContactCopy = when (language) {
                         "hi" -> "ऐप डेवलपर: RKD AI Films\\nगोपनीयता संपर्क: rkdaifilms@gmail.com"
                         "ne" -> "एप विकासकर्ता: RKD AI Films\\nगोपनीयता सम्पर्क: rkdaifilms@gmail.com"
@@ -1535,7 +1601,7 @@ private fun SettingsDialog(
                     Text(privacyContactCopy, color = Color.White, fontSize = 12.sp, lineHeight = 18.sp)
                     OutlinedButton(
                         onClick = {
-                            val policyUri = Uri.parse("https://github.com/rkdaifilms/SmartTools/blob/fix/ump-immediate-consent-check/PRIVACY_POLICY.md")
+                            val policyUri = Uri.parse("https://github.com/rkdaifilms/SmartTools/blob/main/PRIVACY_POLICY.md")
                             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, policyUri)) }
                         },
                         modifier = Modifier.fillMaxWidth()
@@ -2368,14 +2434,18 @@ private fun CalculatorScreen(appLanguage: String) {
                 OutlinedTextField(
                     value = expression,
                     onValueChange = { expression = it },
-                    readOnly = true,
+                    readOnly = false,
                     modifier = Modifier.fillMaxWidth().inputDepth(),
                     minLines = 1,
                     maxLines = 3,
                     singleLine = false,
                     textStyle = smartInputTextStyle.copy(fontSize = 20.sp),
                     colors = smartInputColors(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.None)
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Number,
+                        imeAction = ImeAction.None,
+                        showKeyboardOnFocus = false
+                    )
                 )
                 Text(
                     liveResult ?: if (expression.text.isBlank()) "0" else "…",
@@ -3258,6 +3328,8 @@ private fun TranslatorCard(language: String, compact: Boolean = false) {
 
     fun speakTranslated(text: String, languageCode: String) {
         if (text.isBlank()) return
+        // Replace any speech still playing before speaking the newest translation.
+        runCatching { tts.stop() }
         if (!ttsReady.value) {
             status = "आवाज़ सेवा अभी तैयार नहीं है। कुछ देर बाद फिर सुनें।"
             error = true
@@ -3382,14 +3454,18 @@ private fun TranslatorCard(language: String, compact: Boolean = false) {
     // phrase does not have to create a new translator and start model setup.
     LaunchedEffect(sourceCode, targetCode) {
         if (sourceCode != targetCode) {
-            runCatching {
-                val pairKey = "$sourceCode>$targetCode"
-                val translator = translatorPool.getOrPut(pairKey) {
-                    Translation.getClient(
-                        TranslatorOptions.Builder().setSourceLanguage(sourceCode).setTargetLanguage(targetCode).build()
-                    )
+            // Warm both conversation directions; B -> A must not wait for its
+            // first model preparation while A -> B is already warm.
+            listOf(sourceCode to targetCode, targetCode to sourceCode).forEach { (from, to) ->
+                runCatching {
+                    val pairKey = "$from>$to"
+                    val translator = translatorPool.getOrPut(pairKey) {
+                        Translation.getClient(
+                            TranslatorOptions.Builder().setSourceLanguage(from).setTargetLanguage(to).build()
+                        )
+                    }
+                    translator.downloadModelIfNeeded()
                 }
-                translator.downloadModelIfNeeded()
             }
         }
     }
@@ -3453,6 +3529,11 @@ private fun TranslatorCard(language: String, compact: Boolean = false) {
         pendingSpeechIntent = null
     }
     fun startVoiceInput(side: String) {
+        // Stop stale speech and invalidate in-flight translation before listening.
+        runCatching { tts.stop() }
+        requestSequence += 1
+        busy = false
+        immediateSpeechText = null
         activeSide = side
         speechSourceCode = sourceCode
         speechTargetCode = targetCode

@@ -1,8 +1,8 @@
-# Calendar Watch & Translator — Privacy Policy (Release draft)
+# Calendar Watch & Translator — Privacy Policy
 
-**Last updated: 1 January 2027**
+**Last updated: 2 January 2027**
 
-> **Release checklist:** Before publishing, verify the developer/contact details, publish this policy at a stable public HTTPS URL, verify it against the exact release APK and enabled AdMob features, and complete Google Play's Data safety and target-audience declarations consistently. This draft is not legal advice. The developer is responsible for the final declarations.
+> **Release checklist:** Before publishing, verify the developer/contact details, publish this policy at a stable public HTTPS URL, verify it against the exact release APK and enabled AdMob features (including app-open ads), and complete Google Play's Data safety and target-audience declarations consistently. This draft is not legal advice. The developer is responsible for the final declarations.
 
 ## 1. Who operates the app
 
@@ -35,7 +35,7 @@ You can deny or revoke location permission in Android settings. Direction and di
 
 ## 4. Advertising and Google Mobile Ads
 
-The app uses the Google Mobile Ads SDK (AdMob) to request and display banner, interstitial and rewarded advertising. Rewarded ads may be offered in connection with optional clock wallpaper functionality. The app does not promise that an ad will always be available or shown.
+The app uses the Google Mobile Ads SDK (AdMob) to request and display banner, interstitial, rewarded and app-open and app-open advertising. Rewarded ads may be offered in connection with optional clock wallpaper functionality. The app does not promise that an ad will always be available or shown.
 
 According to Google's published Android SDK disclosure, the Google Mobile Ads SDK may automatically collect and share information such as:
 - IP address, which may be used to estimate general location;
@@ -46,6 +46,22 @@ According to Google's published Android SDK disclosure, the Google Mobile Ads SD
 The exact data processed can depend on SDK version, device settings, consent choices and enabled ad features. Google states that SDK data is encrypted in transit using TLS. Google processes this information for advertising, analytics and fraud prevention under its own policies and terms. The developer must verify the SDK's current disclosure and the app's actual configuration before release.
 
 The app integrates Google's User Messaging Platform (UMP) consent flow. At app launch it refreshes consent information and displays a Google consent message when one is required. Ad requests are made only when UMP reports that ads may be requested. Where Google requires a privacy-options entry point, the app provides an **Ad privacy options** control in Settings. This control is displayed according to the UMP privacy-options requirement; it may not be shown in every region or consent state.
+
+### Ad placement and user protections
+
+- Banner ads are placed in a reserved area separated from the app's navigation and feature controls.
+- Interstitial ads are intended to appear only at a natural return-to-home transition, not while a user is actively entering data or using a feature.
+- Rewarded ads are optional and are associated with the clock wallpaper action. If an ad is unavailable or fails, the wallpaper action remains available without requiring an ad view.
+- App-open ads are preloaded after the Mobile Ads SDK is initialized and are intended for a later return to the foreground; the first cold launch is not interrupted by an app-open ad.
+- Ads are not presented as app controls, and users are not asked or rewarded to click ads. Never click ads in this app to test them.
+
+### AdMob and Google publisher rules
+
+The developer must comply with the current Google Publisher Policies, Google Publisher Restrictions, AdMob policies and implementation guidance. This includes prohibitions on invalid traffic, artificial or repeated clicks/impressions, encouraging ad clicks, misleading ad placement, ads that cover navigation or cause accidental taps, and ads shown on screens without meaningful publisher content. Users must not click their own ads or repeatedly interact with ads to generate revenue. The developer must not buy or generate artificial traffic or offer money/rewards for ad clicks or views. Rewarded ads may only provide the clearly disclosed optional in-app reward supported by the rewarded-ad format.
+
+Ad serving can be limited or disabled by Google for policy, account, app-review, consent, inventory or traffic-quality reasons. The app cannot override Google's serving decisions and cannot guarantee that an ad will appear or generate earnings. The developer must monitor AdMob's Policy Center and account notifications and resolve any enforcement there.
+
+The app's target-audience and child-directed settings must be accurate in Google Play Console and AdMob. If the app is directed to children or a mixed audience, the developer must apply the additional Families, child-directed treatment, consent and ad-format requirements before serving ads. The in-app text does not replace those account-level declarations or legal obligations.
 
 You can also review your Android advertising ID controls in Android settings. Your choices and the ads that can be served may affect ad personalization and availability. Ad delivery depends on AdMob account/app status, consent, network connectivity, policy review and available advertising inventory; an ad is not guaranteed to appear.
 
