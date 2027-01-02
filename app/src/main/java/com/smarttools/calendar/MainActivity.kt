@@ -2352,6 +2352,13 @@ private fun CalculatorScreen(appLanguage: String) {
     fun insertAtCursor(value: String) {
         expression = insertCalculatorText(expression, value)
     }
+    fun moveCalculatorCursor(delta: Int, extendSelection: Boolean = false) {
+        val current = expression.selection
+        val next = (current.end + delta).coerceIn(0, expression.text.length)
+        expression = expression.copy(
+            selection = if (extendSelection) TextRange(current.start, next) else TextRange(next)
+        )
+    }
     fun calculate() {
         val entered = expression.text.trim()
         if (entered.isEmpty()) return
@@ -2451,6 +2458,22 @@ private fun CalculatorScreen(appLanguage: String) {
                     ) { Text("Expression") }
                     Spacer(Modifier.weight(1f))
                 }
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick = { moveCalculatorCursor(-1) }, modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 1.dp, vertical = 4.dp)) { Text("←", fontSize = 13.sp) }
+                    OutlinedButton(onClick = { moveCalculatorCursor(1) }, modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 1.dp, vertical = 4.dp)) { Text("→", fontSize = 13.sp) }
+                    OutlinedButton(onClick = { moveCalculatorCursor(-1, true) }, modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 1.dp, vertical = 4.dp)) { Text("− चुनें", fontSize = 10.sp) }
+                    OutlinedButton(onClick = { moveCalculatorCursor(1, true) }, modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 1.dp, vertical = 4.dp)) { Text("+ चुनें", fontSize = 10.sp) }
+                    OutlinedButton(onClick = {
+                        expression = expression.copy(selection = TextRange(0, expression.text.length))
+                    }, modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 1.dp, vertical = 4.dp)) { Text("सब", fontSize = 11.sp) }
+                }
+                Text("बीच में टैप करके कर्सर रखें; −/+ चुनें से अंक चुनें, फिर keypad से बदलें।",
+                    color = Muted, fontSize = 10.sp)
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                     listOf("MC", "MR", "M+", "M−").forEach { key ->
