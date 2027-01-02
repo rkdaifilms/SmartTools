@@ -1116,7 +1116,7 @@ private fun SettingsDialog(
     val reminderStore = remember(settingsContext) { CalendarReminderStore(settingsContext) }
     var reminderCount by remember { mutableIntStateOf(reminderStore.getAll().size) }
     var clearRemindersDialog by remember { mutableStateOf(false) }
-    var privacyExpanded by remember { mutableStateOf(false) }
+    var privacyExpanded by remember { mutableStateOf(true) }
     var aboutExpanded by remember { mutableStateOf(false) }
     // Show every ISO country with its flag and the language selected for that country.
     // Language names are always displayed in English, never in native scripts.
@@ -1520,6 +1520,12 @@ private fun SettingsDialog(
                         else -> "Advertising and data: This app uses Google Mobile Ads (AdMob) for banner, interstitial and rewarded ads. To deliver ads and prevent fraud, Google may process device/app information, the advertising ID, IP address, and ad request/diagnostic data. Where required by law, Google's consent message is presented before ad requests. When available, you can change your choices using Ad privacy options below. Ad availability, format and frequency depend on AdMob account/app status, consent, network connectivity and available inventory; an ad display is not guaranteed."
                     }
                     Text(advertisingCopy, color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                    val privacyContactCopy = when (language) {
+                        "hi" -> "ऐप डेवलपर: RKD AI Films\\nगोपनीयता संपर्क: rkdaifilms@gmail.com"
+                        "ne" -> "एप विकासकर्ता: RKD AI Films\\nगोपनीयता सम्पर्क: rkdaifilms@gmail.com"
+                        else -> "App developer: RKD AI Films\\nPrivacy contact: rkdaifilms@gmail.com"
+                    }
+                    Text(privacyContactCopy, color = Color.White, fontSize = 12.sp, lineHeight = 18.sp)
                     if (privacyOptionsRequired) {
                         OutlinedButton(
                             onClick = onShowPrivacyOptions,
