@@ -100,9 +100,9 @@ jobs:
             candidates = []
             for node in root.iter("node"):
                 label = " ".join((node.attrib.get("text", ""), node.attrib.get("content-desc", ""))).strip().lower()
-                if "calendar" in label or "कैलेंडर" in label:
+                if label in ("calendar", "कैलेंडर"):
                     bounds = node.attrib.get("bounds", "")
-                    match = re.fullmatch(r"\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]", bounds)
+                    match = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", bounds)
                     if match:
                         x1, y1, x2, y2 = map(int, match.groups())
                         candidates.append(((x1 + x2) // 2, (y1 + y2) // 2, label, bounds))
