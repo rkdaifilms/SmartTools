@@ -44,7 +44,11 @@ android {
             }
         }
     }
-    buildFeatures { compose = true }
+    // BuildConfig.DEBUG selects official test ad units in debug and production units in release.
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
     compileOptions {
         // Keep java.time and other supported Java APIs available on minSdk 23.
         isCoreLibraryDesugaringEnabled = true
