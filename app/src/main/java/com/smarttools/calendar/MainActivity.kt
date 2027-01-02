@@ -3290,6 +3290,7 @@ private fun TranslatorCard(language: String, compact: Boolean = false) {
             error = true
             return
         }
+        val requestId = ++requestSequence
         if (from == to) {
             onResult(phrase)
             status = "दोनों भाषाएँ एक जैसी हैं।"
@@ -3297,7 +3298,6 @@ private fun TranslatorCard(language: String, compact: Boolean = false) {
             busy = false
             return
         }
-        val requestId = ++requestSequence
         val cacheKey = "$from>$to:$phrase"
         translationCache[cacheKey]?.let { cached ->
             onResult(cached)
