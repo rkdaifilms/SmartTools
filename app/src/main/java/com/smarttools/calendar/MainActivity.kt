@@ -1601,7 +1601,7 @@ private fun SettingsDialog(
                     Text(privacyContactCopy, color = Color.White, fontSize = 12.sp, lineHeight = 18.sp)
                     OutlinedButton(
                         onClick = {
-                            val policyUri = Uri.parse("https://github.com/rkdaifilms/SmartTools/blob/main/PRIVACY_POLICY.md")
+                            val policyUri = Uri.parse("https://rkdaifilms.github.io/SmartTools/")
                             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, policyUri)) }
                         },
                         modifier = Modifier.fillMaxWidth()
