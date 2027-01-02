@@ -2,13 +2,13 @@
 
 **Last updated: 1 January 2027**
 
-> **Release checklist:** Before publishing, replace every developer/contact placeholder, publish this policy at a stable public HTTPS URL, verify it against the exact release APK and enabled AdMob features, and complete Google Play's Data safety and target-audience declarations consistently. This draft is not legal advice. The developer is responsible for the final declarations.
+> **Release checklist:** Before publishing, verify the developer/contact details, publish this policy at a stable public HTTPS URL, verify it against the exact release APK and enabled AdMob features, and complete Google Play's Data safety and target-audience declarations consistently. This draft is not legal advice. The developer is responsible for the final declarations.
 
 ## 1. Who operates the app
 
-Calendar Watch & Translator is maintained by **[Developer / legal entity name]**.
+Calendar Watch & Translator is maintained by **RKD AI Films**.
 
-Privacy contact: **[Add a monitored privacy contact email or postal address before release]**.
+Privacy contact: **rkdaifilms@gmail.com**.
 
 The app currently does not require users to create an account.
 
@@ -103,7 +103,7 @@ This policy must be updated whenever the app's data practices, SDKs, permissions
 
 For privacy questions or requests, contact:
 
-**[Add developer privacy contact before release]**
+**rkdaifilms@gmail.com**
 
 ---
 
