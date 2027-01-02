@@ -53,9 +53,9 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_2
-          emulator-options: -no-window -no-audio -no-boot-anim
+          emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -wipe-data
           disable-animations: true
-          disable-linux-hw-accel: false
+          disable-linux-hw-accel: true
           script: |
             set -euo pipefail
             adb install -r app/build/outputs/apk/debug/app-debug.apk
