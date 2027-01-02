@@ -3238,7 +3238,7 @@ private fun TranslatorCard(language: String, compact: Boolean = false) {
     val translatorPool = remember { mutableMapOf<String, Translator>() }
     val translationCache = remember { LinkedHashMap<String, String>(128, 0.75f, true) }
     var requestSequence by remember { mutableIntStateOf(0) }
-    var suppressAutoTranslation by remember { mutableStateOf(false) }
+    var immediateSpeechText by remember { mutableStateOf<String?>(null) }
     DisposableEffect(tts, translatorPool) {
         onDispose {
             translatorPool.values.forEach { translator -> runCatching { translator.close() } }
@@ -3397,10 +3397,11 @@ private fun TranslatorCard(language: String, compact: Boolean = false) {
     // Translate after a short pause; changing the text restarts this effect.
     // Results from older requests are ignored by translateTurn's request token.
     LaunchedEffect(sourceText, sourceCode, targetCode) {
-        if (suppressAutoTranslation) {
-            suppressAutoTranslation = false
+        if (immediateSpeechText == sourceText) {
+            immediateSpeechText = null
             return@LaunchedEffect
         }
+        immediateSpeechText = null
         val phrase = sourceText.trim()
         if (phrase.isBlank()) {
             sourceOutput = ""
@@ -3418,7 +3419,7 @@ private fun TranslatorCard(language: String, compact: Boolean = false) {
         val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.trim()
         if (result.resultCode == Activity.RESULT_OK && !spoken.isNullOrBlank()) {
             if (activeSide == "A") {
-                suppressAutoTranslation = true
+                immediateSpeechText = spoken
                 sourceText = spoken
                 translateTurn(spoken, speechSourceCode, speechTargetCode) { translated ->
                     sourceOutput = translated
