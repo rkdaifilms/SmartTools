@@ -1501,7 +1501,7 @@ private fun SettingsDialog(
                 ) {
                     Icon(Icons.Default.Security, contentDescription = null, tint = Accent)
                     Spacer(Modifier.width(10.dp))
-                    Text(appText("privacy", language), color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    Text(if (language == "hi") "गोपनीयता नीति (Privacy Policy)" else if (language == "ne") "गोपनीयता नीति (Privacy Policy)" else "Privacy Policy", color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                     Icon(if (privacyExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, contentDescription = null, tint = Muted)
                 }
                 if (privacyExpanded) {
@@ -1526,6 +1526,19 @@ private fun SettingsDialog(
                         else -> "App developer: RKD AI Films\\nPrivacy contact: rkdaifilms@gmail.com"
                     }
                     Text(privacyContactCopy, color = Color.White, fontSize = 12.sp, lineHeight = 18.sp)
+                    OutlinedButton(
+                        onClick = {
+                            val policyUri = Uri.parse("https://github.com/rkdaifilms/SmartTools/blob/fix/ump-immediate-consent-check/PRIVACY_POLICY.md")
+                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, policyUri)) }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(when (language) {
+                            "hi" -> "पूरी गोपनीयता नीति पढ़ें"
+                            "ne" -> "पूरा गोपनीयता नीति पढ्नुहोस्"
+                            else -> "Read full Privacy Policy"
+                        })
+                    }
                     if (privacyOptionsRequired) {
                         OutlinedButton(
                             onClick = onShowPrivacyOptions,
