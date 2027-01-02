@@ -1,0 +1,39 @@
+name: AdMob API report
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "23 2 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: admob-api-report
+  cancel-in-progress: false
+
+jobs:
+  fetch-admob-report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Fetch AdMob account and report data
+        env:
+          ADMOB_CLIENT_ID: ${{ secrets.ADMOB_CLIENT_ID }}
+          ADMOB_CLIENT_SECRET: ${{ secrets.ADMOB_CLIENT_SECRET }}
+          ADMOB_REFRESH_TOKEN: ${{ secrets.ADMOB_REFRESH_TOKEN }}
+          ADMOB_PUBLISHER_ID: ${{ secrets.ADMOB_PUBLISHER_ID }}
+          ADMOB_REPORT_START_DATE: ${{ vars.ADMOB_REPORT_START_DATE }}
+          ADMOB_REPORT_END_DATE: ${{ vars.ADMOB_REPORT_END_DATE }}
+        run: python3 scripts/admob_report.py
+
+      - name: Upload report artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: admob-report-${{ github.run_number }}
+          path: admob-output/
+          if-no-files-found: error
+          retention-days: 7
