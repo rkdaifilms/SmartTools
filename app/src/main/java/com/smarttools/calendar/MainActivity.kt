@@ -791,12 +791,9 @@ fun SmartToolsApp(
             containerColor = Ink,
             bottomBar = {
                 Column {
-                    // Keep the adaptive banner in its own reserved area above the
-                    // navigation dock so it can never overlap or cover a feature button.
-                    // One reserved adaptive banner slot on every screen.
-                    // Scaffold includes this height in its insets, keeping all
-                    // feature controls clear of the ad.
-                    if (adsReady) {
+                    // calendar_bottom_banner is shown only on the Calendar screen.
+                    // It has its own reserved area and never overlaps feature controls.
+                    if (adsReady && tab == 1) {
                         // Keep a fixed, visibly separated banner slot; do not crowd
                         // the app's custom navigation controls or scrolling content.
                         Divider(color = Color(0xFF34435F), thickness = 1.dp)
