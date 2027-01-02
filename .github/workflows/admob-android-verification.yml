@@ -11,7 +11,7 @@ permissions:
 
 concurrency:
   group: admob-android-verification
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   build-and-smoke-test:
@@ -46,10 +46,27 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Enable KVM or configure TCG fallback
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -e /dev/kvm ]; then
+            echo 'KVM device found; applying GitHub Actions permissions.'
+            sudo groupadd -f kvm
+            sudo usermod -aG kvm "$USER" || true
+            echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+            sudo udevadm control --reload-rules
+            sudo udevadm trigger --name-match=kvm
+          fi
+          if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then
+            echo 'KVM is available; emulator will use hardware acceleration.'
+          else
+            echo 'KVM is unavailable; allowing the emulator software TCG fallback.'
+            echo 'ANDROID_I_WANT_MY_TCG=yes' >> "$GITHUB_ENV"
+          fi
+
       - name: Install and smoke-test on Android emulator
         uses: reactivecircus/android-emulator-runner@v2
-        env:
-          ANDROID_I_WANT_MY_TCG: 'yes'
         with:
           api-level: 35
           target: google_apis
@@ -58,14 +75,14 @@ jobs:
           emulator-boot-timeout: 600
           emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -wipe-data
           disable-animations: true
-          disable-linux-hw-accel: false
+          disable-linux-hw-accel: auto
           script: |
             set -euo pipefail
             adb install -r app/build/outputs/apk/debug/app-debug.apk
             adb shell am force-stop com.smarttools.calendar || true
             adb logcat -c
             adb shell monkey -p com.smarttools.calendar 1
-            sleep 25
+            sleep 45
             adb logcat -d -s CalendarAds:I CalendarAds:W CalendarAds:E GoogleMobileAdsSdk:I > /tmp/admob-startup.log
             echo '--- AdMob startup diagnostics ---'
             cat /tmp/admob-startup.log
