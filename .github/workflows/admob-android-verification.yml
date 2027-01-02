@@ -98,7 +98,8 @@ jobs:
             echo '--- Active network ---'
             adb shell dumpsys connectivity | grep -E 'NetworkAgentInfo|VALIDATED|CONNECTED' | head -30 || true
             grep -q 'Google Mobile Ads SDK initialization completed' /tmp/admob-startup.log
-            grep -q 'App open ad loaded and cached' /tmp/admob-startup.log\n            grep -q 'Requesting adaptive banner ad' /tmp/admob-startup.log
+            grep -q 'App open ad loaded and cached' /tmp/admob-startup.log
+            grep -q 'Requesting adaptive banner ad' /tmp/admob-startup.log
 
       - name: Upload AdMob runtime diagnostics
         if: always()
