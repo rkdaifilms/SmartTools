@@ -414,7 +414,11 @@ class MainActivity : ComponentActivity() {
     private var adsInitialized by mutableStateOf(false)
     private var privacyOptionsRequired by mutableStateOf(false)
     private var adsInitializationStarted = false
-    private var appOpenAdShownThisLaunch = false
+    private var cachedAppOpenAd: AppOpenAd? = null
+    private var appOpenAdLoadedAtMs = 0L
+    private var appOpenAdLoading = false
+    private var hasEnteredBackground = false
+    private var isShowingAppOpenAd = false
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Apply the saved app locale before the first Compose frame so every
@@ -479,39 +483,81 @@ class MainActivity : ComponentActivity() {
             runOnUiThread {
                 adsInitialized = true
                 Log.i("CalendarAds", "Google Mobile Ads SDK initialization completed; ad requests enabled")
-                // Keep app launch unobstructed: show the small reserved banner first.
+                // Preload App Open for a later foreground return. Do not interrupt
+                // the user's first cold start after the home screen is already visible.
+                loadAppOpenAdForLaunch()
             }
         }
     }
 
     private fun loadAppOpenAdForLaunch() {
-        if (appOpenAdShownThisLaunch || isFinishing) return
+        if (appOpenAdLoading || cachedAppOpenAd != null || isFinishing || isDestroyed) return
+        appOpenAdLoading = true
         AppOpenAd.load(
             this,
             CALENDAR_APP_OPEN_AD_UNIT_ID,
             AdRequest.Builder().build(),
             object : AppOpenAd.AppOpenAdLoadCallback() {
                 override fun onAdLoaded(ad: AppOpenAd) {
-                    if (isFinishing || isDestroyed || appOpenAdShownThisLaunch) return
-                    appOpenAdShownThisLaunch = true
-                    ad.fullScreenContentCallback = object : FullScreenContentCallback() {
-                        override fun onAdShowedFullScreenContent() {
-                            Log.i("CalendarAds", "App open ad shown")
-                        }
-                        override fun onAdDismissedFullScreenContent() {
-                            Log.i("CalendarAds", "App open ad dismissed")
-                        }
-                        override fun onAdFailedToShowFullScreenContent(error: AdError) {
-                            Log.e("CalendarAds", "App open ad failed to show: ${error.message}")
-                        }
-                    }
-                    ad.show(this@MainActivity)
+                    appOpenAdLoading = false
+                    if (isFinishing || isDestroyed) return
+                    cachedAppOpenAd = ad
+                    appOpenAdLoadedAtMs = SystemClock.elapsedRealtime()
+                    Log.i("CalendarAds", "App open ad loaded and cached")
                 }
                 override fun onAdFailedToLoad(error: LoadAdError) {
+                    appOpenAdLoading = false
                     Log.e("CalendarAds", "App open ad failed: code=${error.code}, domain=${error.domain}, message=${error.message}")
                 }
             }
         )
+    }
+
+    private fun showAppOpenAdIfAvailable() {
+        if (isShowingAppOpenAd || isFinishing || isDestroyed) return
+        val ad = cachedAppOpenAd
+        if (ad == null) {
+            loadAppOpenAdForLaunch()
+            return
+        }
+        // Google App Open ads expire after four hours.
+        if (SystemClock.elapsedRealtime() - appOpenAdLoadedAtMs >= 4 * 60 * 60 * 1000L) {
+            cachedAppOpenAd = null
+            loadAppOpenAdForLaunch()
+            return
+        }
+        cachedAppOpenAd = null
+        isShowingAppOpenAd = true
+        ad.fullScreenContentCallback = object : FullScreenContentCallback() {
+            override fun onAdShowedFullScreenContent() {
+                Log.i("CalendarAds", "App open ad shown")
+            }
+            override fun onAdDismissedFullScreenContent() {
+                Log.i("CalendarAds", "App open ad dismissed")
+                isShowingAppOpenAd = false
+                loadAppOpenAdForLaunch()
+            }
+            override fun onAdFailedToShowFullScreenContent(error: AdError) {
+                Log.e("CalendarAds", "App open ad failed to show: ${error.message}")
+                isShowingAppOpenAd = false
+                loadAppOpenAdForLaunch()
+            }
+        }
+        ad.show(this)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // App Open ads are shown only on a later foreground return, not on
+        // the initial cold start or while the user is already using a tool.
+        if (hasEnteredBackground && adsInitialized && !isShowingAppOpenAd) {
+            showAppOpenAdIfAvailable()
+        }
+    }
+
+    override fun onStop() {
+        hasEnteredBackground = true
+        super.onStop()
     }
 
     override fun onResume() {
@@ -1527,6 +1573,12 @@ private fun SettingsDialog(
                         else -> "Advertising and data: This app uses Google Mobile Ads (AdMob) for banner, interstitial and rewarded ads. To deliver ads and prevent fraud, Google may process device/app information, the advertising ID, IP address, and ad request/diagnostic data. Where required by law, Google's consent message is presented before ad requests. When available, you can change your choices using Ad privacy options below. Ad availability, format and frequency depend on AdMob account/app status, consent, network connectivity and available inventory; an ad display is not guaranteed."
                     }
                     Text(advertisingCopy, color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                    val adRulesCopy = when (language) {
+                        "hi" -> "AdMob विज्ञापन के नियम: (1) अपने विज्ञापन पर खुद क्लिक न करें और किसी से क्लिक करवाने को न कहें। (2) नकली/बार-बार क्लिक, बॉट, खरीदा हुआ या संदिग्ध ट्रैफ़िक मना है। (3) विज्ञापन को ऐप के बटन, नेविगेशन या कंटेंट जैसा न दिखाएँ; विज्ञापन और ऐप के कंट्रोल साफ़ अलग रहें। (4) विज्ञापन किसी बटन को ढकें नहीं और गलती से क्लिक होने की जगह पर न हों। (5) विज्ञापन देखने या क्लिक करने के बदले इनाम/पैसा न दें। Rewarded विज्ञापन केवल साफ़ बताए गए वैकल्पिक लाभ के लिए हो सकता है। (6) विज्ञापन उपलब्ध न होना, सीमित होना या सहमति के कारण न दिखना संभव है। (7) Google की Publisher Policies, AdMob Policies, गोपनीयता और बच्चों/दर्शक-वर्ग के नियम लागू होते हैं।"
+                        "ne" -> "AdMob विज्ञापन नियमहरू: (1) आफ्नै विज्ञापनमा क्लिक नगर्नुहोस् र अरूलाई क्लिक गर्न नभन्नुहोस्। (2) नक्कली/बारम्बार क्लिक, बोट, किनेको वा शंकास्पद ट्राफिक निषेध छ। (3) विज्ञापनलाई एपका बटन, नेभिगेसन वा सामग्रीजस्तो नदेखाउनुहोस्; विज्ञापन र एपका नियन्त्रण स्पष्ट छुट्टै हुनुपर्छ। (4) विज्ञापनले बटन छोप्नु वा गल्तीले क्लिक हुने ठाउँमा हुनु हुँदैन। (5) विज्ञापन हेर्न वा क्लिक गर्नको बदलामा पैसा/इनाम नदिनुहोस्। Rewarded विज्ञापन स्पष्ट रूपमा बताइएको वैकल्पिक सुविधाका लागि मात्र हो। (6) सहमति, नेटवर्क वा विज्ञापन उपलब्धताका कारण विज्ञापन नदेखिन सक्छ। (7) Google Publisher Policies, AdMob Policies, गोपनीयता र बाल-दर्शकसम्बन्धी नियम लागू हुन्छन्।"
+                        else -> "AdMob rules: (1) Never click your own ads or ask anyone to click them. (2) Fake/repeated clicks, bots, purchased or suspicious traffic are prohibited. (3) Never make ads look like app buttons, navigation or app content; keep ads clearly separate from controls. (4) Ads must not cover controls or be placed where accidental taps are likely. (5) Never pay or reward users for clicking or viewing ads. Rewarded ads may offer only a clearly disclosed optional in-app benefit. (6) Ads may be limited or unavailable because of consent, network or inventory. (7) Google Publisher Policies, AdMob policies, privacy rules and child/audience requirements apply."
+                    }
+                    Text(adRulesCopy, color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
                     val privacyContactCopy = when (language) {
                         "hi" -> "ऐप डेवलपर: RKD AI Films\\nगोपनीयता संपर्क: rkdaifilms@gmail.com"
                         "ne" -> "एप विकासकर्ता: RKD AI Films\\nगोपनीयता सम्पर्क: rkdaifilms@gmail.com"
@@ -1535,7 +1587,7 @@ private fun SettingsDialog(
                     Text(privacyContactCopy, color = Color.White, fontSize = 12.sp, lineHeight = 18.sp)
                     OutlinedButton(
                         onClick = {
-                            val policyUri = Uri.parse("https://github.com/rkdaifilms/SmartTools/blob/fix/ump-immediate-consent-check/PRIVACY_POLICY.md")
+                            val policyUri = Uri.parse("https://github.com/rkdaifilms/SmartTools/blob/main/PRIVACY_POLICY.md")
                             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, policyUri)) }
                         },
                         modifier = Modifier.fillMaxWidth()
