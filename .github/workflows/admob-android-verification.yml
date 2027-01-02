@@ -91,10 +91,10 @@ jobs:
             echo '--- Active network ---'
             adb shell dumpsys connectivity | grep -E 'NetworkAgentInfo|VALIDATED|CONNECTED' | head -30 || true
             grep -q 'Google Mobile Ads SDK initialization completed' /tmp/admob-startup.log
-            grep -Eq 'App open ad loaded and cached|Banner loaded' /tmp/admob-startup.log || {
+            if ! grep -Eq 'App open ad loaded and cached|Banner loaded' /tmp/admob-startup.log; then
               echo 'No test ad load callback observed within startup window.'
               exit 1
-            }
+            fi
 
       - name: Upload AdMob runtime diagnostics
         if: always()
