@@ -64,7 +64,7 @@ jobs:
             echo 'KVM is available; emulator will use hardware acceleration.'
             echo 'available=true' >> "$GITHUB_OUTPUT"
           else
-            echo 'KVM is unavailable. Skipping emulator smoke test rather than running an extremely slow software emulator.'
+            echo 'KVM is unavailable. Skipping emulator smoke test instead of entering the very slow TCG software-emulation path.'
             echo 'available=false' >> "$GITHUB_OUTPUT"
           fi
 
